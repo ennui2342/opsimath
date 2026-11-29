@@ -39,7 +39,7 @@ jobs:
           fi
           # Weekdays 10:00-15:00 UK only: the merge builds and rolls out a new image, and
           # overnight belongs to the cluster's agent upgrades and opsimath's own batch jobs
-          # (~/projects/k8s/CLAUDE.md, "Nightly schedule"). Outside those hours the PR waits
+          # (~/projects/k8s/SCHEDULE.md). Outside those hours the PR waits
           # for its next rebase, which re-runs this.
           day=$(TZ=Europe/London date +%u)
           hour=$(TZ=Europe/London date +%H)

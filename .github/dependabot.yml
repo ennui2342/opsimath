@@ -3,7 +3,7 @@
 # - Version updates open on Tuesdays at 11:00 UK, and auto-merges only happen on weekdays
 #   10:00-15:00 UK: a merge builds an image that Flux rolls out straight away, and the cluster's
 #   night belongs to agent upgrades (22:00-02:00) and the batch jobs below (02:00-05:00).
-#   ~/projects/k8s/CLAUDE.md, "Nightly schedule".
+#   ~/projects/k8s/SCHEDULE.md.
 #
 # - Routine version updates wait out a cooldown after each release, so a
 #   malicious or broken release is usually caught and yanked before it's

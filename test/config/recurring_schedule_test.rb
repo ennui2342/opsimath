@@ -5,7 +5,7 @@ require "fugit"
 # 02:00-05:00 app jobs window, in summer as in winter — the pods' clock is UTC
 # (tm 15f1e314). Not earlier: 22:00-02:00 is the agent maintenance window,
 # when unattended upgrades may roll opsimath out mid-job. Not later: the
-# 05:10-05:55 node reboots (~/projects/k8s/CLAUDE.md, "Nightly schedule").
+# 05:10-05:55 node reboots (~/projects/k8s/SCHEDULE.md).
 class RecurringScheduleTest < ActiveSupport::TestCase
   test "every nightly job is on UK time and starts in the 02:00-05:00 app jobs window, in GMT and BST" do
     tasks = YAML.load_file(Rails.root.join("config/recurring.yml")).fetch("production")
