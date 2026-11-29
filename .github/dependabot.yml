@@ -1,5 +1,10 @@
 # Supply chain for opsimath's own code (see .github/workflows/dependabot-automerge.yml).
 #
+# - Version updates open on Tuesdays at 11:00 UK, and auto-merges only happen on weekdays
+#   10:00-15:00 UK: a merge builds an image that Flux rolls out straight away, and the cluster's
+#   night belongs to agent upgrades (22:00-02:00) and the batch jobs below (02:00-05:00).
+#   ~/projects/k8s/CLAUDE.md, "Nightly schedule".
+#
 # - Routine version updates wait out a cooldown after each release, so a
 #   malicious or broken release is usually caught and yanked before it's
 #   proposed here. Security updates (Dependabot alerts) skip the cooldown.
@@ -15,6 +20,9 @@ updates:
   directory: "/"
   schedule:
     interval: weekly
+    day: tuesday
+    time: "11:00"
+    timezone: Europe/London
   open-pull-requests-limit: 10
   cooldown:
     default-days: 7
@@ -36,6 +44,9 @@ updates:
   directory: "/services/cover_compare"
   schedule:
     interval: weekly
+    day: tuesday
+    time: "11:00"
+    timezone: Europe/London
   cooldown:
     default-days: 7
     semver-major-days: 14
@@ -50,6 +61,9 @@ updates:
   directories: ["/", "/services/cover_compare"]
   schedule:
     interval: weekly
+    day: tuesday
+    time: "11:00"
+    timezone: Europe/London
   cooldown:
     default-days: 7
 
@@ -57,6 +71,9 @@ updates:
   directory: "/"
   schedule:
     interval: weekly
+    day: tuesday
+    time: "11:00"
+    timezone: Europe/London
   open-pull-requests-limit: 10
   cooldown:
     default-days: 7
