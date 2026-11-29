@@ -2,12 +2,12 @@ require "test_helper"
 require "fugit"
 
 # The nightly jobs (config/recurring.yml) run on UK time inside the cluster's
-# 02:00-05:00 quiet window, in summer as in winter — the pods' clock is UTC
+# 02:00-05:00 app jobs window, in summer as in winter — the pods' clock is UTC
 # (tm 15f1e314). Not earlier: 22:00-02:00 is the agent maintenance window,
 # when unattended upgrades may roll opsimath out mid-job. Not later: the
 # 05:10-05:55 node reboots (~/projects/k8s/CLAUDE.md, "Nightly schedule").
 class RecurringScheduleTest < ActiveSupport::TestCase
-  test "every nightly job is on UK time and starts in the 02:00-05:00 quiet window, in GMT and BST" do
+  test "every nightly job is on UK time and starts in the 02:00-05:00 app jobs window, in GMT and BST" do
     tasks = YAML.load_file(Rails.root.join("config/recurring.yml")).fetch("production")
     daily = tasks.select { |_, task| task["schedule"].to_s.start_with?("every day") }
     assert_not_empty daily
