@@ -21,7 +21,8 @@ jobs:
   # correlate across the two images even though they're on independent
   # release cadences in practice (cover-compare changes far less often).
   tag:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    # push, or the Dependabot merge sweep starting CI by hand (workflow_dispatch).
+    if: github.event.workflow_run.conclusion == 'success' && contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event)
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
@@ -120,7 +121,7 @@ jobs:
   # outcome and reports success only if all build jobs succeeded.
   notify:
     needs: [tag, build, build-cover-compare]
-    if: always() && github.event.workflow_run.event == 'push'
+    if: always() && contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event)
     runs-on: ubuntu-latest
     permissions:
       contents: read
