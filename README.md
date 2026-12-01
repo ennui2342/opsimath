@@ -12,11 +12,26 @@ over, what's deliberately dropped, and why.
 
 ## Status
 
-Rails app scaffolded and running: authentication (Rails 8's built-in
-generator) and `ApiToken` are in place; the bibliographic data model
-(`Work`/`Edition`/`Copy`/...) itself hasn't been built yet. Goodreads
-import/sync (`docs/INTEGRATIONS.md`) is the first real feature to build
-against it.
+In daily use, deployed on the k8s homelab cluster, with about 2,500 works
+catalogued. opsimath is the catalogue of record. The collection came in
+from Goodreads (a CSV import, then an RSS sync until Goodreads removed its
+RSS feeds in October 2026), and books are now added directly. What's built:
+
+- **Catalogue** — works, editions and (internally) copies. Books are
+  added by title, author or ISBN (typed or scanned, including US UPCs),
+  choosing the edition by cover from ISFDB and Open Library. Each edition
+  is set to its ISFDB publication, and its work's details follow from
+  that (`docs/CATALOG.md`).
+- **Reading** — readings and rereads, a reading-pace home page with a
+  yearly goal, and reviews stored as Markdown.
+- **Wanting and buying** — a wishlist, collecting by reading list (award
+  winners and shortlists, curated lists — `docs/LISTS.md`) or by
+  publisher's line, and nightly eBay bargain hunting (`docs/BARGAIN_HUNTING.md`).
+- **Housekeeping** — authority control for publishers and the like
+  (`docs/AUTHORITY_CONTROL.md`), a review queue for decisions, and a
+  Discord digest of each night's catalogue changes.
+- **Pocket** — an offline phone app for checking the collection in a
+  bookshop, with barcode scanning (`docs/MOBILE.md`).
 
 ## Running it locally
 
@@ -46,10 +61,17 @@ into it. Use it for a hands-on pass on a change before pushing to
   guiding principles, what it's explicitly not trying to be.
 - [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) — the entity model: Work,
   Edition, Copy, Reading, Review, and how they relate.
-- [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) — the Goodreads import/
-  sync design: the first real feature being built, ahead of any UI.
-- [`docs/MOBILE.md`](docs/MOBILE.md) — spec for the offline, read-only
-  shop-lookup PWA, and the server-side constraints it imposes now.
+- [`docs/CATALOG.md`](docs/CATALOG.md) — the catalogue: adding books,
+  editions and their ISFDB/Open Library links, titles, the nightly jobs.
+- [`docs/HOME.md`](docs/HOME.md), [`docs/LISTS.md`](docs/LISTS.md),
+  [`docs/BARGAIN_HUNTING.md`](docs/BARGAIN_HUNTING.md),
+  [`docs/AUTHORITY_CONTROL.md`](docs/AUTHORITY_CONTROL.md) — the reading
+  home page, reading lists, eBay bargain hunting, authority control.
+- [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) — the Goodreads import
+  and sync, as built (historical: Goodreads' RSS is gone).
+- [`docs/MOBILE.md`](docs/MOBILE.md) — the offline shop-lookup PWA
+  ("pocket").
+- [`docs/STAGING.md`](docs/STAGING.md) — the UAT stack.
 - [`docs/UI_PRINCIPLES.md`](docs/UI_PRINCIPLES.md) — why the frontend is
   shaped the way it is; the reasoning a new screen gets checked against.
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — the concrete tokens,
@@ -62,16 +84,17 @@ Ruby 4.0 / Rails 8.1 — chosen over the project's original Python starting
 point; see `docs/PHILOSOPHY.md` principle 17 for why. Postgres. Hotwire
 (Turbo + Stimulus) and Tailwind (v4, via `importmap-rails`/
 `tailwindcss-rails` — no Node toolchain) for the web UI. Mobile: an
-offline read-only shop-lookup PWA is the first target (`docs/MOBILE.md`);
-Turbo Native stays in view for a later interactive client. Solid Queue
-for scheduling/
-background jobs, PaperTrail for versioning, Rails 8's built-in
+offline read-only shop-lookup PWA (`docs/MOBILE.md`); Turbo Native
+stays in view for a later interactive client. Solid Queue
+for scheduling and background jobs, PaperTrail for versioning, Rails 8's built-in
 authentication generator for a single-owner login gate — see principles
 13, 15, 18, and 19. Minitest + fixtures + Capybara system tests (Rails
 defaults) for testing. Docker for local development, to keep the host OS
-clean. Eventual deployment target is the k8s homelab cluster (same as
-librarium and `isfdb-adapter`) — not decided further than that yet.
+clean. Deployed on the k8s homelab cluster: pushing to `master` runs CI,
+which builds a versioned image only if it passes, and Flux rolls it out
+(manifests in `~/projects/k8s/opsimath/`). Working notes for Claude
+sessions are in [`CLAUDE.md`](CLAUDE.md).
 
-`~/projects/isfdb-adapter` (a separate, already-deployed Python/FastAPI
-service opsimath talks to over HTTP) is unaffected by this — it doesn't
-need to share a language with opsimath.
+`~/projects/isfdb-adapter` (a separate Python/FastAPI service in front of
+a self-hosted ISFDB mirror) is opsimath's main bibliographic source, over
+HTTP; Open Library fills its gaps.
