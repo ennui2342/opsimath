@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [ master ]
+  # The Dependabot merge sweep (dependabot.yml) starts this on master after merging,
+  # since a merge by GITHUB_TOKEN triggers no workflows; success then builds.
+  workflow_dispatch:
 
 jobs:
   scan_ruby:

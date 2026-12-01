@@ -1,4 +1,5 @@
-# Supply chain for opsimath's own code (see .github/workflows/dependabot-automerge.yml).
+# Supply chain for opsimath's own code (see .github/workflows/dependabot.yml and
+# ~/projects/k8s/SECURITY.md).
 #
 # - Version updates open on Tuesdays at 11:00 UK, and auto-merges only happen on weekdays
 #   10:00-15:00 UK: a merge builds an image that Flux rolls out straight away, and the cluster's
@@ -8,12 +9,12 @@
 # - Routine version updates wait out a cooldown after each release, so a
 #   malicious or broken release is usually caught and yanked before it's
 #   proposed here. Security updates (Dependabot alerts) skip the cooldown.
-# - Patch updates are grouped into one PR per ecosystem per week, which
-#   merges itself once CI passes (dependabot-automerge.yml); minor updates
-#   are a separate weekly group, and majors come one at a time — both for
-#   a human. (Until 2026-11-06 patch and minor shared one group, whose PR
-#   counted as "minor" whenever it held a single minor bump — so nothing
-#   ever auto-merged.)
+# - Patch and minor updates are grouped (one PR each per ecosystem per week)
+#   and merge themselves once all CI checks pass, through the weekday merge
+#   sweep in .github/workflows/dependabot.yml, like every other app repo
+#   (until 2026-12-01 only patches did, via GitHub auto-merge and a personal
+#   token). Majors come one at a time, are announced in #homelab, and wait for
+#   a person.
 version: 2
 updates:
 - package-ecosystem: bundler
