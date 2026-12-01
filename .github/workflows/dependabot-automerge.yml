@@ -3,7 +3,8 @@ name: Dependabot auto-merge
 # Patch-level Dependabot PRs — security fixes are almost always patch
 # releases (rack 3.2.8, addressable 2.9.2, loofah 2.25.3 …) — merge
 # themselves once CI passes; Flux then deploys them, as for any push.
-# Minor and major updates wait for a human.
+# Minor and major updates wait for a human; a major is also announced in
+# #homelab when its PR opens (SECURITY_DISCORD_WEBHOOK, a Dependabot secret).
 #
 # The merge must not run as GITHUB_TOKEN: GitHub doesn't start workflows
 # from that token's actions, so CI wouldn't run on master and the gated
@@ -26,6 +27,32 @@ jobs:
         uses: dependabot/fetch-metadata@v3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Announce a major update in #homelab
+        if: steps.meta.outputs.update-type == 'version-update:semver-major' && github.event.action == 'opened'
+        env:
+          WEBHOOK: ${{ secrets.SECURITY_DISCORD_WEBHOOK }}
+          REPO: ${{ github.repository }}
+          DEPS: ${{ steps.meta.outputs.dependency-names }}
+          FROM: ${{ steps.meta.outputs.previous-version }}
+          TO: ${{ steps.meta.outputs.new-version }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then echo "SECURITY_DISCORD_WEBHOOK not set: skipping"; exit 0; fi
+          payload=$(jq -n --arg repo "$REPO" --arg deps "$DEPS" --arg from "$FROM" --arg to "$TO" \
+            --arg url "$PR_URL" --arg num "$PR_NUM" '{
+              username: "Dependabot",
+              embeds: [{
+                title: ("⬆️ Major update proposed: " + $repo),
+                description: ("**" + $deps + "** " + $from + " → " + $to + "\n" +
+                  "Not merged automatically: check the changelog for breaking changes, then merge or close it. " +
+                  "[PR #" + $num + "](" + $url + ")"),
+                color: 15105570,
+                footer: { text: $repo }
+              }]
+            }')
+          curl -sf -X POST -H "Content-Type: application/json" -d "$payload" "$WEBHOOK"
 
       - name: Auto-merge patch updates once CI passes
         if: steps.meta.outputs.update-type == 'version-update:semver-patch'
