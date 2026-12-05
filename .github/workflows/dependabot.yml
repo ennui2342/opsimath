@@ -70,8 +70,11 @@ jobs:
   # Merges labelled Dependabot PRs whose checks have all passed, on weekdays
   # 10:00-15:00 UK only (~/projects/k8s/SCHEDULE.md: a merge builds and deploys).
   # Merges with GITHUB_TOKEN, so no personal token to keep; GITHUB_TOKEN's merge
-  # doesn't trigger workflows, so it then starts CI on main (whose success triggers the build) by hand
-  # (workflow_dispatch is the one event GITHUB_TOKEN may trigger).
+  # doesn't trigger workflows, so it then starts CI on master by hand, waits for it, and on
+  # success starts the build by hand too (workflow_dispatch is the one event GITHUB_TOKEN may
+  # trigger). CI's success alone is not enough: a CI run started by GITHUB_TOKEN does not fire
+  # build.yml's workflow_run trigger, so until 2026-12-05 the sweep's merges never built (the
+  # 2026-12-02 merges #51, #52, #57 sat unbuilt).
   sweep:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -107,5 +110,21 @@ jobs:
             fi
           done
           if [ "$merged" = 1 ]; then
+            since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
             gh workflow run ci.yml -R "$GITHUB_REPOSITORY" --ref master
+            # Find the run just started (it takes a few seconds to appear), wait for it,
+            # and build only if it passed.
+            run=""
+            for _ in $(seq 1 24); do
+              sleep 5
+              run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --event workflow_dispatch --branch master --limit 5 \
+                --json databaseId,createdAt --jq "[.[] | select(.createdAt >= \"$since\")] | last | .databaseId // empty")
+              [ -n "$run" ] && break
+            done
+            if [ -z "$run" ]; then echo "::error::CI run on master did not appear; nothing built"; exit 1; fi
+            if gh run watch "$run" -R "$GITHUB_REPOSITORY" --exit-status --interval 30 > /dev/null; then
+              gh workflow run build.yml -R "$GITHUB_REPOSITORY" --ref master
+            else
+              echo "::error::CI failed on master after the merge (run $run); nothing built"; exit 1
+            fi
           fi
