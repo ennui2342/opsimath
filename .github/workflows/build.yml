@@ -25,8 +25,9 @@ jobs:
   # correlate across the two images even though they're on independent
   # release cadences in practice (cover-compare changes far less often).
   tag:
-    # CI passed for a push (or a by-hand CI run), or the build was started by hand.
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event))
+    # CI passed for a push (or a by-hand CI run), or the build was started by hand on master
+    # (a by-hand build from another branch would push a higher tag that Flux would deploy).
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event.workflow_run.conclusion == 'success' && contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
@@ -125,7 +126,7 @@ jobs:
   # outcome and reports success only if all build jobs succeeded.
   notify:
     needs: [tag, build, build-cover-compare]
-    if: always() && (github.event_name == 'workflow_dispatch' || contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event))
+    if: always() && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     permissions:
       contents: read
