@@ -1,18 +1,22 @@
 <% content_for :title, "Wishlist" %>
 <% gbp = ->(pence) { format("£%.2f", pence / 100.0) } %>
+<%# When it was wanted, short enough for a phone's line: "13 Nov" this year, "Dec 2020" before. %>
+<% added = ->(t) { t.year == Date.current.year ? t.strftime("%-d %b") : t.strftime("%b %Y") } %>
 
 <div class="w-full max-w-3xl">
   <h1 class="mb-1 text-2xl font-bold">Wishlist</h1>
   <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
-    <%= @views.count(&:hunted?) %> hunted on eBay · <%= @views.count { |v| !v.hunted? } %> to buy new
+    <%= @views.count(&:hunted?) %> hunted on eBay · <%= @views.count { |v| !v.hunted? } %> to buy new · newest first
   </p>
   <ul class="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
-    <% @views.sort_by { |v| [ v.hunted? ? 0 : 1, v.want.title ] }.each do |view| %>
+    <% @views.each do |view| %>
       <% cheapest = view.covers.select(&:chosen).filter_map(&:cheapest).min_by { |l| l.total || Float::INFINITY } %>
       <li class="flex items-center justify-between gap-4 px-4 py-3">
           <span class="min-w-0">
             <%= work_link(view.want.work, classes: "block truncate font-medium") %>
-            <span class="block truncate text-xs text-gray-500 dark:text-gray-400"><%= view.want.author_name %></span>
+            <span class="block truncate text-xs text-gray-500 dark:text-gray-400">
+              <%= view.want.author_name %> · <time datetime="<%= view.want.created_at.to_date.iso8601 %>" title="Added <%= view.want.created_at.strftime("%-d %B %Y") %>"><%= added.(view.want.created_at) %></time>
+            </span>
           </span>
           <%= link_to wishlist_item_path(view.want), class: "flex flex-none items-center gap-2 rounded px-2 py-1 hover:bg-gray-50 dark:hover:bg-gray-800", title: "Bargain hunting" do %>
             <% if cheapest&.total %><span class="text-sm font-medium"><%= gbp.(cheapest.total) %></span><% end %>

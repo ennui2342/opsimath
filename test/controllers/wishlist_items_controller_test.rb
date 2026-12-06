@@ -21,6 +21,19 @@ class WishlistItemsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as users(:one)
   end
 
+  test "index lists the newest want first, with the date it was added" do
+    older = Want.create!(work: Work.create!(title: "Black Easter", literary_form: "novel"), created_at: 3.days.ago)
+    @item.update!(created_at: 1.day.ago)
+    newest = Want.create!(work: Work.create!(title: "Vor", literary_form: "novel"))
+
+    get wishlist_items_url
+
+    titles = css_select("li a.font-medium").map { |a| a.text.strip }
+    assert_equal [ newest.work.title, "The Birthgrave", older.work.title ], titles
+    assert_select "li time[datetime=?]", newest.created_at.to_date.iso8601, text: newest.created_at.strftime("%-d %b")
+    assert_select "li time[datetime=?]", older.created_at.to_date.iso8601
+  end
+
   test "index lists the wishlist with each hunted book's chosen covers" do
     get wishlist_items_url
 

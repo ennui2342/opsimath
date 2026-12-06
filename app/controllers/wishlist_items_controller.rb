@@ -5,7 +5,9 @@
 class WishlistItemsController < ApplicationController
   def index
     profile = CollectingProfile.current
+    # Newest first (Mark, 2026-12-07) — was hunted-then-buy-new, by title.
     wants = Want.includes(work: [ :provider_editions, :ebay_listings, { work_contributors: :contributor } ])
+                .order(created_at: :desc, id: :desc)
     @views = wants.map { |want| WishlistItemView.new(want, profile:) }
   end
 
