@@ -1054,6 +1054,17 @@ job. Posts go to the `DISCORD_WEBHOOK` incoming webhook, #opsimath (the
 channel was #catalogue until 2026-11-25, when opsimath's other notifications
 moved there too and it was renamed).
 
+**New books by your authors** (2026-12-06) head the digest: NewReleasesJob
+(04:20) asks the ISFDB mirror (isfdb-adapter `POST /releases`) for title
+records dated in the last 30 days or forthcoming by any author in the
+catalogue — whatever the book's status — or their pen names, and records
+each new one once (a `new_release` CatalogueEvent: "[Title](ISFDB) by
+Author — date · type"). Not news: omnibuses, "uncredited", other languages,
+retitlings and translations of old books, chapbooks of old stories, books
+by authors long dead, books already catalogued (NewReleases has the
+rules). It replaced an aswarm pipeline that scraped isfdb.org's
+forthcoming-books page for every author into #general.
+
 ## Pending decisions stay live (2026-11-02)
 
 Mark: anything that changes an edition outside the review screen can

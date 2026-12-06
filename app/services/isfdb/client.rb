@@ -191,6 +191,23 @@ module Isfdb
       JSON.parse(response.body)["works"]
     end
 
+    # Book-length titles first published on or after `since` (a Date) by
+    # any of these ISFDB authors or their pen names (NewReleases): [{
+    # "_isfdb_title_id", "title", "type", "date", "language", "variant_of",
+    # "variant_of_language", "variant_of_date", "contents_first_date",
+    # "matched_author_ids", "authors" => [{ "id", "name", "died_date" }] }].
+    # nil from an adapter without /releases (before isfdb-adapter 2026-12-06).
+    def releases(author_ids:, since:)
+      uri = URI.join(@base_url, "/releases")
+      request = Net::HTTP::Post.new(uri, "Content-Type" => "application/json")
+      request.body = { author_ids: author_ids.map { |id| Integer(id) }, since: since.iso8601 }.to_json
+      response = Net::HTTP.start(uri.host, uri.port, open_timeout: 5, read_timeout: 60) { |http| http.request(request) }
+      return nil if response.is_a?(Net::HTTPNotFound) || response.is_a?(Net::HTTPMethodNotAllowed)
+      raise ServiceError, "isfdb-adapter returned #{response.code} for releases" unless response.is_a?(Net::HTTPSuccess)
+
+      JSON.parse(response.body)
+    end
+
     private
 
     def get(path, read_timeout: 10)

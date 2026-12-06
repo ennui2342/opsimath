@@ -58,6 +58,11 @@ production:
     class: CatalogueEditsReportJob
     queue: default
     schedule: every 15 minutes
+  # New books by the catalogue's authors, for the digest at 4:30.
+  new_releases:
+    class: NewReleasesJob
+    queue: default
+    schedule: every day at 4:20am Europe/London
   catalogue_digest:
     class: CatalogueDigestJob
     queue: default
