@@ -4,11 +4,15 @@ name: Build and push image
 # only after the CI workflow has passed for a push to master, so a commit
 # that fails tests, lint or the security scans never reaches the cluster.
 # Builds the exact commit CI tested.
+# Also started by hand (workflow_dispatch) by the Dependabot merge sweep, after
+# it has watched CI pass on master: a CI run the sweep starts with GITHUB_TOKEN
+# never fires workflow_run, so the sweep has to start the build itself.
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [master]
+  workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
@@ -21,8 +25,9 @@ jobs:
   # correlate across the two images even though they're on independent
   # release cadences in practice (cover-compare changes far less often).
   tag:
-    # push, or the Dependabot merge sweep starting CI by hand (workflow_dispatch).
-    if: github.event.workflow_run.conclusion == 'success' && contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event)
+    # CI passed for a push (or a by-hand CI run), or the build was started by hand on master
+    # (a by-hand build from another branch would push a higher tag that Flux would deploy).
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event.workflow_run.conclusion == 'success' && contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
@@ -42,7 +47,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
@@ -86,7 +91,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
@@ -121,7 +126,7 @@ jobs:
   # outcome and reports success only if all build jobs succeeded.
   notify:
     needs: [tag, build, build-cover-compare]
-    if: always() && contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event)
+    if: always() && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -134,10 +139,10 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           TAG: ${{ needs.tag.outputs.tag }}
-          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           CI_URL: ${{ github.event.workflow_run.html_url }}
-          CI_PASSED: ${{ github.event.workflow_run.conclusion == 'success' }}
+          CI_PASSED: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
           if [ -z "$DISCORD_WEBHOOK" ]; then

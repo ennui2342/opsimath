@@ -40,7 +40,10 @@ gem "bootsnap", require: false
 gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.2"
+gem "image_processing", "~> 2.0", ">= 2.0.3"
+# image_processing 2.x no longer pulls in its backend; Active Storage variants use vips.
+# Loaded on demand (as 1.x did), so booting the app needs no libvips (CI's scan_js runner has none).
+gem "ruby-vips", "~> 2.2", require: false
 
 # Model versioning/audit history [https://github.com/paper-trail-gem/paper_trail]
 # — see docs/PHILOSOPHY.md principle 15
