@@ -7,6 +7,9 @@ name: Build and push image
 # Also started by hand (workflow_dispatch) by the Dependabot merge sweep, after
 # it has watched CI pass on master: a CI run the sweep starts with GITHUB_TOKEN
 # never fires workflow_run, so the sweep has to start the build itself.
+# Also follows CI's weekly scheduled run (ci.yml): that build ignores the layer
+# cache (no-cache), so the image gets current OS and Python security packages
+# even when nothing in the repo changed. cache-to still writes, refreshing it.
 on:
   workflow_run:
     workflows: [CI]
@@ -27,7 +30,7 @@ jobs:
   tag:
     # CI passed for a push (or a by-hand CI run), or the build was started by hand on master
     # (a by-hand build from another branch would push a higher tag that Flux would deploy).
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event.workflow_run.conclusion == 'success' && contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event))
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event.workflow_run.conclusion == 'success' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
@@ -73,6 +76,7 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ needs.tag.outputs.tag }}
+          no-cache: ${{ github.event.workflow_run.event == 'schedule' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -117,6 +121,7 @@ jobs:
           tags: |
             ${{ env.COVER_COMPARE_IMAGE }}:latest
             ${{ env.COVER_COMPARE_IMAGE }}:${{ needs.tag.outputs.tag }}
+          no-cache: ${{ github.event.workflow_run.event == 'schedule' }}
           cache-from: type=gha,scope=cover-compare
           cache-to: type=gha,mode=max,scope=cover-compare
 
@@ -126,7 +131,7 @@ jobs:
   # outcome and reports success only if all build jobs succeeded.
   notify:
     needs: [tag, build, build-cover-compare]
-    if: always() && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event))
+    if: always() && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -144,6 +149,7 @@ jobs:
           CI_URL: ${{ github.event.workflow_run.html_url }}
           CI_PASSED: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          SCHEDULED: ${{ github.event.workflow_run.event == 'schedule' }}
         run: |
           if [ -z "$DISCORD_WEBHOOK" ]; then
             echo "DISCORD_WEBHOOK not set — skipping notification"
@@ -155,7 +161,10 @@ jobs:
           # 'Deploy-Note:' (global Claude Code instructions). Best effort: if the
           # lookups fail, the notice is sent without it.
           ABOUT=""
-          if [ -n "$GH_TOKEN" ] && [ -n "$SHA" ]; then
+          if [ "$SCHEDULED" = "true" ]; then
+            # Same code as last week; the latest commit isn't what this deploy is about.
+            ABOUT=$(printf '🗓️ Weekly patch rebuild: same code, current security fixes\n📝 opsimath is rebuilt every Wednesday with current security fixes')
+          elif [ -n "$GH_TOKEN" ] && [ -n "$SHA" ]; then
             MSG=$(gh api "repos/$REPO/commits/$SHA" --jq .commit.message 2>/dev/null || true)
             PR=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0] // empty | {n: .number, t: .title, u: .user.login, b: (.body // "")}' 2>/dev/null || true)
             NUM=$(printf '%s' "$PR" | jq -r '.n // empty' 2>/dev/null)
@@ -175,7 +184,7 @@ jobs:
           fi
           if [ "$CI_PASSED" != "true" ]; then
             payload=$(jq -n --arg url "$CI_URL" --arg br "$BRANCH" \
-              '{embeds:[{title:"❌ opsimath CI failed",description:("Push to `\($br)` failed CI — no image built, nothing deployed. [View CI](\($url))"),color:15158332,footer:{text:"github.com/ennui2342/opsimath"}}]}')
+              '{embeds:[{title:"❌ opsimath CI failed",description:("`\($br)` failed CI — no image built, nothing deployed. [View CI](\($url))"),color:15158332,footer:{text:"github.com/ennui2342/opsimath"}}]}')
           elif [ "$FAILED" = "true" ]; then
             payload=$(jq -n --arg url "$RUN_URL" --arg br "$BRANCH" \
               '{embeds:[{title:"❌ opsimath build failed",description:("Push to `\($br)` failed — no deployment. [View logs](\($url))"),color:15158332,footer:{text:"github.com/ennui2342/opsimath"}}]}')

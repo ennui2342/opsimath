@@ -7,6 +7,15 @@ on:
   # The Dependabot merge sweep (dependabot.yml) starts this on master after merging,
   # since a merge by GITHUB_TOKEN triggers no workflows; success then builds.
   workflow_dispatch:
+  # Weekly patch rebuild (k8s SECURITY.md "Who updates what", tm 8b90f956):
+  # Wednesdays 11:00 UTC, inside the weekday 10:00-15:00 UK deploy window and
+  # the day after Dependabot's Tuesday run. CI runs the tests on master, then
+  # build.yml rebuilds both images without the layer cache, so the apt/pip
+  # layers pick up the week's Debian and Python security fixes with the same
+  # code. GitHub disables schedules after 60 days without a commit; the
+  # cluster's cve-scanner would then show the image going stale.
+  schedule:
+    - cron: "0 11 * * 3"
 
 jobs:
   scan_ruby:

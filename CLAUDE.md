@@ -44,7 +44,11 @@ throwaway user (`uat-claude@example.test`) and delete it afterwards.
 
 Push to `master` → CI (lint, tests, system tests, Brakeman, bundler-audit)
 → `build.yml` builds `ghcr.io/ennui2342/opsimath:1.YYYYMMDD.N` only if CI
-passed → Flux rolls it out. No deploy tickets are needed for opsimath. A
+passed → Flux rolls it out. No deploy tickets are needed for opsimath.
+CI also runs on a schedule every Wednesday 11:00 UTC; that build skips
+the layer cache, so both images are rebuilt with current Debian/Python
+security packages and redeploy with the same code (every shipping
+Dockerfile stage runs `apt-get upgrade`; keep it that way). A
 change isn't done until the new tag is running:
 
 ```sh
