@@ -14,6 +14,12 @@ FROM python:3.12-slim
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1
 
+# Current Debian security fixes on top of whatever the python:3.12-slim tag's
+# digest last shipped; the weekly no-cache build (build.yml) reruns this.
+RUN apt-get update -qq && \
+    apt-get upgrade -y --no-install-recommends && \
+    rm -rf /var/lib/apt/lists /var/cache/apt/archives
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
