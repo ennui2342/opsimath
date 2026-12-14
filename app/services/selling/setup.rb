@@ -69,7 +69,10 @@ module Selling
     private
 
     def fulfillment(name, pence)
+      # globalShipping (eBay's international shipping programme): off, and
+      # stated — replacing a policy needs it, though creating one doesn't.
       { name:, marketplaceId: Ebay::SellerClient::MARKETPLACE, categoryTypes: CATEGORY_TYPES, handlingTime: { value: 2, unit: "DAY" },
+        globalShipping: false,
         shippingOptions: [ { optionType: "DOMESTIC", costType: "FLAT_RATE",
                              shippingServices: [ { shippingServiceCode: SERVICE, sortOrder: 1,
                                                    shippingCost: { value: format("%.2f", pence / 100.0), currency: "GBP" } } ] } ] }

@@ -167,7 +167,7 @@ module Selling
       Setup.new(account: @account, client: ebay, settings: @settings).run("large_letter" => "FL")
 
       id, policy = ebay.called(:update_policy).sole.values_at(2, 3)
-      assert_equal [ "FL", "2.90" ], [ id, policy[:shippingOptions][0][:shippingServices][0][:shippingCost][:value] ]
+      assert_equal [ "FL", "2.90", false ], [ id, policy[:shippingOptions][0][:shippingServices][0][:shippingCost][:value], policy[:globalShipping] ]
       assert_equal "FL", @account.reload.fulfillment_policy_ids["large_letter"]
     end
 
