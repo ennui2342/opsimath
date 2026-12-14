@@ -61,6 +61,21 @@ module Selling
       assert_equal "donate", @item.status
     end
 
+    test "a signed copy priced as an ordinary one under the minimum isn't donated: Mark prices it" do
+      prepare(prices: [ 500, 550 ], reading: READING.merge("value_notes" => [ "signed by the author on the title page" ]))
+
+      assert_equal [ "identified", nil ], [ @item.status, @item.price ]
+      assert_match "Signed by the author on the title page — ordinary copies go for about £5.00 delivered", @item.note
+      assert_not @item.ready? # no price until he sets one
+    end
+
+    test "a signed copy priced above the minimum keeps the price, with a note to check it" do
+      prepare(reading: READING.merge("value_notes" => [ "signed" ]))
+
+      assert_equal [ "identified", 799 ], [ @item.status, @item.price ]
+      assert_match "Priced as an ordinary copy, but: signed", @item.note
+    end
+
     test "no printing found, or nothing to price by: a note saying so" do
       prepare(found: false)
       assert_equal "problem", @item.status
