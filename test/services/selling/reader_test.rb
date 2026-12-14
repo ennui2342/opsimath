@@ -20,7 +20,8 @@ module Selling
       assert_equal "Norstrilia", reading["title"]
       assert_equal %w[image image text], sent["messages"].first["content"].map { |b| b["type"] }
       assert_equal "image/jpeg", sent["messages"].first["content"].first.dig("source", "media_type")
-      assert_equal({ "type" => "tool", "name" => "record_book" }, sent["tool_choice"])
+      assert_equal "record_book", sent["tools"].sole["name"]
+      assert_match "Answer only by calling the record_book tool", sent["system"]
     end
 
     test "Anthropic's error comes back as one" do

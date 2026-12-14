@@ -60,6 +60,30 @@ module Selling
       assert_equal %w[listed LISTING1], [ @item.reload.status, @item.ebay_listing_id ]
     end
 
+    test "the parcel, for Simple Delivery: a Large Letter with its estimated weight" do
+      ebay = FakeSeller.new
+
+      Lister.new(client: ebay, account: @account, settings: @settings).list(@item)
+
+      package = ebay.called(:put_inventory_item).sole.last[:packageWeightAndSize]
+      assert_equal "LARGE_ENVELOPE", package[:packageType]
+      assert_equal({ value: 232, unit: "GRAM" }, package[:weight]) # 50 + 0.55 × 277 + 30 for the wrap
+    end
+
+    test "setup with Mark's own policies chosen: used, nothing created; no set postage on Simple Delivery" do
+      ebay = FakeSeller.new
+
+      Setup.new(account: @account, client: ebay, settings: @settings).run("fulfillment" => "SIMPLE", "return" => "R9", "payment" => "P9")
+
+      assert_empty ebay.called(:create_policy)
+      @account.reload
+      assert_equal [ "SIMPLE", "SIMPLE", "R9", "P9" ], [ *@account.fulfillment_policy_ids.values_at("large_letter", "small_parcel"),
+                                                        @account.return_policy_id, @account.payment_policy_id ]
+      @item.update!(postage_class: "bespoke", postage_pence: 450)
+      Lister.new(client: ebay, account: @account, settings: @settings).list(@item)
+      assert_nil ebay.called(:create_offer).last.last[:listingPolicies][:shippingCostOverrides]
+    end
+
     test "a hardback's postage is the figure set for it" do
       @item.update!(postage_class: "bespoke", postage_pence: 450)
       ebay = FakeSeller.new

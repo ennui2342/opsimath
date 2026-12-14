@@ -7,6 +7,9 @@ module Settings
       @settings = SellingSettings.current
       @account = EbayAccount.current
       @env = Ebay::Environment.name
+      @policies = (Selling::Setup.new(account: @account).available if @account&.connected?)
+    rescue Ebay::Error => e
+      flash.now[:alert] = "Couldn't read your eBay policies: #{e.message}"
     end
 
     def update
@@ -39,8 +42,8 @@ module Settings
     end
 
     def setup
-      Selling::Setup.new.run
-      redirect_to settings_selling_path, notice: "eBay postage, returns and payment policies and your location are set up."
+      Selling::Setup.new.run(params.permit(:fulfillment, :return, :payment).to_h)
+      redirect_to settings_selling_path, notice: "Your eBay policies and location are set up."
     rescue Ebay::Error => e
       redirect_to settings_selling_path, alert: e.message
     end

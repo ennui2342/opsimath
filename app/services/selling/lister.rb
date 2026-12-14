@@ -58,6 +58,7 @@ module Selling
         availability: { shipToLocationAvailability: { quantity: 1 } },
         condition: item.ebay_condition,
         conditionDescription: item.faults.join("; ").truncate(1000).presence,
+        packageWeightAndSize: package(item),
         product: {
           title: listing_title(item),
           description: item.description,
@@ -66,6 +67,23 @@ module Selling
           aspects: aspects(item)
         }.compact
       }.compact
+    end
+
+    # The parcel, for eBay's Simple Delivery to price the postage: the type
+    # by postage class, the weight estimated from format and pages (a
+    # 300-page mass-market paperback is about 215 g), a wrap's worth added.
+    WEIGHTS = { "pb" => [ 50, 0.55 ], "tp" => [ 80, 0.9 ], "hc" => [ 200, 1.1 ] }.freeze
+    SIZES = { "pb" => [ 18, 11 ], "tp" => [ 20, 13 ], "hc" => [ 24, 16 ] }.freeze
+
+    def package(item)
+      binding = WEIGHTS.key?(item.binding.to_s.downcase) ? item.binding.to_s.downcase : "pb"
+      base, per_page = WEIGHTS[binding]
+      grams = (base + per_page * (item.page_count || 300) + 30).round
+      length, width = SIZES[binding]
+      depth = item.reading["spine_width_mm"]&.then { |mm| (mm.to_f / 10 + 0.3).round(1) } || (item.postage_class == "large_letter" ? 2.2 : 3.5)
+      { packageType: item.postage_class == "large_letter" ? "LARGE_ENVELOPE" : "PACKAGE_THICK_ENVELOPE",
+        weight: { value: grams, unit: "GRAM" },
+        dimensions: { length:, width:, height: depth, unit: "CENTIMETER" } }
     end
 
     def aspects(item)
@@ -81,7 +99,9 @@ module Selling
       policies = { fulfillmentPolicyId: @account.fulfillment_policy_ids[large ? "large_letter" : "small_parcel"],
                    paymentPolicyId: @account.payment_policy_id, returnPolicyId: @account.return_policy_id,
                    bestOfferTerms: { bestOfferEnabled: true, autoAcceptPrice: money(accept_at(item)), autoDeclinePrice: money(item.floor_price) } }
-      if item.postage_class == "bespoke"
+      # A set postage for a hardback, on opsimath's own flat-rate policy
+      # only: Simple Delivery prices it from the parcel.
+      if item.postage_class == "bespoke" && @account.fulfillment_policy_ids["own"] != false
         policies[:shippingCostOverrides] = [ { priority: 1, shippingServiceType: "DOMESTIC", shippingCost: money(item.postage_charge(@settings)) } ]
       end
       { sku:, marketplaceId: Ebay::SellerClient::MARKETPLACE, format: "FIXED_PRICE", availableQuantity: 1, categoryId: CATEGORY,

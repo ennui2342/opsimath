@@ -11,10 +11,11 @@
 
   <%= form_with url: settings_selling_path, method: :patch, class: "mb-8" do %>
     <div class="mb-4 flex flex-wrap gap-6">
-      <label class="text-sm"><span class="<%= label %>">Large Letter postage (£)</span>
+      <label class="text-sm"><span class="<%= label %>">Large Letter postage, about (£)</span>
         <input name="large_letter_pence" value="<%= pounds.(@settings.large_letter_pence) %>" inputmode="decimal" class="w-24 <%= input %>"></label>
-      <label class="text-sm"><span class="<%= label %>">Small parcel postage (£)</span>
-        <input name="small_parcel_pence" value="<%= pounds.(@settings.small_parcel_pence) %>" inputmode="decimal" class="w-24 <%= input %>"></label>
+      <label class="text-sm"><span class="<%= label %>">Small parcel postage, about (£)</span>
+        <input name="small_parcel_pence" value="<%= pounds.(@settings.small_parcel_pence) %>" inputmode="decimal" class="w-24 <%= input %>">
+        <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">what buyers pay; with Simple Delivery eBay sets it — used to price against delivered prices</span></label>
       <label class="text-sm"><span class="<%= label %>">Least worth listing (£)</span>
         <input name="minimum_pence" value="<%= pounds.(@settings.minimum_pence) %>" inputmode="decimal" class="w-24 <%= input %>">
         <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">under this: donate</span></label>
@@ -53,13 +54,25 @@
         <span class="text-amber-700 dark:text-amber-300">waiting for opsimath's eBay developer keys and RuName</span>
       <% end %>
     </li>
-    <li class="flex flex-wrap items-center gap-3">
-      <span>2. Postage, returns and payment policies, and your location:</span>
-      <% if @account&.policies_ready? %>
-        <span>set up</span><%= button_to "Set up again", setup_settings_selling_path, class: secondary %>
-      <% else %>
-        <%= button_to "Set up", setup_settings_selling_path, class: primary, disabled: !@account&.connected? %>
+    <li>
+      <span>2. Which postage, returns and payment policies, and your location<%= " — set up" if @account&.policies_ready? %>:</span>
+      <%= form_with url: setup_settings_selling_path, class: "mt-2 flex flex-wrap items-end gap-3" do %>
+        <% if @policies %>
+          <% { fulfillment: "Postage", return: "Returns", payment: "Payment" }.each do |kind, name| %>
+            <% current = kind == :fulfillment ? @account.fulfillment_policy_ids["large_letter"] : @account.public_send("#{kind}_policy_id") %>
+            <label class="text-sm"><span class="<%= label %>"><%= name %></span>
+              <select name="<%= kind %>" class="<%= input %>">
+                <option value="">opsimath's own</option>
+                <% @policies[kind].each do |policy_name, id| %>
+                  <option value="<%= id %>" <%= "selected" if id == current %>><%= policy_name %></option>
+                <% end %>
+              </select></label>
+          <% end %>
+        <% end %>
+        <button class="<%= @account&.policies_ready? ? secondary : primary %>" <%= "disabled" unless @account&.connected? %>>
+          <%= @account&.policies_ready? ? "Set up again" : "Set up" %></button>
       <% end %>
+      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Choose your Simple Delivery postage policy, so eBay prices postage from each book's parcel.</p>
     </li>
     <li class="flex flex-wrap items-center gap-3">
       <span>3. Bring in books you listed in the eBay app, for price cuts:</span>

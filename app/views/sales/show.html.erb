@@ -136,6 +136,9 @@
     </section>
     <section>
       <h2 class="<%= label %>">What Claude read</h2>
+      <% if Array(@item.reading["unchecked"]).any? %>
+        <p class="mb-2 text-sm text-amber-800 dark:text-amber-200">Couldn't check: <%= @item.reading["unchecked"].join("; ") %></p>
+      <% end %>
       <dl class="text-sm">
         <% { "ISBN" => @item.reading["isbn"], "Cover price" => @item.reading["cover_price"], "Printing" => @item.reading["printing_statement"],
              "First printing" => (@item.reading["first_printing"] ? "yes" : nil), "Spine" => (@item.reading["spine_width_mm"] && "#{@item.reading['spine_width_mm']} mm"),

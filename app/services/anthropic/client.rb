@@ -23,15 +23,16 @@ module Anthropic
       @model = model
     end
 
-    # One message with a forced tool call, so the answer comes back as the
-    # tool's input — structured, to `schema`. `content`: the user turn's
-    # blocks (text and images). -> the tool input hash.
+    # One message answered by calling a tool, so the answer comes back as
+    # the tool's input — structured, to `schema`. `content`: the user
+    # turn's blocks (text and images). -> the tool input hash. The tool
+    # is asked for in the prompt, not forced: claude-sonnet-5-5 doesn't
+    # take tool_choice "tool" (2026-12-14).
     def structured(system:, content:, tool:, description:, schema:, max_tokens: 2000)
       raise Error, "no Anthropic API key" if @api_key.blank?
 
-      body = { model: @model, max_tokens:, system:, messages: [ { role: "user", content: } ],
-               tools: [ { name: tool, description:, input_schema: schema } ],
-               tool_choice: { type: "tool", name: tool } }
+      body = { model: @model, max_tokens:, system: "#{system}\n\nAnswer only by calling the #{tool} tool, once.",
+               messages: [ { role: "user", content: } ], tools: [ { name: tool, description:, input_schema: schema } ] }
       response = post(body)
       block = Array(response["content"]).find { |b| b["type"] == "tool_use" && b["name"] == tool }
       raise Error, "no #{tool} in Claude's answer (stop: #{response['stop_reason']})" unless block

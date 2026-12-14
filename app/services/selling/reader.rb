@@ -38,6 +38,12 @@ module Selling
       sentences: what the book is (publisher, year, format, printing if
       known), then its condition honestly, faults included. No hype, no
       "rare", no exclamation marks.
+
+      The faults and the description go to buyers as they are: they
+      describe the book, never the photos, and never mention what was or
+      wasn't seen, checked or confirmed. Describe only what you can see.
+      Anything you couldn't check (no copyright page, edges not shown)
+      goes in `unchecked`, for the seller, and nowhere else.
     PROMPT
 
     SCHEMA = {
@@ -45,7 +51,7 @@ module Selling
       properties: {
         isbn: { type: [ "string", "null" ], description: "ISBN-10 or ISBN-13, digits (and X) only, if printed" },
         title: { type: "string" },
-        author: { type: "string", description: "as credited on the book" },
+        author: { type: "string", description: "the author's or editor's name as credited, without 'edited by'" },
         publisher: { type: [ "string", "null" ] },
         cover_price: { type: [ "string", "null" ], description: "as printed, e.g. 75p, £2.99, $1.25" },
         printing_statement: { type: [ "string", "null" ], description: "the copyright page's publication history, as written" },
@@ -58,6 +64,8 @@ module Selling
         value_notes: { type: "array", items: { type: "string" },
                        description: "anything that adds value: first printing, signed, notable cover artist credited" },
         description: { type: "string" },
+        unchecked: { type: "array", items: { type: "string" },
+                     description: "for the seller only: what the photos didn't let you check" },
         identification_confidence: { type: "string", enum: %w[high medium low] }
       },
       required: %w[title author format condition faults value_notes description identification_confidence]

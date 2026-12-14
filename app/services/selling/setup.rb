@@ -1,11 +1,16 @@
 module Selling
   # The eBay side Mark's listings need, made once from Settings → Selling
   # (docs/SELLING.md): his account in eBay's business-policies programme,
-  # then postage policies for a Large Letter and a small parcel (Royal
-  # Mail 2nd class at his rates), a returns policy (none: a private
-  # seller's books are sold as described, and eBay's Money Back Guarantee
-  # still covers a book that isn't), a payment policy (pay at once), and a
-  # stock location at his postcode. Existing opsimath ones are reused.
+  # the policies his listings use, and a stock location at his postcode.
+  #
+  # Each policy is one he chooses from those already on his account — his
+  # postage policy is eBay's Simple Delivery (eBay prices the postage from
+  # each book's parcel size and weight; Mark, 2026-12-14) — or, if he
+  # chooses none, opsimath's own: Royal Mail 2nd class at his rates (one
+  # for a Large Letter, one for a small parcel), no returns (a private
+  # seller's books are sold as described; eBay's Money Back Guarantee
+  # still covers one that isn't), pay at once. Existing opsimath ones are
+  # reused.
   class Setup
     PROGRAM = "SELLING_POLICY_MANAGEMENT".freeze
     LOCATION_KEY = "opsimath-home".freeze
@@ -18,19 +23,27 @@ module Selling
       @settings = settings
     end
 
-    def run
+    # His policies on eBay, to choose from: {kind => [[name, id]]}.
+    def available
+      @client.opt_in(PROGRAM) unless @client.opted_in_programs.include?(PROGRAM)
+      %i[fulfillment return payment].index_with { |kind| @client.policies(kind).map { |p| [ p["name"], p["#{kind}PolicyId"] ] } }
+    end
+
+    # chosen: {"fulfillment" => id, "return" => id, "payment" => id}; a
+    # blank one means opsimath's own.
+    def run(chosen = {})
       raise Ebay::Error, "set your postcode first" if @settings.postcode.blank?
 
       @client.opt_in(PROGRAM) unless @client.opted_in_programs.include?(PROGRAM)
       existing = %i[fulfillment return payment].index_with { |kind| @client.policies(kind).index_by { |p| p["name"] } }
       ids = NAMES.to_h do |key, name|
-        [ key, existing[:fulfillment][name]&.dig("fulfillmentPolicyId") ||
+        [ key, chosen["fulfillment"].presence || existing[:fulfillment][name]&.dig("fulfillmentPolicyId") ||
           @client.create_policy(:fulfillment, fulfillment(name, key == "large_letter" ? @settings.large_letter_pence : @settings.small_parcel_pence)) ]
       end
-      return_id = existing[:return]["opsimath returns"]&.dig("returnPolicyId") ||
+      return_id = chosen["return"].presence || existing[:return]["opsimath returns"]&.dig("returnPolicyId") ||
                   @client.create_policy(:return, { name: "opsimath returns", marketplaceId: Ebay::SellerClient::MARKETPLACE,
                                                    categoryTypes: CATEGORY_TYPES, returnsAccepted: false })
-      payment_id = existing[:payment]["opsimath payment"]&.dig("paymentPolicyId") ||
+      payment_id = chosen["payment"].presence || existing[:payment]["opsimath payment"]&.dig("paymentPolicyId") ||
                    @client.create_policy(:payment, { name: "opsimath payment", marketplaceId: Ebay::SellerClient::MARKETPLACE,
                                                      categoryTypes: CATEGORY_TYPES, immediatePay: true })
       unless @client.location(LOCATION_KEY)
@@ -38,7 +51,8 @@ module Selling
                                                                        country: "GB" }.compact },
                                                 name: "Home", merchantLocationStatus: "ENABLED", locationTypes: [ "WAREHOUSE" ] })
       end
-      @account.update!(fulfillment_policy_ids: ids, return_policy_id: return_id, payment_policy_id: payment_id, merchant_location_key: LOCATION_KEY)
+      @account.update!(fulfillment_policy_ids: ids.merge("own" => chosen["fulfillment"].blank?), return_policy_id: return_id,
+                       payment_policy_id: payment_id, merchant_location_key: LOCATION_KEY)
     end
 
     private

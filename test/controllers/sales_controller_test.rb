@@ -63,9 +63,9 @@ class SalesControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ "set by hand" ], item.price_changes.map(&:reason)
   end
 
-  test "settings: the rules in pounds; eBay not yet set up says so" do
+  test "settings: the rules in pounds; the eBay steps" do
     get settings_selling_url
-    assert_select "span", text: /waiting for opsimath's eBay developer keys/
+    assert_select "li", text: /Let opsimath sell as you/ # "Connect eBay", or waiting for keys where the credentials can't be read (CI)
 
     patch settings_selling_url, params: { large_letter_pence: "1.85", minimum_pence: "6", cut_percent: 15, postcode: "AB1 2CD" }
 
