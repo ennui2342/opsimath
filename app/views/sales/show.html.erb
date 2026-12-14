@@ -53,11 +53,19 @@
     <details class="mb-6">
       <summary class="cursor-pointer text-sm font-medium">Not this printing? (<%= @item.candidates.size %> found)</summary>
       <%= form_with url: choose_printing_sale_path(@item), class: "mt-2 space-y-1" do %>
+        <%# Each with its cover: choosing by publisher and year alone was guesswork (Mark, 2026-12-15). %>
         <% @item.candidates.each_with_index do |c, i| %>
-          <label class="flex items-center gap-2 text-sm">
-            <input type="radio" name="candidate" value="<%= i %>" <%= "checked" if c["provider"] == @item.provider && c["id"].to_s == @item.provider_id %>>
-            <%= [ c["publisher"], c["publish_date"], c["binding"], c["isbn13"] || c["isbn10"], c["cover_artist"] ].select(&:present?).join(" · ") %>
-            <span class="text-xs text-gray-500">(<%= c["provider"] == "isfdb" ? "ISFDB" : "Open Library" %>, score <%= c["score"] %>)</span>
+          <label class="flex items-center gap-3 text-sm">
+            <input type="radio" name="candidate" value="<%= i %>" class="flex-none" <%= "checked" if c["provider"] == @item.provider && c["id"].to_s == @item.provider_id %>>
+            <% if c["cover_url"].present? %>
+              <%= image_tag cover_src(c["cover_url"]), alt: "", loading: "lazy", class: "h-28 w-20 flex-none rounded object-contain" %>
+            <% else %>
+              <span class="flex h-28 w-20 flex-none items-center justify-center rounded bg-gray-100 text-xs text-gray-400 dark:bg-gray-800">no cover</span>
+            <% end %>
+            <span class="min-w-0">
+              <%= [ c["publisher"], c["publish_date"], c["binding"], c["isbn13"] || c["isbn10"], c["cover_artist"] ].select(&:present?).join(" · ") %>
+              <span class="block text-xs text-gray-500">(<%= c["provider"] == "isfdb" ? "ISFDB" : "Open Library" %>, score <%= c["score"] %>)</span>
+            </span>
           </label>
         <% end %>
         <button class="<%= secondary %> mt-2">Use this printing</button>
