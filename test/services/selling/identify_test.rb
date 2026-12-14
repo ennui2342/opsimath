@@ -20,5 +20,14 @@ module Selling
       assert_equal work, item.reload.work
       assert_equal %w[826670 264993], item.candidates.map { |c| c["id"] }
     end
+
+    test "an imprint is its publisher, and any of a joint imprint counts" do
+      identify = Identify.new(compare: nil)
+      assert identify.send(:same_publisher?, "Bantam Spectra", "Bantam")
+      assert identify.send(:same_publisher?, "Roc UK", "Roc")
+      assert identify.send(:same_publisher?, "Panther / Granada", "Granada")
+      assert_not identify.send(:same_publisher?, "Signet / New American Library", "Granada")
+      assert_not identify.send(:same_publisher?, "Pan Books", "Panther")
+    end
   end
 end

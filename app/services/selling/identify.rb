@@ -100,7 +100,7 @@ module Selling
 
     def score(edition, reading, front)
       s = 0.0
-      s += 3 if reading["publisher"].present? && publisher_core(edition.publisher) == publisher_core(reading["publisher"])
+      s += 3 if same_publisher?(edition.publisher, reading["publisher"])
       year = edition.publish_date.to_s[/\A\d{4}/]&.to_i
       s += 2 if year && reading["year"] && year == reading["year"].to_i
       s += 1 if BINDINGS[reading["format"]] && edition.binding.to_s.downcase == BINDINGS[reading["format"]]
@@ -150,8 +150,19 @@ module Selling
       @covers.fetch(url) { @covers[url] = HasCoverImage.fetch_image(url)&.dig(:io)&.read }
     end
 
+    # Any of the printing's publishers ("Panther / Granada"), and an
+    # imprint counts as its publisher ("Bantam Spectra" is Bantam, "Roc UK"
+    # Roc): The Fall of the Towers' 1986 Bantam Spectra printing lost to
+    # 1982's "Bantam Books" without it, Mark's past sales, 2026-12-15.
+    def same_publisher?(theirs, ours)
+      o = publisher_core(ours)
+      return false if o.blank?
+
+      theirs.to_s.split(" / ").map { |p| publisher_core(p) }.any? { |t| t.present? && (t == o || t.start_with?("#{o} ") || o.start_with?("#{t} ")) }
+    end
+
     def publisher_core(name)
-      (I18n.transliterate(name.to_s.split(" / ").first.to_s).downcase.gsub(/[^a-z0-9]+/, " ").split - GENERIC).join(" ")
+      (I18n.transliterate(name.to_s).downcase.gsub(/[^a-z0-9]+/, " ").split - GENERIC).join(" ")
     end
   end
 end
