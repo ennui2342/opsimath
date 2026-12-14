@@ -53,6 +53,7 @@ module Selling
       assert_equal "USED_GOOD", inventory[:condition]
       assert_equal "Norstrilia by Cordwainer Smith Del Rey 1978 Paperback Science Fiction", inventory[:product][:title]
       assert_equal [ "Cordwainer Smith" ], inventory[:product][:aspects]["Author"]
+      assert_equal [ [ "No" ], [ "Science Fiction" ], nil ], inventory[:product][:aspects].values_at("Signed", "Genre", "Edition")
       offer = ebay.called(:create_offer).sole.last
       assert_equal "FL", offer[:listingPolicies][:fulfillmentPolicyId]
       assert_equal({ value: "8.99", currency: "GBP" }, offer[:pricingSummary][:price])

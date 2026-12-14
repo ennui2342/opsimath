@@ -111,7 +111,10 @@ module Selling
       {
         "Author" => [ item.author ], "Book Title" => [ item.title ], "Publisher" => [ item.publisher ],
         "Publication Year" => [ item.publish_date.to_s[0, 4].presence ], "Format" => [ FORMATS[item.binding.to_s.downcase] ],
-        "Language" => [ "English" ], "Number of Pages" => [ item.page_count&.to_s ]
+        "Language" => [ "English" ], "Number of Pages" => [ item.page_count&.to_s ], "Genre" => [ "Science Fiction" ],
+        # eBay's filters buyers use (the first listing had neither, 2026-12-14)
+        "Signed" => [ (item.value_notes.any? { |n| n.match?(/\bsigned\b/i) } ? "Yes" : "No") ],
+        "Edition" => [ ("First Edition" if item.reading["first_printing"] == true) ]
       }.transform_values(&:compact).reject { |_, v| v.empty? || v.all?(&:blank?) }
     end
 
@@ -136,7 +139,6 @@ module Selling
       details = [ item.publisher, item.publish_date.to_s[0, 4].presence, FORMATS[item.binding.to_s.downcase],
                   ("#{item.page_count} pages" if item.page_count), ("cover by #{item.cover_artist}" if item.cover_artist.present?) ].compact
       lines = [ "<p>#{ERB::Util.h(item.description)}</p>", "<p>#{ERB::Util.h(details.join(' · '))}</p>" ]
-      lines << "<p>Faults: #{ERB::Util.h(item.faults.join('; '))}</p>" if item.faults.any?
       lines << "<p>Posted in a protective book wrap.</p>" if item.postage_class == "large_letter"
       lines.join("\n")
     end
