@@ -156,8 +156,31 @@ Every 15 minutes opsimath checks eBay for orders. A sale posts to
 <buyer's town>" — and joins a "To post" list with the address, ready to
 copy. Mark prints its Royal Mail label on eBay, which marks the order
 dispatched; opsimath sees that and moves the book to posted (or he taps
-Posted, and opsimath tells eBay). If the book is linked to a catalogued
-work, its copy is marked sold.
+Posted, and opsimath tells eBay). His own catalogue copy becomes sold;
+a replaced one stays replaced (below).
+
+### The catalogue
+
+Every book Mark sells was his, so the catalogue keeps it — a copy of its
+printing's edition, shown on the edition's card as "On eBay £7.99" while
+listed and "Sold £7.99" after (Mark, 2026-12-14). Linked when it's
+listed (`Selling::CatalogueLink`):
+
+- **His catalogue copy**, when he's selling the one he has (The Burning
+  Dark): it becomes sold when it sells. The sale's page asks, whenever
+  he has a copy of the book: "a spare" or "my catalogue copy".
+- **A spare** — he keeps a better copy, of the same printing or another:
+  a copy of its own, `replaced`. Of the same printing, the edition has
+  two copies, his owned one first ("Owned · Spare on eBay £2.49").
+- **An edition he deleted** on upgrading (before "replaces" kept them —
+  Beloved Son's Pocket printing, gone for Sphere's): the edition is added
+  back to the work, its copy replaced.
+- **A book never catalogued** (Space Relations): the work and edition
+  are added, owned until it sells.
+
+What linking added is noted on the sale, so choosing another printing
+takes it away. Past sales (the eBay app's, two years of orders — all
+eBay keeps) were brought in once, 2026-12-15, the same way.
 
 ### Replacements
 

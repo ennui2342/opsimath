@@ -111,6 +111,7 @@ Rails.application.routes.draw do
       post :submit
       post :prepare
       post :choose_printing
+      post :catalogue
       post :list
       post :hold
       post :withdraw

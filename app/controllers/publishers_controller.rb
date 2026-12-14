@@ -11,7 +11,7 @@ class PublishersController < ApplicationController
     return redirect_to(works_path, alert: "No publisher given.") if key.blank?
 
     @editions = Edition.where.not(publisher: [ nil, "" ])
-                       .includes(:copies, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } },
+                       .includes({ copies: :sale_item }, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } },
                                  works: [ :provider_editions, { work_contributors: :contributor } ])
                        .select { |e| AddBook::EditionCards.publisher_core(e.publisher) == key }
                        .sort_by { |e| [ e.publish_date.to_s.presence || "9999", e.works.first&.title.to_s.downcase ] }

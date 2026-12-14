@@ -15,6 +15,7 @@ class Copy < ApplicationRecord
 
   belongs_to :edition
   belongs_to :storage_location, optional: true
+  has_one :sale_item, dependent: :nullify # this copy on eBay (docs/SELLING.md)
 
   has_many :readings, dependent: :restrict_with_error
 end

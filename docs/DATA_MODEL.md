@@ -216,6 +216,13 @@ accidental duplicate — and once a copy is signed or has a condition worth
 recording, "count: 2" can't hold that. A `Copy` with no interesting fields
 set behaves exactly like the simpler "count" model would have.
 
+In practice an edition had exactly one copy until selling (2026-12-14):
+a worse copy Mark sells on eBay, of a printing he keeps a better copy
+of, is a second, `replaced` copy (`docs/SELLING.md`, "The catalogue").
+The edition's status is its best copy's — owned ahead of replaced, sold
+and the rest (`EditionHolding`) — and the book page's status changes act
+on that copy, never a retired one.
+
 An `Edition` can have **zero** `Copy` rows. A printing you've read but
 don't own — a library loan, a borrowed or subscription ebook — is a real
 `Edition` in the catalog with a `Reading` against it and no `Copy`;

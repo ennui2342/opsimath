@@ -56,7 +56,7 @@ class Recommendations
 
   def pick_for(candidate, reason)
     work = Work.includes(work_contributors: :contributor).find(candidate[:work_id])
-    edition = Edition.includes(:copies, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } }).find(candidate[:edition_id])
+    edition = Edition.includes({ copies: :sale_item }, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } }).find(candidate[:edition_id])
     Pick.new(work:, edition:, reason:, detail: detail_for(candidate, reason))
   end
 

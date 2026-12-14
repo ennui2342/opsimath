@@ -101,7 +101,7 @@ class PublicationLine
 
   def owned_editions
     @owned_editions ||= EditionIdentifier.where(id_type: "isfdb", edition_id: Copy.where(disposition: "owned").select(:edition_id))
-                                         .includes(edition: [ :copies, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } },
+                                         .includes(edition: [ { copies: :sale_item }, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } },
                                                               { works: [ :provider_editions, { work_contributors: :contributor } ] } ])
                                          .to_h { |i| [ i.value, i.edition ] }
   end

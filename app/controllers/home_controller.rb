@@ -6,7 +6,7 @@ class HomeController < ApplicationController
     @stats = ReadingStats.new
     @goal = @stats.goal
     @reading = Reading.where(status: %w[reading paused]).includes(work: [ :provider_editions, { work_contributors: :contributor } ],
-                                                                  edition: [ :copies, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } } ])
+                                                                  edition: [ { copies: :sale_item }, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } } ])
                       .order(date_started: :desc).to_a
     recommender = Recommendations.new(stats: @stats)
     @picks = recommender.picks(3)

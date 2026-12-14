@@ -12,12 +12,12 @@ class WorksController < ApplicationController
   DEFAULT_SORT = { "reading" => "started", "read" => "finished" }.freeze
   # What a book list needs to show titles, authors and statuses
   # (works/_book_list) without a query per row.
-  LIST_INCLUDES = [ :want, { work_contributors: :contributor }, :readings, { editions: :copies } ].freeze
+  LIST_INCLUDES = [ :want, { work_contributors: :contributor }, :readings, { editions: { copies: :sale_item } } ].freeze
   # A list of books shown as edition cards (`size: :row` / `:tile`): each
   # edition's cover, copies, readings and identifiers, and the book's
   # printings for the edition's credited author.
   CARD_INCLUDES = [ :want, { work_contributors: :contributor }, :readings, :provider_editions,
-                    { editions: [ :copies, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } } ] } ].freeze
+                    { editions: [ { copies: :sale_item }, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } } ] } ].freeze
 
   # Every catalogued book with where it stands for Mark — owned, wanted,
   # reading, read, did not finish — filterable by that (since the wishlist
@@ -30,7 +30,7 @@ class WorksController < ApplicationController
     @filter = params[:filter].presence_in(FILTERS)
     @query = params[:q].to_s.strip
     @works = Work.includes(:want, :series, :work_alternate_titles, { work_contributors: :contributor }, :readings,
-                           editions: [ :copies, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } } ])
+                           editions: [ { copies: :sale_item }, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } } ])
                  .order(:title).to_a
     @works = CatalogueSearch.filter(@works, @query) if @query.present?
     return redirect_to(work_path(@works.first)) if @query.present? && !@filter && @works.one?
@@ -46,7 +46,7 @@ class WorksController < ApplicationController
     @work = Work.includes(
       :want, { work_contributors: :contributor }, { readings: [ :reviews, { edition: { cover_image_attachment: :blob } } ] }, :reviews,
       :provider_editions,
-      editions: [ :edition_identifiers, :copies, { cover_image_attachment: :blob }, { enrichment_records: { cover_image_attachment: :blob } } ]
+      editions: [ :edition_identifiers, { copies: :sale_item }, { cover_image_attachment: :blob }, { enrichment_records: { cover_image_attachment: :blob } } ]
     ).find(params[:id])
     # The lists it's on (docs/LISTS.md), for its badges.
     @list_entries = BookListEntry.includes(:book_list).where(isfdb_title_id: @work.work_identifiers.select { |i| i.id_type == "isfdb_title" }.map { |i| i.value.to_i })

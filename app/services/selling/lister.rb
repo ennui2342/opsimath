@@ -35,6 +35,16 @@ module Selling
       end
       listing_id = @client.publish_offer(item.ebay_offer_id)
       item.update!(ebay_listing_id: listing_id, status: "listed", listed_at: now, note: nil)
+      link_to_catalogue(item)
+    end
+
+    # Listed, it's in the catalogue (CatalogueLink) — but the listing
+    # never fails over it.
+    def link_to_catalogue(item)
+      CatalogueLink.link(item)
+    rescue StandardError => e
+      Rails.logger.error("selling: catalogue link for sale #{item.id} — #{e.class}: #{e.message}")
+      item.update!(note: "Listed, but not linked to the catalogue: #{e.message}")
     end
 
     # A listed book's new price, on eBay — before opsimath records it, so

@@ -49,7 +49,8 @@ module Selling
       price = pence(line.dig("lineItemCost", "value"))
       item.update!(status: "sold", sold_at: Time.zone.parse(order["creationDate"].to_s) || @now, sold_price: price,
                    ebay_order_id: order["orderId"], ship_to: address(ship).merge("line_item_id" => line["lineItemId"]))
-      item.copy&.update!(disposition: "sold")
+      CatalogueLink.link(item) # a sold book's copy: his own becomes sold, a replaced one stays replaced
+      item.copy.update!(disposition: "sold") if item.copy&.owned?
       notify(item, ship)
       true
     end

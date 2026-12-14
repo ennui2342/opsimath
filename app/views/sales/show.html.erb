@@ -65,6 +65,17 @@
     </details>
   <% end %>
 
+  <%# He keeps a copy of this book: is this it, or a spare? What the catalogue keeps when it goes (Selling::CatalogueLink). %>
+  <% if @item.work&.editions&.joins(:copies)&.where(copies: { disposition: %w[owned sold] })&.exists? %>
+    <% mine = @item.catalogue_link["mine"] %>
+    <%= form_with url: catalogue_sale_path(@item), class: "mb-6 text-sm" do %>
+      <span class="<%= label %>">In your catalogue</span>
+      <label class="flex items-center gap-2"><input type="radio" name="mine" value="0" <%= "checked" unless mine %>> A spare — I keep a better copy</label>
+      <label class="flex items-center gap-2"><input type="radio" name="mine" value="1" <%= "checked" if mine %>> My catalogue copy — I'm selling the one I have</label>
+      <button class="<%= secondary %> mt-2">Save</button>
+    <% end %>
+  <% end %>
+
   <%= form_with model: @item, url: sale_path(@item), method: :patch, class: "mb-6 grid gap-4 sm:grid-cols-2" do |f| %>
     <label class="text-sm">
       <span class="<%= label %>">Condition</span>

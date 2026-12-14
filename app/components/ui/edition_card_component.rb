@@ -108,7 +108,27 @@ module Ui
     # (Reading/Read/DNF/TBR), independent of each other — a library read
     # has no ownership lozenge, a fresh unread purchase has no reading one
     # only once it's genuinely "mine" in some sense (see #reading_badge).
-    def status_badges = [ ownership_badge, reading_badge ].compact
+    def status_badges
+      sale = sale_badge
+      own = ownership_badge
+      own = nil if own&.first == "Sold" && sale&.first&.start_with?("Sold") # "Sold £7.99" says it
+      [ own, sale, reading_badge ].compact
+    end
+
+    # [label, variant] for a copy of this edition on eBay or sold there
+    # (docs/SELLING.md, "The catalogue"): "On eBay £7.99", "Sold £7.99" —
+    # "Spare …" when it's a worse copy he's replaced with one he keeps.
+    def sale_badge
+      sale = @edition.copies.filter_map(&:sale_item).select { |s| %w[listed sold posted].include?(s.status) }.max_by(&:id) or return nil
+      spare = sale.copy&.replaced? && @edition.copies.any?(&:owned?)
+      pence = sale.status == "listed" ? sale.price : sale.sold_price
+      price = pence ? " #{format('£%.2f', pence / 100.0)}" : ""
+      if sale.status == "listed"
+        [ "#{spare ? 'Spare on' : 'On'} eBay#{price}", :default ]
+      else
+        [ "#{spare ? 'Spare sold' : 'Sold'}#{price}", :default ]
+      end
+    end
 
     # [label, variant] for the ownership lozenge, or nil for a catalogue-only
     # edition (no copy has ever passed through). An owned copy wins over a

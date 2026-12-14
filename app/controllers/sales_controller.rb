@@ -75,8 +75,12 @@ class SalesController < ApplicationController
   # Another printing; a book not yet listed is priced again (one already
   # on eBay keeps its price — its comparables follow the printing).
   def choose_printing
+    Selling::CatalogueLink.unlink(@item)
     Selling::Identify.choose(@item, params[:candidate])
-    return redirect_to(sale_path(@item), notice: "Printing changed.") if @item.status == "listed"
+    if @item.status == "listed"
+      Selling::CatalogueLink.link(@item.reload)
+      return redirect_to(sale_path(@item), notice: "Printing changed.")
+    end
 
     Selling::Prepare.new.price!(@item.reload)
     redirect_to sale_path(@item), notice: "Printing changed and priced again."
@@ -112,9 +116,21 @@ class SalesController < ApplicationController
     redirect_to sale_path(@item), alert: e.message
   end
 
+  # The catalogue copy he's selling, or a spare (he keeps a better one):
+  # what the catalogue keeps when it goes (Selling::CatalogueLink).
+  def catalogue
+    mine = params[:mine] == "1"
+    linked = @item.copy.present?
+    Selling::CatalogueLink.unlink(@item) if linked
+    @item.update!(catalogue_link: @item.catalogue_link.merge("mine" => mine))
+    Selling::CatalogueLink.link(@item, mine:) if linked
+    redirect_to sale_path(@item), notice: mine ? "Selling your catalogue copy." : "Selling a spare — your catalogue copy stays."
+  end
+
   def destroy
     return redirect_to(sale_path(@item), alert: "Take it off eBay first.") if @item.status == "listed"
 
+    Selling::CatalogueLink.unlink(@item)
     @item.destroy!
     redirect_to sales_path, notice: "Deleted."
   end
