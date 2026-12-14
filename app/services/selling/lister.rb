@@ -39,6 +39,21 @@ module Selling
       end
     end
 
+    # A listed book's text on eBay brought up to date — title, description,
+    # condition note, item specifics — after Mark edits it, or for one
+    # listed in the eBay app before opsimath (2026-12-14). Its photos and
+    # price stay as they are.
+    def refresh(item)
+      if item.ebay_offer_id
+        images = @client.inventory_item(item.ebay_sku).dig("product", "imageUrls")
+        @client.put_inventory_item(item.ebay_sku, inventory_item(item, images))
+        @client.update_offer(item.ebay_offer_id, offer(item, item.ebay_sku))
+      else
+        @client.revise_legacy_listing(item.ebay_listing_id, title: listing_title(item), description: description_html(item),
+                                      condition_description: item.faults.join("; ").truncate(1000), specifics: aspects(item))
+      end
+    end
+
     def end_listing(item)
       item.ebay_offer_id ? @client.withdraw_offer(item.ebay_offer_id) : @client.end_legacy(item.ebay_listing_id)
     end

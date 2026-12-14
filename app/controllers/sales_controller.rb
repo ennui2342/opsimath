@@ -61,6 +61,8 @@ class SalesController < ApplicationController
     attributes = item_params
     price = attributes.delete(:price)
     @item.update!(attributes)
+    text_changed = (@item.saved_changes.keys & %w[description faults condition]).any?
+    Selling::Lister.new.refresh(@item) if @item.status == "listed" && text_changed
     if price && price != @item.price
       @item.reprice!(price, reason: "set by hand")
       Selling::Lister.new.update_price(@item) if @item.status == "listed"

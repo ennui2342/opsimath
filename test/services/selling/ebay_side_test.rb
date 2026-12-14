@@ -186,6 +186,21 @@ module Selling
       assert_equal "FL", @account.reload.fulfillment_policy_ids["large_letter"]
     end
 
+    test "a listing made in the eBay app is brought in line: title, description, condition note, every item specific" do
+      item = SaleItem.create!(status: "listed", title: "Beloved Son", author: "George Turner", publisher: "Pocket Books", publish_date: "1979-04",
+                              binding: "pb", condition: "good", faults: [ "creased spine" ], description: "Pocket Books 1979.",
+                              ebay_listing_id: "555", price: 249, floor_price: 199, reading: {})
+      ebay = FakeSeller.new
+
+      Lister.new(client: ebay, account: @account, settings: @settings).refresh(item)
+
+      _, id, kw = ebay.called(:revise_legacy_listing).sole
+      assert_equal "555", id
+      assert_equal "Beloved Son by George Turner Pocket 1979 Paperback Science Fiction", kw[:title]
+      assert_equal "creased spine", kw[:condition_description]
+      assert_equal [ "No" ], kw[:specifics]["Signed"]
+    end
+
     test "import: Mark's app listings become listed sale items, floor at least the minimum, and are left alone after" do
       ebay = FakeSeller.new(legacy: [ { "item_id" => "555", "title" => "Marrow Robert Reed Orbit paperback", "price" => 700, "sku" => nil } ])
       identify = Object.new

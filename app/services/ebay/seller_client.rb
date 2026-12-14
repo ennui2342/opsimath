@@ -14,6 +14,8 @@ module Ebay
   #   opsimath: listing them, changing a price, ending one.
   # A failed call raises Ebay::Error with eBay's message.
   class SellerClient
+    class TransientError < Error; end
+
     MARKETPLACE = "EBAY_GB".freeze
     TRADING_COMPATIBILITY = "1355".freeze
     UK_SITE = "3".freeze
@@ -47,6 +49,8 @@ module Ebay
     def create_offer(offer) = request(:post, api, "/sell/inventory/v1/offer", offer)["offerId"]
 
     def update_offer(offer_id, offer) = request(:put, api, "/sell/inventory/v1/offer/#{enc(offer_id)}", offer)
+
+    def inventory_item(sku) = request(:get, api, "/sell/inventory/v1/inventory_item/#{enc(sku)}")
 
     def publish_offer(offer_id) = request(:post, api, "/sell/inventory/v1/offer/#{enc(offer_id)}/publish", {})["listingId"]
 
@@ -133,6 +137,20 @@ module Ebay
       trading("ReviseFixedPriceItem", "<Item><ItemID>#{item_id.to_s.to_i}</ItemID><StartPrice>#{money(pence)}</StartPrice></Item>")
     end
 
+    # A listing made in the eBay app brought in line with opsimath's: its
+    # title, description, condition note and item specifics (all of them —
+    # eBay replaces the set). Postage is left alone: on Simple Delivery
+    # listings eBay keeps it as it was (checked 2026-12-14).
+    def revise_legacy_listing(item_id, title:, description:, condition_description:, specifics:)
+      xml = specifics.map do |name, values|
+        "<NameValueList><Name>#{ERB::Util.h(name)}</Name>#{values.map { |v| "<Value>#{ERB::Util.h(v)}</Value>" }.join}</NameValueList>"
+      end.join
+      trading("ReviseFixedPriceItem", "<Item><ItemID>#{item_id.to_s.to_i}</ItemID><Title>#{ERB::Util.h(title)}</Title>" \
+                                      "<Description><![CDATA[#{description.to_s.gsub(']]>', ']] >')}]]></Description>" \
+                                      "<ConditionDescription>#{ERB::Util.h(condition_description.to_s)}</ConditionDescription>" \
+                                      "<ItemSpecifics>#{xml}</ItemSpecifics></Item>")
+    end
+
     def end_legacy(item_id)
       trading("EndFixedPriceItem", "<ItemID>#{item_id.to_s.to_i}</ItemID><EndingReason>NotAvailable</EndingReason>")
     end
@@ -177,7 +195,24 @@ module Ebay
       body.to_s[0, 300]
     end
 
-    def trading(call, inner)
+    TRANSIENT = "10007" # eBay's "System error … try again later"
+    RETRIES = 3
+
+    # eBay answers 10007 to a revision now and then — three of the first
+    # eight listings brought in line got it, passing on the second to
+    # fourth try (2026-12-14) — so those are retried, waiting a little
+    # longer each time.
+    def trading(call, inner, attempt: 1)
+      trading_once(call, inner)
+    rescue TransientError
+      raise Error, "eBay #{call} failed: system error, #{RETRIES + 1} tries" if attempt > RETRIES
+
+      sleep(5 * attempt)
+      trading(call, inner, attempt: attempt + 1)
+    end
+
+
+    def trading_once(call, inner)
       uri = URI("#{api}/ws/api.dll")
       request = Net::HTTP::Post.new(uri)
       { "X-EBAY-API-CALL-NAME" => call, "X-EBAY-API-SITEID" => UK_SITE, "X-EBAY-API-COMPATIBILITY-LEVEL" => TRADING_COMPATIBILITY,
@@ -186,6 +221,9 @@ module Ebay
       response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 60) { |h| h.request(request) }
       doc = Nokogiri::XML(response.body)
       if doc.at_xpath("//xmlns:Ack")&.text == "Failure" || !response.is_a?(Net::HTTPSuccess)
+        codes = doc.xpath("//xmlns:Errors[xmlns:SeverityCode='Error']/xmlns:ErrorCode").map(&:text)
+        raise TransientError, "eBay #{call}: system error" if codes == [ TRANSIENT ]
+
         messages = doc.xpath("//xmlns:Errors[xmlns:SeverityCode='Error']/xmlns:LongMessage").map(&:text)
         raise Error, "eBay #{call} failed: #{messages.join('; ').presence || response.code}"
       end
