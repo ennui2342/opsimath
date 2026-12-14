@@ -64,8 +64,8 @@ class SalesController < ApplicationController
     text_changed = (@item.saved_changes.keys & %w[description faults condition]).any?
     Selling::Lister.new.refresh(@item) if @item.status == "listed" && text_changed
     if price && price != @item.price
+      Selling::Lister.new.update_price(@item, price) if @item.status == "listed" # eBay first, so they never disagree
       @item.reprice!(price, reason: "set by hand")
-      Selling::Lister.new.update_price(@item) if @item.status == "listed"
     end
     redirect_to sale_path(@item), notice: "Saved."
   rescue Ebay::Error => e

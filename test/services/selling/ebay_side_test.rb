@@ -86,18 +86,36 @@ module Selling
       assert_nil ebay.called(:create_offer).last.last[:listingPolicies][:shippingCostOverrides]
     end
 
-    test "an eBay server error creating the item is retried once" do
+    test "a listing that fails at publishing carries on from there next time: the same offer, not a second" do
       ebay = FakeSeller.new
-      def ebay.put_inventory_item(*)
-        @tries = (@tries || 0) + 1
-        raise Ebay::Error, "500 from eBay: Core Inventory Service internal error" if @tries == 1
+      def ebay.publish_offer(id)
+        @publishes = (@publishes || 0) + 1
+        raise Ebay::Error, "eBay publish refused" if @publishes == 1
+
+        "LISTING1"
       end
       lister = Lister.new(client: ebay, account: @account, settings: @settings)
-      def lister.sleep(*) = nil
+
+      assert_raises(Ebay::Error) { lister.list(@item) }
+      assert_equal [ "opsimath-#{@item.id}", "OFFER1", "identified" ], @item.reload.values_at(:ebay_sku, :ebay_offer_id, :status)
 
       lister.list(@item)
 
+      assert_equal 1, ebay.called(:create_offer).size
+      assert_equal 1, ebay.called(:update_offer).size
       assert_equal "listed", @item.reload.status
+    end
+
+    test "a price cut eBay refuses leaves opsimath's price as eBay's, to be cut next night" do
+      @item.update!(status: "listed", ebay_offer_id: "OFFER1", ebay_sku: "opsimath-#{@item.id}", listed_at: 20.days.ago, price_changed_at: 20.days.ago)
+      ebay = FakeSeller.new
+      def ebay.update_offer(*) = raise(Ebay::Error, "eBay said no")
+
+      result = Repricer.new(lister: Lister.new(client: ebay, account: @account, settings: @settings), settings: @settings).run
+
+      assert_equal [ 0, 1 ], [ result.cut, result.failed ]
+      assert_equal 899, @item.reload.price
+      assert_empty @item.price_changes
     end
 
     test "a hardback's postage is the figure set for it" do

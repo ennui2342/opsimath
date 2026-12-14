@@ -29,8 +29,8 @@ module Selling
           price = [ cut(item.price), item.floor_price.to_i ].max
           next if price >= item.price
 
+          @lister.update_price(item, price) # eBay first: a refusal leaves both as they were, cut next night
           item.reprice!(price, reason: "cut after #{@settings.cut_every_days} days", now: @now)
-          @lister.update_price(item)
           result.cut += 1
         end
       rescue Ebay::Error => e

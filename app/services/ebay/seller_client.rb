@@ -172,7 +172,19 @@ module Ebay
       response.body.present? ? JSON.parse(response.body) : {}
     end
 
-    def send_request(klass, uri, body, content_type)
+    # eBay's REST APIs answer a 5xx now and then that a later try clears
+    # (the Inventory API's "Core Inventory Service internal error" in the
+    # first live test, 2026-12-14): those, and timeouts, are retried.
+    def send_request(klass, uri, body, content_type, attempt: 1)
+      send_once(klass, uri, body, content_type)
+    rescue TransientError, Net::OpenTimeout, Net::ReadTimeout => e
+      raise Error, "#{e.message} (#{RETRIES + 1} tries)" if attempt > RETRIES
+
+      sleep(5 * attempt)
+      send_request(klass, uri, body, content_type, attempt: attempt + 1)
+    end
+
+    def send_once(klass, uri, body, content_type)
       request = klass.new(uri)
       request["Authorization"] = "Bearer #{@auth.access_token(@account)}"
       request["X-EBAY-C-MARKETPLACE-ID"] = MARKETPLACE
@@ -185,7 +197,10 @@ module Ebay
       response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 60) { |h| h.request(request) }
       return response if response.is_a?(Net::HTTPSuccess)
 
-      raise Error, "#{response.code} from eBay #{uri.path}: #{error_text(response.body)}"
+      message = "#{response.code} from eBay #{uri.path}: #{error_text(response.body)}"
+      raise TransientError, message if response.is_a?(Net::HTTPServerError)
+
+      raise Error, message
     end
 
     def error_text(body)

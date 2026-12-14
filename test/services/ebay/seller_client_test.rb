@@ -29,5 +29,15 @@ module Ebay
       assert_raises(Error) { @client.revise_legacy_price("123", 249) }
       assert_requested :post, "https://api.ebay.com/ws/api.dll", times: 4
     end
+
+    test "a REST server error (5xx) is retried; a refusal isn't" do
+      stub_request(:put, %r{api.ebay.com/sell/inventory/v1/inventory_item/}).to_return({ status: 500, body: "{}" }, { status: 204, body: "" })
+      @client.put_inventory_item("opsimath-1", {})
+      assert_requested :put, %r{inventory_item/opsimath-1}, times: 2
+
+      stub_request(:post, "https://api.ebay.com/sell/inventory/v1/offer").to_return(status: 400, body: { errors: [ { message: "bad" } ] }.to_json)
+      assert_raises(Error) { @client.create_offer({}) }
+      assert_requested :post, "https://api.ebay.com/sell/inventory/v1/offer", times: 1
+    end
   end
 end

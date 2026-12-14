@@ -22,20 +22,28 @@ module Selling
       raise Ebay::Error, "eBay isn't connected and set up (Settings → Selling)" unless ready?
       raise ArgumentError, "#{item.display_title} isn't ready to list" unless item.ready?
 
+      # Each step remembered as it's done, so a try after a failure carries
+      # on: the same SKU, the offer already made (updated, not made twice).
       sku = item.ebay_sku || "opsimath-#{item.id}"
       images = item.photos.sort_by(&:id).first(24).map { |p| @client.upload_image(jpeg(p), filename: "#{sku}-#{p.id}.jpg") }
-      retrying { @client.put_inventory_item(sku, inventory_item(item, images)) }
-      offer_id = item.ebay_offer_id || @client.create_offer(offer(item, sku))
-      listing_id = @client.publish_offer(offer_id)
-      item.update!(ebay_sku: sku, ebay_offer_id: offer_id, ebay_listing_id: listing_id, status: "listed", listed_at: now, note: nil)
+      @client.put_inventory_item(sku, inventory_item(item, images))
+      item.update!(ebay_sku: sku)
+      if item.ebay_offer_id
+        @client.update_offer(item.ebay_offer_id, offer(item, sku))
+      else
+        item.update!(ebay_offer_id: @client.create_offer(offer(item, sku)))
+      end
+      listing_id = @client.publish_offer(item.ebay_offer_id)
+      item.update!(ebay_listing_id: listing_id, status: "listed", listed_at: now, note: nil)
     end
 
-    # A listed book's new price, on eBay.
-    def update_price(item)
+    # A listed book's new price, on eBay — before opsimath records it, so
+    # the two never disagree: a refused change is tried again next time.
+    def update_price(item, pence = item.price)
       if item.ebay_offer_id
-        @client.update_offer(item.ebay_offer_id, offer(item, item.ebay_sku))
+        @client.update_offer(item.ebay_offer_id, offer(item, item.ebay_sku, price: pence))
       else
-        @client.revise_legacy_price(item.ebay_listing_id, item.price)
+        @client.revise_legacy_price(item.ebay_listing_id, pence)
       end
     end
 
@@ -79,17 +87,6 @@ module Selling
     end
 
     private
-
-    # eBay's Inventory API answers a 500 now and then — once, right after
-    # a photo upload, in the live test (2026-12-14) — that a retry clears.
-    def retrying(wait: 3)
-      yield
-    rescue Ebay::Error => e
-      raise unless e.message.start_with?("500")
-
-      sleep wait
-      yield
-    end
 
     def inventory_item(item, images)
       {
@@ -136,7 +133,7 @@ module Selling
       }.transform_values(&:compact).reject { |_, v| v.empty? || v.all?(&:blank?) }
     end
 
-    def offer(item, sku)
+    def offer(item, sku, price: item.price)
       large = item.postage_class == "large_letter"
       policies = { fulfillmentPolicyId: @account.fulfillment_policy_ids[large ? "large_letter" : "small_parcel"],
                    paymentPolicyId: @account.payment_policy_id, returnPolicyId: @account.return_policy_id,
@@ -147,7 +144,7 @@ module Selling
         policies[:shippingCostOverrides] = [ { priority: 1, shippingServiceType: "DOMESTIC", shippingCost: money(item.postage_charge(@settings)) } ]
       end
       { sku:, marketplaceId: Ebay::SellerClient::MARKETPLACE, format: "FIXED_PRICE", availableQuantity: 1, categoryId: CATEGORY,
-        listingDescription: description_html(item), listingPolicies: policies, pricingSummary: { price: money(item.price) },
+        listingDescription: description_html(item), listingPolicies: policies, pricingSummary: { price: money(price) },
         merchantLocationKey: @account.merchant_location_key }
     end
 
