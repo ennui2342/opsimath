@@ -104,7 +104,15 @@ From format, pages and Claude's read of the spine width:
 - **Small parcel** — thicker paperbacks, trade paperbacks.
 - **Bespoke** — hardbacks: Mark sets it.
 
-Postage is charged to the buyer at the class's rate (set in Settings).
+Postage is charged to the buyer at the class's rate (set in Settings),
+on opsimath's own Royal Mail 2nd class postage policies. Mark's app
+listings use eBay's Simple Delivery (eBay prices postage from the parcel),
+but eBay doesn't support it through its APIs — "designed for listings
+created through the Seller Hub UI and is not currently supported via
+API, including the Trading API" (eBay developer support; nothing since,
+checked 2026-12-14). His routine is unchanged all the same: eBay UK sells
+a Royal Mail label for any order awaiting dispatch, which he prints. Each
+listing still sends its parcel type and estimated weight.
 
 ### 6. Review and list
 
@@ -133,8 +141,10 @@ at its price.
 Every 15 minutes opsimath checks eBay for orders. A sale posts to
 #opsimath — "Sold: *Norstrilia*, £8.50 — wrap it, Large Letter, to
 <buyer's town>" — and joins a "To post" list with the address, ready to
-copy. Mark marks it posted (opsimath tells eBay it's dispatched); if the
-book is linked to a catalogued work, its copy is marked sold.
+copy. Mark prints its Royal Mail label on eBay, which marks the order
+dispatched; opsimath sees that and moves the book to posted (or he taps
+Posted, and opsimath tells eBay). If the book is linked to a catalogued
+work, its copy is marked sold.
 
 ### Replacements
 

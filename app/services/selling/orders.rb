@@ -4,7 +4,8 @@ module Selling
   # and the address, puts it on the "To post" list, marks the copy it was
   # sold (when it was one of his catalogued copies), and posts to
   # #opsimath. Matched by SKU, or by listing id for a listing made in the
-  # eBay app.
+  # eBay app. A sold book whose order eBay has since marked dispatched —
+  # Mark bought its Royal Mail label on eBay, which does that — is posted.
   class Orders
     def self.run(**) = new(**).run
 
@@ -17,14 +18,23 @@ module Selling
     def run
       return 0 unless @client
 
-      @client.open_orders.sum do |order|
+      sold = @client.open_orders.sum do |order|
         Array(order["lineItems"]).count { |line| sold!(order, line) }
       end
+      SaleItem.to_post.where.not(ebay_order_id: nil).find_each do |item|
+        item.update!(status: "posted", posted_at: @now) if @client.order_status(item.ebay_order_id) == "FULFILLED"
+      rescue Ebay::Error => e
+        Rails.logger.warn("selling orders: order #{item.ebay_order_id} — #{e.message}")
+      end
+      sold
     end
 
-    # Mark posted it: eBay told, the book done.
+    # Mark posted it: eBay told — unless a label bought on eBay already
+    # did — and the book done.
     def self.posted!(item, client: Ebay::SellerClient.new(EbayAccount.current), now: Time.current)
-      client.mark_shipped(item.ebay_order_id, [ item.ship_to["line_item_id"] ].compact, shipped_at: now)
+      unless client.order_status(item.ebay_order_id) == "FULFILLED"
+        client.mark_shipped(item.ebay_order_id, [ item.ship_to["line_item_id"] ].compact, shipped_at: now)
+      end
       item.update!(status: "posted", posted_at: now)
     end
 
@@ -55,7 +65,7 @@ module Selling
       town = ship.dig("contactAddress", "city")
       Notifications.notify(Notifications::Event.new(
         kind: :sale, level: :info, title: "Sold: #{item.display_title}",
-        description: "#{format('£%.2f', item.sold_price.to_i / 100.0)} — wrap it, #{how}#{", to #{town}" if town}.",
+        description: "#{format('£%.2f', item.sold_price.to_i / 100.0)} — print the label on eBay, wrap it, #{how}#{", to #{town}" if town}.",
         url: "#{Rails.application.config.x.public_url}/sales?tab=to_post", fields: {}
       ))
     end

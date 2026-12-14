@@ -82,6 +82,9 @@ module Ebay
       Array(request(:get, api, "/sell/fulfillment/v1/order?filter=#{enc('orderfulfillmentstatus:{NOT_STARTED|IN_PROGRESS}')}&limit=50")["orders"])
     end
 
+    # One order's fulfilment status: NOT_STARTED, IN_PROGRESS or FULFILLED.
+    def order_status(order_id) = request(:get, api, "/sell/fulfillment/v1/order/#{enc(order_id)}")["orderFulfillmentStatus"]
+
     def mark_shipped(order_id, line_item_ids, shipped_at: Time.current)
       request(:post, api, "/sell/fulfillment/v1/order/#{enc(order_id)}/shipping_fulfillment",
               { lineItems: line_item_ids.map { |id| { lineItemId: id, quantity: 1 } }, shippedDate: shipped_at.utc.iso8601(3) })

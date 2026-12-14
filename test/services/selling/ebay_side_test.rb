@@ -127,11 +127,22 @@ module Selling
       @item.reload
       assert_equal [ "sold", 899, "ORDER1" ], [ @item.status, @item.sold_price, @item.ebay_order_id ]
       assert_equal [ "1 High St", "Leeds", "LS1 1AA" ], @item.ship_to["lines"]
-      assert_match "wrap it, Large Letter, to Leeds", posts.sole.description
+      assert_match "print the label on eBay, wrap it, Large Letter, to Leeds", posts.sole.description
 
       Orders.posted!(@item, client: ebay)
       assert_equal [ :mark_shipped, "ORDER1", [ "LINE1" ] ], ebay.called(:mark_shipped).sole.first(3)
       assert_equal "posted", @item.reload.status
+    end
+
+    test "a label bought on eBay marks the order dispatched: the book moves to posted by itself" do
+      @item.update!(status: "sold", ebay_order_id: "ORDER2", ship_to: { "line_item_id" => "L2" })
+      ebay = FakeSeller.new
+      def ebay.order_status(_id) = "FULFILLED"
+
+      Orders.new(client: ebay).run
+
+      assert_equal "posted", @item.reload.status
+      assert_empty ebay.called(:mark_shipped)
     end
 
     test "setup: into the policies programme, two postage policies at Mark's rates, no returns, pay at once, his location" do

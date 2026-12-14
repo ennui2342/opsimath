@@ -37,6 +37,8 @@
     <div class="mb-6 rounded-lg border border-green-300 p-4 dark:border-green-800">
       <h2 class="<%= label %>">Post it — <%= SaleItem::POSTAGE_CLASSES[@item.postage_class] %></h2>
       <p class="mb-3 whitespace-pre-line text-sm"><%= ([ @item.ship_to["name"] ] + Array(@item.ship_to["lines"])).compact.join("\n") %></p>
+      <p class="mb-3 text-sm"><%= link_to "Print the Royal Mail label on eBay", "https://www.ebay.co.uk/sh/ord/?filter=status:AWAITING_SHIPMENT",
+                                          class: "underline", target: "_blank", rel: "noopener" %> — that marks it posted here too.</p>
       <%= button_to "Posted", posted_sale_path(@item), class: primary %>
     </div>
   <% end %>
