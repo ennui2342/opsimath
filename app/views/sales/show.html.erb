@@ -2,6 +2,9 @@
 <% gbp = ->(p) { p ? format("£%.2f", p / 100.0) : "" } %>
 <% input = "w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:ring-2 focus:ring-green-600 dark:border-gray-700 dark:bg-gray-900" %>
 <% label = "mb-1 block text-xs font-medium uppercase text-gray-500 dark:text-gray-400" %>
+<% pounds = ->(p) { p ? format("%.2f", p / 100.0) : "" } %>
+<%# A money field: the £ beside the box, the number in it. %>
+<% money = ->(f, field) { tag.span(class: "flex items-center gap-1") { tag.span("£", class: "text-gray-500") + f.text_field(field, value: pounds.(@item.public_send(field)), inputmode: "decimal", class: input) } } %>
 <% primary = "rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-green-700" %>
 <% secondary = "rounded-md bg-gray-200 px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-gray-700 dark:text-gray-200" %>
 <% evidence = @item.pricing %>
@@ -86,16 +89,16 @@
     </label>
     <label class="text-sm">
       <span class="<%= label %>">Price</span>
-      <%= f.text_field :price, value: gbp.(@item.price), inputmode: "decimal", class: input %>
+      <%= money.(f, :price) %>
     </label>
     <label class="text-sm">
       <span class="<%= label %>">Floor (lowest it goes)</span>
-      <%= f.text_field :floor_price, value: gbp.(@item.floor_price), inputmode: "decimal", class: input %>
+      <%= money.(f, :floor_price) %>
     </label>
     <% if @item.postage_class == "bespoke" %>
       <label class="text-sm">
         <span class="<%= label %>">Postage to charge</span>
-        <%= f.text_field :postage_pence, value: gbp.(@item.postage_pence), inputmode: "decimal", class: input %>
+        <%= money.(f, :postage_pence) %>
       </label>
     <% end %>
     <div class="flex flex-wrap items-end gap-2 sm:col-span-2">
