@@ -2,8 +2,6 @@ require "net/http"
 require "json"
 
 module Ebay
-  class Error < StandardError; end
-
   # Thin client for eBay's Browse API — active listings only, read-only
   # (docs/BARGAIN_HUNTING.md). Application-only OAuth (client credentials):
   # no eBay user is involved. The token lasts ~2h and is held for the life

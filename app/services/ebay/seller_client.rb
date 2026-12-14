@@ -123,13 +123,10 @@ module Ebay
         "images" => doc.xpath("//xmlns:PictureDetails/xmlns:PictureURL").map(&:text) }
     end
 
-    def revise_legacy_price(item_id, pence, accept: nil, decline: nil)
-      offer = if accept && decline
-                "<BestOfferDetails><BestOfferEnabled>true</BestOfferEnabled></BestOfferDetails>" \
-                  "<ListingDetails><BestOfferAutoAcceptPrice>#{money(accept)}</BestOfferAutoAcceptPrice>" \
-                  "<MinimumBestOfferPrice>#{money(decline)}</MinimumBestOfferPrice></ListingDetails>"
-      end
-      trading("ReviseFixedPriceItem", "<Item><ItemID>#{item_id.to_s.to_i}</ItemID><StartPrice>#{money(pence)}</StartPrice>#{offer}</Item>")
+    # A new price only: the listing's other settings, Best Offer's
+    # included, are left as Mark set them.
+    def revise_legacy_price(item_id, pence)
+      trading("ReviseFixedPriceItem", "<Item><ItemID>#{item_id.to_s.to_i}</ItemID><StartPrice>#{money(pence)}</StartPrice></Item>")
     end
 
     def end_legacy(item_id)

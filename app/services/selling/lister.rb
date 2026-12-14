@@ -3,11 +3,10 @@ module Selling
   # (docs/SELLING.md, steps 6 and 7). A book opsimath listed is an
   # Inventory API item and offer (SKU "opsimath-<id>"); one Mark listed in
   # the eBay app before (Import) is changed through the Trading API by its
-  # item id. Every price carries Best Offer: accepted automatically at
-  # ACCEPT of the price (never under the floor), declined under the floor.
+  # item id. No Best Offer: Mark turned it off on his listings to spare
+  # himself offers and messages (2026-12-14) — the price cuts do the work.
   class Lister
     CATEGORY = "261186".freeze # Books, Comics & Magazines > Books
-    ACCEPT = 0.9
     TITLE_LIMIT = 80
     FORMATS = { "pb" => "Paperback", "tp" => "Paperback", "hc" => "Hardcover" }.freeze
 
@@ -25,7 +24,7 @@ module Selling
 
       sku = item.ebay_sku || "opsimath-#{item.id}"
       images = item.photos.sort_by(&:id).first(24).map { |p| @client.upload_image(jpeg(p), filename: "#{sku}-#{p.id}.jpg") }
-      @client.put_inventory_item(sku, inventory_item(item, images))
+      retrying { @client.put_inventory_item(sku, inventory_item(item, images)) }
       offer_id = item.ebay_offer_id || @client.create_offer(offer(item, sku))
       listing_id = @client.publish_offer(offer_id)
       item.update!(ebay_sku: sku, ebay_offer_id: offer_id, ebay_listing_id: listing_id, status: "listed", listed_at: now, note: nil)
@@ -36,7 +35,7 @@ module Selling
       if item.ebay_offer_id
         @client.update_offer(item.ebay_offer_id, offer(item, item.ebay_sku))
       else
-        @client.revise_legacy_price(item.ebay_listing_id, item.price, accept: accept_at(item), decline: item.floor_price)
+        @client.revise_legacy_price(item.ebay_listing_id, item.price)
       end
     end
 
@@ -52,6 +51,17 @@ module Selling
     end
 
     private
+
+    # eBay's Inventory API answers a 500 now and then — once, right after
+    # a photo upload, in the live test (2026-12-14) — that a retry clears.
+    def retrying(wait: 3)
+      yield
+    rescue Ebay::Error => e
+      raise unless e.message.start_with?("500")
+
+      sleep wait
+      yield
+    end
 
     def inventory_item(item, images)
       {
@@ -98,7 +108,7 @@ module Selling
       large = item.postage_class == "large_letter"
       policies = { fulfillmentPolicyId: @account.fulfillment_policy_ids[large ? "large_letter" : "small_parcel"],
                    paymentPolicyId: @account.payment_policy_id, returnPolicyId: @account.return_policy_id,
-                   bestOfferTerms: { bestOfferEnabled: true, autoAcceptPrice: money(accept_at(item)), autoDeclinePrice: money(item.floor_price) } }
+                   bestOfferTerms: { bestOfferEnabled: false } }
       # A set postage for a hardback, on opsimath's own flat-rate policy
       # only: Simple Delivery prices it from the parcel.
       if item.postage_class == "bespoke" && @account.fulfillment_policy_ids["own"] != false
@@ -108,8 +118,6 @@ module Selling
         listingDescription: description_html(item), listingPolicies: policies, pricingSummary: { price: money(item.price) },
         merchantLocationKey: @account.merchant_location_key }
     end
-
-    def accept_at(item) = [ (item.price * ACCEPT).round, item.floor_price.to_i ].max
 
     def money(pence) = { value: format("%.2f", pence / 100.0), currency: "GBP" }
 

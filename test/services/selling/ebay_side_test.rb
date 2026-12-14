@@ -55,8 +55,7 @@ module Selling
       offer = ebay.called(:create_offer).sole.last
       assert_equal "FL", offer[:listingPolicies][:fulfillmentPolicyId]
       assert_equal({ value: "8.99", currency: "GBP" }, offer[:pricingSummary][:price])
-      assert_equal({ value: "8.09", currency: "GBP" }, offer[:listingPolicies][:bestOfferTerms][:autoAcceptPrice])
-      assert_equal({ value: "5.00", currency: "GBP" }, offer[:listingPolicies][:bestOfferTerms][:autoDeclinePrice])
+      assert_equal({ bestOfferEnabled: false }, offer[:listingPolicies][:bestOfferTerms]) # no offers to manage
       assert_equal %w[listed LISTING1], [ @item.reload.status, @item.ebay_listing_id ]
     end
 
@@ -83,6 +82,20 @@ module Selling
       @item.update!(postage_class: "bespoke", postage_pence: 450)
       Lister.new(client: ebay, account: @account, settings: @settings).list(@item)
       assert_nil ebay.called(:create_offer).last.last[:listingPolicies][:shippingCostOverrides]
+    end
+
+    test "an eBay server error creating the item is retried once" do
+      ebay = FakeSeller.new
+      def ebay.put_inventory_item(*)
+        @tries = (@tries || 0) + 1
+        raise Ebay::Error, "500 from eBay: Core Inventory Service internal error" if @tries == 1
+      end
+      lister = Lister.new(client: ebay, account: @account, settings: @settings)
+      def lister.sleep(*) = nil
+
+      lister.list(@item)
+
+      assert_equal "listed", @item.reload.status
     end
 
     test "a hardback's postage is the figure set for it" do

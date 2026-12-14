@@ -21,7 +21,8 @@ Phase 2, later: valuing the whole library (see the end).
 
 - **No low-value tail.** A book worth less than the minimum isn't listed:
   it's marked for donation or a little free library. No lots, no trade-in.
-- **Buy It Now only**, with Best Offer. No auctions.
+- **Buy It Now only.** No auctions, and no Best Offer — Mark turned it off
+  on his listings to spare himself offers and messages.
 - **Prices come down over time.** The goal is books out of the house.
 - **Posting is a book wrap in the postbox.** Paperbacks go as Royal Mail
   Large Letters; hardbacks and thick books are handled one by one.
@@ -125,8 +126,7 @@ Inventory API: item, offer, publish; photos through eBay's picture
 service), with:
 - the book's details as item specifics (author, title, publisher, year,
   format, ISBN, language, pages);
-- Buy It Now at the starting price, Best Offer with automatic acceptance
-  at the current price's floor and automatic decline below it;
+- Buy It Now at the starting price, no Best Offer;
 - Mark's postage, returns and payment policies (made once, in Settings).
 
 ### 7. Cut the price until it sells
