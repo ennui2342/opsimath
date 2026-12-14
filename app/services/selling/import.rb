@@ -43,12 +43,13 @@ module Selling
       # Already at or under the minimum: at its floor from today, so it goes
       # to donate after floor_days rather than sitting there for ever.
       floor = [ [ price * @settings.floor_percent / 100, @settings.minimum_pence ].max, price ].min
-      item = SaleItem.create!(status: "listed", reading:, title: reading["title"], author: reading["author"],
+      item = SaleItem.create!(status: "listed", reading:, title: reading["title"], author: reading["author"], description: detail["description"],
                               condition: CONDITIONS[detail["condition_id"].to_s], ebay_listing_id: listing["item_id"],
                               price:, start_price: price, floor_price: floor, at_floor_since: (@now if price <= floor),
                               listed_at: @now, price_changed_at: @now, note: "Listed in the eBay app; imported")
       item.price_changes.create!(price:, reason: "imported from eBay")
       @identify.run(item)
+      item
     rescue StandardError => e
       Rails.logger.warn("selling import: eBay item #{listing['item_id']} — #{e.class}: #{e.message}")
       item&.update!(note: "Imported; printing not found (#{e.class.name.demodulize})")

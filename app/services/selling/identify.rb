@@ -45,7 +45,14 @@ module Selling
         return found if found.any?
       end
       query = [ reading["title"], reading["author"].to_s.split(/,| and | & /).first ].compact.join(" ")
-      query.strip.empty? ? [] : editions_for(query)
+      return [] if query.strip.empty?
+
+      # The book first: a search for "Jewels of Aptor Delany" brings his
+      # other books, and Out of the Dead City won on publisher and year
+      # (2026-12-14). Printings of the title read, when there are any.
+      found = editions_for(query)
+      same = found.select { |e| same_title?(e.title, reading["title"]) }
+      same.any? ? same : found
     end
 
     private
@@ -55,6 +62,14 @@ module Selling
                      .flat_map { |r| AddBook::EditionSource.for_found(r.to_payload) }
                      .reject { |e| e.binding.to_s.match?(/ebook|audio|digital/i) }
                      .uniq { |e| [ e.provider, e.id ] }
+    end
+
+    # One title holds the other's words (TitleWords' fold), leading article
+    # aside: "The Jewels of Aptor" and "Jewels of Aptor"; a subtitle either
+    # side is fine.
+    def same_title?(theirs, ours)
+      a, b = [ theirs, ours ].map { |t| TitleWords.fold(t.to_s.split(/[:(]/).first.to_s).sub(/\A(the|a|an) /, "") }
+      a.present? && b.present? && (a == b || a.start_with?("#{b} ") || b.start_with?("#{a} "))
     end
 
     def score(edition, reading, front)

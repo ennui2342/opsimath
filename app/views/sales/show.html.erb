@@ -43,7 +43,8 @@
     </div>
   <% end %>
 
-  <% if @item.candidates.size > 1 && %w[identified problem].include?(@item.status) %>
+  <%# Before listing; and for a listing brought in from the eBay app, whose printing was matched from its title. %>
+  <% if @item.candidates.size > 1 && (%w[identified problem].include?(@item.status) || (@item.status == "listed" && @item.ebay_sku.nil?)) %>
     <details class="mb-6">
       <summary class="cursor-pointer text-sm font-medium">Not this printing? (<%= @item.candidates.size %> found)</summary>
       <%= form_with url: choose_printing_sale_path(@item), class: "mt-2 space-y-1" do %>

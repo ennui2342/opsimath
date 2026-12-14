@@ -113,13 +113,17 @@ module Ebay
       end
     end
 
-    # A legacy listing's details: condition and the book's item specifics.
+    # A legacy listing's details: condition, its description (as plain
+    # text) and the book's item specifics.
     def legacy_item(item_id)
-      doc = trading("GetItem", "<ItemID>#{item_id.to_s.to_i}</ItemID><IncludeItemSpecifics>true</IncludeItemSpecifics>")
+      doc = trading("GetItem", "<ItemID>#{item_id.to_s.to_i}</ItemID><DetailLevel>ReturnAll</DetailLevel>" \
+                               "<IncludeItemSpecifics>true</IncludeItemSpecifics>") # the description comes only with ReturnAll
       specifics = doc.xpath("//xmlns:ItemSpecifics/xmlns:NameValueList").to_h do |nv|
         [ nv.at_xpath("xmlns:Name")&.text, nv.xpath("xmlns:Value").map(&:text).join(", ") ]
       end
-      { "condition_id" => doc.at_xpath("//xmlns:Item/xmlns:ConditionID")&.text, "specifics" => specifics,
+      html = doc.at_xpath("//xmlns:Item/xmlns:Description")&.text.to_s
+      text = Nokogiri::HTML.fragment(html.gsub(%r{<br\s*/?>|</p>|</div>}i, "\n")).text.gsub(/[ \t]+/, " ").gsub(/\s*\n\s*/, "\n").strip
+      { "condition_id" => doc.at_xpath("//xmlns:Item/xmlns:ConditionID")&.text, "specifics" => specifics, "description" => text.presence,
         "images" => doc.xpath("//xmlns:PictureDetails/xmlns:PictureURL").map(&:text) }
     end
 

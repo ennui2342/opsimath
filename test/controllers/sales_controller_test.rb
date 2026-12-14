@@ -63,6 +63,20 @@ class SalesControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ "set by hand" ], item.price_changes.map(&:reason)
   end
 
+  test "an imported listing's printing can be changed, its price kept" do
+    item = SaleItem.create!(status: "listed", title: "All Flesh Is Grass", ebay_listing_id: "123", price: 1199, floor_price: 599,
+                            provider: "isfdb", provider_id: "1",
+                            candidates: [ { "provider" => "isfdb", "id" => "1", "title" => "All Flesh Is Grass", "publisher" => "Doubleday", "score" => 3 },
+                                          { "provider" => "isfdb", "id" => "2", "title" => "All Flesh Is Grass", "publisher" => "Berkley", "score" => 2 } ])
+
+    get sale_url(item)
+    assert_select "summary", text: /Not this printing/
+
+    post choose_printing_sale_url(item), params: { candidate: 1 }
+
+    assert_equal [ "2", "Berkley", 1199 ], item.reload.values_at(:provider_id, :publisher, :price)
+  end
+
   test "settings: the rules in pounds; the eBay steps" do
     get settings_selling_url
     assert_select "li", text: /Let opsimath sell as you/ # "Connect eBay", or waiting for keys where the credentials can't be read (CI)

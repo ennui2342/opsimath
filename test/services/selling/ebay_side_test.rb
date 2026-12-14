@@ -18,7 +18,8 @@ module Selling
         { upload_image: "https://i.ebayimg.com/#{@calls.size}.jpg", create_offer: "OFFER1", publish_offer: "LISTING1",
           opted_in_programs: [], policies: [], create_policy: "POLICY#{@calls.size}", location: nil,
           open_orders: @orders, active_listings: @legacy,
-          legacy_item: { "condition_id" => "5000", "specifics" => { "Book Title" => "Marrow", "Author" => "Robert Reed" }, "images" => [] } }[name]
+          legacy_item: { "condition_id" => "5000", "specifics" => { "Book Title" => "Marrow", "Author" => "Robert Reed" }, "images" => [],
+                         "description" => "Orbit 2001 paperback. Light wear." } }[name]
       end
 
       def respond_to_missing?(*) = true
@@ -194,6 +195,7 @@ module Selling
 
       item = SaleItem.find_by!(ebay_listing_id: "555")
       assert_equal [ "listed", "Marrow", "good", 700, 500 ], [ item.status, item.title, item.condition, item.price, item.floor_price ]
+      assert_equal "Orbit 2001 paperback. Light wear.", item.description
     end
   end
 end

@@ -70,8 +70,12 @@ class SalesController < ApplicationController
     redirect_to sale_path(@item), alert: "Saved here, but eBay said: #{e.message}"
   end
 
+  # Another printing; a book not yet listed is priced again (one already
+  # on eBay keeps its price — its comparables follow the printing).
   def choose_printing
     Selling::Identify.choose(@item, params[:candidate])
+    return redirect_to(sale_path(@item), notice: "Printing changed.") if @item.status == "listed"
+
     Selling::Prepare.new.price!(@item.reload)
     redirect_to sale_path(@item), notice: "Printing changed and priced again."
   end

@@ -105,6 +105,16 @@ module Selling
       assert_equal "3", item.reload.provider_id
     end
 
+    test "without an ISBN, printings of the book read come first: not the author's other books" do
+      identify = Identify.new(compare: nil)
+      identify.define_singleton_method(:editions_for) do |_query|
+        [ Providers::Edition.new(provider: "isfdb", id: "1", title: "Out of the Dead City", publisher: "Sphere", publish_date: "1968"),
+          Providers::Edition.new(provider: "isfdb", id: "2", title: "The Jewels of Aptor", publisher: "Sphere", publish_date: "1968") ]
+      end
+
+      assert_equal [ "2" ], identify.candidates({ "title" => "Jewels of Aptor", "author" => "Samuel R. Delany" }).map(&:id)
+    end
+
     test "with an ISBN, only the printings carrying it" do
       identify = Identify.new(compare: nil)
       identify.define_singleton_method(:editions_for) do |_query|
