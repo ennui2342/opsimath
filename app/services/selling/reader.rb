@@ -22,6 +22,12 @@ module Selling
       copyright page as written ("First published in Great Britain 1969 …
       Reprinted 1977").
 
+      The seller holds the spine photo with a finger alongside the spine:
+      the base of the finger is about 20 mm wide. Measure the book's
+      thickness against it (spine_width_mm), and say you did
+      (spine_measured: true). Without a finger or other scale in shot,
+      estimate, and spine_measured is false.
+
       Grade conservatively, as a careful seller would, using eBay's book
       conditions:
       - like_new: unread or as new, no visible wear;
@@ -58,7 +64,8 @@ module Selling
         year: { type: [ "integer", "null" ], description: "the year of this printing, if the book says" },
         first_printing: { type: [ "boolean", "null" ], description: "true only if the book shows this is the first printing" },
         format: { type: "string", enum: [ "mass-market paperback", "trade paperback", "hardback", "other" ] },
-        spine_width_mm: { type: [ "number", "null" ], description: "estimated thickness of the closed book, in millimetres" },
+        spine_width_mm: { type: [ "number", "null" ], description: "thickness of the closed book, in millimetres" },
+        spine_measured: { type: "boolean", description: "true if measured against the seller's finger (or another scale) in shot" },
         condition: { type: "string", enum: SaleItem::CONDITIONS.keys },
         faults: { type: "array", items: { type: "string" }, description: "short phrases, e.g. 'light spine creasing'" },
         value_notes: { type: "array", items: { type: "string" },

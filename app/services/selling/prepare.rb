@@ -25,7 +25,7 @@ module Selling
       return problem(item, "Couldn't find this printing in ISFDB or Open Library — choose it by hand.") unless @identify.run(item)
 
       item.update!(postage_class: Postage.classify(binding: item.binding, page_count: item.page_count,
-                                                   spine_width_mm: reading["spine_width_mm"]))
+                                                   spine_width_mm: reading["spine_width_mm"], measured: reading["spine_measured"] == true))
       price!(item)
     rescue Anthropic::Client::Error, Ebay::Error => e
       problem(item, "#{e.class.name.demodulize}: #{e.message}")

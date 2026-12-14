@@ -51,7 +51,7 @@ module Selling
       sku, inventory = ebay.called(:put_inventory_item).sole.drop(1)
       assert_equal "opsimath-#{@item.id}", sku
       assert_equal "USED_GOOD", inventory[:condition]
-      assert_equal "Norstrilia by Cordwainer Smith (Del Rey 1978 Paperback)", inventory[:product][:title]
+      assert_equal "Norstrilia by Cordwainer Smith Del Rey 1978 Paperback Science Fiction", inventory[:product][:title]
       assert_equal [ "Cordwainer Smith" ], inventory[:product][:aspects]["Author"]
       offer = ebay.called(:create_offer).sole.last
       assert_equal "FL", offer[:listingPolicies][:fulfillmentPolicyId]

@@ -43,11 +43,21 @@ module Selling
       item.ebay_offer_id ? @client.withdraw_offer(item.ebay_offer_id) : @client.end_legacy(item.ebay_listing_id)
     end
 
+    # What buyers search for, most important first: the title and author,
+    # SIGNED and First Edition when the photos show them, publisher, year,
+    # format, and "Science Fiction" if there's room — the least important
+    # dropped first to fit eBay's 80 characters.
     def listing_title(item)
-      parts = [ item.title, ("by #{item.author}" if item.author.present?) ].compact.join(" ")
-      extra = [ item.publisher.to_s.split(" / ").first, item.publish_date.to_s[0, 4].presence, FORMATS[item.binding.to_s.downcase] ].compact
-      full = "#{parts} (#{extra.join(' ')})"
-      full.length <= TITLE_LIMIT ? full : parts.truncate(TITLE_LIMIT, separator: " ")
+      signed = item.value_notes.any? { |n| n.match?(/\bsigned\b/i) }
+      first = item.reading["first_printing"] == true
+      publisher = item.publisher.to_s.split(" / ").first.to_s.sub(/\s+(Books|Publishing|Paperbacks)\z/i, "").presence
+      parts = [ [ item.title, 0 ], ([ "by #{item.author}", 1 ] if item.author.present?), ([ "SIGNED", 2 ] if signed),
+                ([ "First Edition", 3 ] if first), ([ publisher, 5 ] if publisher), [ item.publish_date.to_s[0, 4].presence, 4 ],
+                [ FORMATS[item.binding.to_s.downcase], 6 ], [ "Science Fiction", 7 ] ].compact.reject { |text, _| text.blank? }
+      while parts.sum { |text, _| text.length + 1 } - 1 > TITLE_LIMIT && parts.size > 1
+        parts.delete(parts.max_by { |_, rank| rank })
+      end
+      parts.map(&:first).join(" ").truncate(TITLE_LIMIT, separator: " ")
     end
 
     private
@@ -90,7 +100,7 @@ module Selling
       base, per_page = WEIGHTS[binding]
       grams = (base + per_page * (item.page_count || 300) + 30).round
       length, width = SIZES[binding]
-      mm = Postage.thickness_mm(page_count: item.page_count, spine_width_mm: item.reading["spine_width_mm"])
+      mm = Postage.thickness_of(item)
       depth = mm ? ((mm + Postage::WRAP_MM) / 10.0).round(1) : (item.postage_class == "large_letter" ? 2.5 : 3.5)
       { packageType: item.postage_class == "large_letter" ? "LARGE_ENVELOPE" : "PACKAGE_THICK_ENVELOPE",
         weight: { value: grams, unit: "GRAM" },

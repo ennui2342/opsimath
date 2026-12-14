@@ -55,8 +55,19 @@ module Selling
       assert_equal "small_parcel", Postage.classify(binding: "pb", page_count: 420, spine_width_mm: nil)
       assert_equal "small_parcel", Postage.classify(binding: "pb", page_count: nil, spine_width_mm: 28)
       assert_equal "bespoke", Postage.classify(binding: "hc", page_count: 200, spine_width_mm: 20)
+      assert_equal "small_parcel", Postage.classify(binding: "tp", page_count: 344, spine_width_mm: 24, measured: true) # measured beats pages
       assert Postage.borderline?(21.0)
       assert_not Postage.borderline?(15.0)
+    end
+
+    test "the eBay title: what buyers search for first, the least important dropped to fit 80 characters" do
+      item = SaleItem.new(title: "The Burning Dark", author: "Adam Christopher", publisher: "Titan Books", publish_date: "2014-03-28", binding: "tp",
+                          value_notes: [ "Signed by the author on the title page" ], reading: { "first_printing" => true })
+      assert_equal "The Burning Dark by Adam Christopher SIGNED First Edition Titan 2014 Paperback", Lister.new(account: nil).listing_title(item)
+
+      long = SaleItem.new(title: "Best Science Fiction Stories of Clifford D. Simak", author: "Clifford D. Simak", publisher: "Paperback Library",
+                          publish_date: "1972-06", binding: "pb", value_notes: [], reading: {})
+      assert_equal "Best Science Fiction Stories of Clifford D. Simak by Clifford D. Simak 1972", Lister.new(account: nil).listing_title(long)
     end
 
     test "a sale item's price changes are recorded, and reaching the floor starts its clock" do

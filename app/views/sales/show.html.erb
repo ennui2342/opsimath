@@ -9,6 +9,7 @@
 <div class="w-full max-w-4xl">
   <p class="mb-2 text-sm"><%= link_to "← Selling", sales_path(tab: SalesController::TABS.find { |_, (_, s)| s.include?(@item.status) }&.first), class: "text-gray-500 hover:underline" %></p>
   <h1 class="text-2xl font-bold"><%= @item.display_title %></h1>
+  <% if @item.identified? %><p class="text-sm text-gray-600 dark:text-gray-300">eBay title: <%= Selling::Lister.new.listing_title(@item) %></p><% end %>
   <p class="mb-1 text-sm text-gray-500 dark:text-gray-400">
     <%= [ @item.author, @item.publisher, @item.publish_date, Selling::Lister::FORMATS[@item.binding.to_s.downcase], (@item.page_count && "#{@item.page_count} pp"),
           (@item.cover_artist.present? && "cover by #{@item.cover_artist}") ].select(&:present?).join(" · ") %>
@@ -68,10 +69,10 @@
     <label class="text-sm">
       <span class="<%= label %>">Postage</span>
       <%= f.select :postage_class, SaleItem::POSTAGE_CLASSES.invert, { include_blank: true }, class: input %>
-      <% mm = Selling::Postage.thickness_mm(page_count: @item.page_count, spine_width_mm: @item.reading["spine_width_mm"]) %>
+      <% mm = Selling::Postage.thickness_of(@item) %>
       <% if mm && @item.binding.to_s.downcase != "hc" %>
         <span class="mt-1 block text-xs <%= Selling::Postage.borderline?(mm) ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-gray-400' %>">
-          About <%= mm.round %> mm thick<%= " from #{@item.page_count} pages" if @item.page_count %>; a Large Letter takes up to <%= Selling::Postage::SPINE_LIMIT_MM %> mm before the wrap<%= " — check it fits" if Selling::Postage.borderline?(mm) %>.
+          About <%= mm.round %> mm thick<%= @item.reading["spine_measured"] ? " (measured)" : (" from #{@item.page_count} pages" if @item.page_count) %>; a Large Letter takes up to <%= Selling::Postage::SPINE_LIMIT_MM %> mm before the wrap<%= " — check it fits" if Selling::Postage.borderline?(mm) %>.
         </span>
       <% end %>
     </label>

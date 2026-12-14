@@ -6,11 +6,12 @@ module Selling
   # mm — whose spine is SPINE_LIMIT_MM or less goes as a Large Letter;
   # thicker, a small parcel. Hardbacks he does by hand.
   #
-  # Thickness comes from the page count, which ISFDB has for nearly every
-  # printing: about LEAF_MM a leaf plus COVERS_MM — Titan's 344-page
-  # trade paperback of The Burning Dark is about 20 mm (Mark, 2026-12-14).
-  # Claude's estimate from the photos is used only without one: it said
-  # 30 mm for that book.
+  # Thickness: measured, when Mark's finger is in the spine photo (its
+  # base about 20 mm — Claude measured The Burning Dark at 21 mm against
+  # it, three times out of three; a ruler said 20-21). Else from the page
+  # count, which ISFDB has for nearly every printing: about LEAF_MM a leaf
+  # plus COVERS_MM (that book's 344 pages: 19.9 mm). Claude's unaided
+  # estimate only without either — it said 30 mm.
   module Postage
     LARGE_LETTER_MM = 25
     WRAP_MM = 3
@@ -19,18 +20,24 @@ module Selling
     COVERS_MM = 1.0
     BORDERLINE_MM = 2
 
-    def self.classify(binding:, page_count:, spine_width_mm:)
+    def self.classify(binding:, page_count:, spine_width_mm:, measured: false)
       return "bespoke" if binding.to_s.downcase == "hc"
 
-      mm = thickness_mm(page_count:, spine_width_mm:)
+      mm = thickness_mm(page_count:, spine_width_mm:, measured:)
       mm.nil? || mm <= SPINE_LIMIT_MM ? "large_letter" : "small_parcel"
     end
 
-    # The closed book's thickness in mm, from its pages if known.
-    def self.thickness_mm(page_count:, spine_width_mm:)
+    # The closed book's thickness in mm: measured, else from its pages.
+    def self.thickness_mm(page_count:, spine_width_mm:, measured: false)
+      return spine_width_mm.to_f if measured && spine_width_mm
       return (page_count.to_i / 2.0 * LEAF_MM + COVERS_MM).round(1) if page_count.to_i.positive?
 
       spine_width_mm&.to_f
+    end
+
+    # A sale book's thickness, from what Claude read and its printing.
+    def self.thickness_of(item)
+      thickness_mm(page_count: item.page_count, spine_width_mm: item.reading["spine_width_mm"], measured: item.reading["spine_measured"] == true)
     end
 
     # Close enough to the limit that Mark should check it fits.

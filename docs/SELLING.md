@@ -42,7 +42,7 @@ Phase 2, later: valuing the whole library (see the end).
 ### 1. Photograph (phone)
 
 A "Sell a book" page on the phone (opsimath over Tailscale's HTTPS, as
-the barcode scanner needs). Mark takes his usual set: cover, spine,
+the barcode scanner needs). Mark takes his usual set: cover, spine (a finger alongside, for scale),
 back, the three edges of the text block, the copyright page, and any
 damage. Photos upload as they're taken; the page is ready for the next
 book at once. Everything after this runs in the background.
@@ -103,9 +103,11 @@ once.
 From format, pages and Claude's read of the spine width:
 - **Large Letter** — up to 353 × 250 × 25 mm wrapped: any paperback,
   mass-market or trade, up to 22 mm thick (the wrap takes about 3 mm).
-  Thickness from the page count (about 0.11 mm a leaf plus the covers —
-  a 344-page trade paperback is about 20 mm), not Claude's estimate from
-  the photos, which was 10 mm out. Near the limit, the review page says so.
+  Thickness measured against Mark's finger in the spine photo (its base
+  about 20 mm; Claude measured 21 mm against a ruler's 20-21), else from
+  the page count (about 0.11 mm a leaf plus the covers), not Claude's
+  unaided estimate, which was 10 mm out. Near the limit, the review page
+  says so.
 - **Small parcel** — thicker paperbacks.
 - **Bespoke** — hardbacks: Mark sets it.
 

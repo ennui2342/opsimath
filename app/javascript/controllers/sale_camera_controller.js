@@ -74,7 +74,7 @@ export default class extends Controller {
     this.doneTarget.disabled = this.count === 0 || this.pending > 0
     this.statusTarget.textContent = this.pending > 0
       ? `Uploading ${this.pending}…`
-      : (this.count ? `${this.count} ${this.count === 1 ? "photo" : "photos"}` : "Cover first, then spine, back, the three edges, the copyright page, any damage.")
+      : (this.count ? `${this.count} ${this.count === 1 ? "photo" : "photos"}` : "Cover first, then the spine with a finger alongside, back, the three edges, the copyright page, any damage.")
   }
 
   async shrink(file) {
