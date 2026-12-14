@@ -112,7 +112,7 @@ From format, pages and Claude's read of the spine width:
 - **Bespoke** — hardbacks: Mark sets it.
 
 Postage is charged to the buyer at the class's rate (set in Settings),
-on opsimath's own Royal Mail 2nd class postage policies. Mark's app
+on opsimath's own Royal Mail Tracked 48 postage policies. Mark's app
 listings use eBay's Simple Delivery (eBay prices postage from the parcel),
 but eBay doesn't support it through its APIs — "designed for listings
 created through the Seller Hub UI and is not currently supported via
@@ -120,6 +120,13 @@ API, including the Trading API" (eBay developer support; nothing since,
 checked 2026-12-14). His routine is unchanged all the same: eBay UK sells
 a Royal Mail label for any order awaiting dispatch, which he prints. Each
 listing still sends its parcel type and estimated weight.
+
+A Simple Delivery listing still needs a postage policy underneath it,
+though the app shows none. The eight listings brought in from the app had
+none, and after a few API edits eBay refused every further one ("system
+error") and the app said "postage service not specified" (2026-12-14).
+Giving each opsimath's own policies and a package size fixed both: Simple
+Delivery stays on and overrides the policy, buyers' postage unchanged.
 
 ### 6. Review and list
 
