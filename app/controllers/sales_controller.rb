@@ -77,7 +77,7 @@ class SalesController < ApplicationController
   def choose_printing
     Selling::CatalogueLink.unlink(@item)
     Selling::Identify.choose(@item, params[:candidate])
-    if @item.status == "listed"
+    if %w[listed sold posted].include?(@item.status)
       Selling::CatalogueLink.link(@item.reload)
       return redirect_to(sale_path(@item), notice: "Printing changed.")
     end

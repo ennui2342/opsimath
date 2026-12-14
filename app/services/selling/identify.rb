@@ -21,6 +21,7 @@ module Selling
     # -> the chosen Providers::Edition, or nil when nothing was found
     def run(item)
       reading = item.reading
+      @work = nil
       editions = candidates(reading)
       return nil if editions.empty?
 
@@ -44,16 +45,41 @@ module Selling
         found = editions_for(isbn).select { |e| e.isbn == isbn }
         return found if found.any?
       end
+      # A book Mark has catalogued — nearly everything he sells — is one of
+      # its known printings: a search for "Hothouse Aldiss" found the
+      # collections it's in first, and The Male Response won on publisher
+      # and year (his past sales, 2026-12-14).
+      if (@work = self.class.catalogued_work(reading["title"], reading["author"]))
+        known = AddBook::EditionCards.from_provider_editions(@work.provider_editions.select(&:physical?))
+        return known if known.any?
+      end
       query = [ reading["title"], reading["author"].to_s.split(/,| and | & /).first ].compact.join(" ")
       return [] if query.strip.empty?
 
       # The book first: a search for "Jewels of Aptor Delany" brings his
       # other books, and Out of the Dead City won on publisher and year
-      # (2026-12-14). Printings of the title read, when there are any.
+      # (2026-12-14). Printings of the title read, when there are any —
+      # of exactly that title first (Orbitsville, not Orbitsville Departure).
       found = editions_for(query)
       same = found.select { |e| same_title?(e.title, reading["title"]) }
-      same.any? ? same : found
+      exact = same.select { |e| fold(e.title) == fold(reading["title"]) }
+      [ exact, same, found ].find(&:any?) || []
     end
+
+    # The catalogued book of that title (TitleWords' fold, a subtitle and
+    # leading article aside) by an author of that surname.
+    def self.catalogued_work(title, author)
+      core = fold(title)
+      surname = author.to_s.split(/,| and | & /).first.to_s.split.last.to_s.downcase
+      return nil if core.blank? || surname.blank?
+
+      Work.includes(:contributors, :provider_editions).where("works.title ILIKE ?", "%#{Work.sanitize_sql_like(core.split.first)}%")
+          .find { |w| fold(w.title) == core && w.contributors.any? { |c| I18n.transliterate(c.name).downcase.split.last == I18n.transliterate(surname) } }
+    end
+
+    def self.fold(title) = TitleWords.fold(title.to_s.split(/[:(]/).first.to_s).sub(/\A(the|a|an) /, "")
+
+    def fold(title) = self.class.fold(title)
 
     private
 
@@ -68,7 +94,7 @@ module Selling
     # aside: "The Jewels of Aptor" and "Jewels of Aptor"; a subtitle either
     # side is fine.
     def same_title?(theirs, ours)
-      a, b = [ theirs, ours ].map { |t| TitleWords.fold(t.to_s.split(/[:(]/).first.to_s).sub(/\A(the|a|an) /, "") }
+      a, b = [ theirs, ours ].map { |t| fold(t) }
       a.present? && b.present? && (a == b || a.start_with?("#{b} ") || b.start_with?("#{a} "))
     end
 
@@ -94,7 +120,7 @@ module Selling
         title: chosen.title.presence || item.reading["title"], author: author(chosen, item.reading),
         publisher: chosen.publisher, publish_date: chosen.publish_date, binding: chosen.binding,
         page_count: chosen.page_count, isbn13: chosen.isbn, printing_cover_url: chosen.cover_url,
-        cover_artist: chosen.cover_artist, work: work_for(chosen),
+        cover_artist: chosen.cover_artist, work: @work || work_for(chosen) || item.work,
         candidates: scored.first(CANDIDATES).map { |e, s| e.to_h.merge(score: s.round(2)) }
       )
     end

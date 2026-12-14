@@ -85,17 +85,14 @@ module Selling
       chosen.slice(*Providers::Edition.members.map(&:to_s))
     end
 
-    # The work by its ISFDB title record, or — for an Open Library
-    # printing — the catalogued book of that title by that author.
+    # The work by its ISFDB title record, or the catalogued book of that
+    # title by that author (an Open Library printing).
     def existing_work
       if @item.provider == "isfdb" && @item.provider_work_id.present?
         work = Work.joins(:work_identifiers).find_by(work_identifiers: { id_type: "isfdb_title", value: @item.provider_work_id })
         return work if work
       end
-      title = TitleWords.fold(@item.title.to_s.split(":").first.to_s)
-      surname = @item.author.to_s.split(" & ").first.to_s.split.last.to_s.downcase
-      Work.includes(:contributors).where("lower(works.title) LIKE ?", "%#{Work.sanitize_sql_like(@item.title.to_s.split(':').first.to_s.downcase.strip)}%")
-          .find { |w| TitleWords.fold(w.title.split(":").first.to_s) == title && w.contributors.any? { |c| c.name.downcase.split.last == surname } }
+      Identify.catalogued_work(@item.title, @item.author)
     end
 
     def existing_edition(work)
