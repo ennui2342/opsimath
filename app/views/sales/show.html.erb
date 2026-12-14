@@ -32,8 +32,9 @@
         <%= image_tag photo.variant(resize_to_limit: [ 300, 300 ]), class: "aspect-square w-full rounded object-cover", alt: "" %>
       <% end %>
     <% end %>
-    <% Array(@item.reading["ebay_images"]).first(6).each do |url| %>
-      <%= image_tag url, class: "aspect-square w-full rounded object-cover", alt: "" %>
+    <%# All of a listing's eBay photos: showing six hid the rest, and Mark re-sent photos already there (2026-12-14). %>
+    <% Array(@item.reading["ebay_images"]).each do |url| %>
+      <%= link_to image_tag(url, class: "aspect-square w-full rounded object-cover", alt: "", loading: "lazy"), url, target: "_blank", rel: "noopener" %>
     <% end %>
   </div>
 
