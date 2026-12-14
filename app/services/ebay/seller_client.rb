@@ -75,6 +75,8 @@ module Ebay
 
     def create_policy(kind, policy) = request(:post, api, "/sell/account/v1/#{kind}_policy", policy)["#{kind}PolicyId"]
 
+    def update_policy(kind, id, policy) = request(:put, api, "/sell/account/v1/#{kind}_policy/#{enc(id)}", policy)
+
     # --- Fulfillment ------------------------------------------------------
 
     # Orders not yet posted.

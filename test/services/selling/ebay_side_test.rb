@@ -153,9 +153,22 @@ module Selling
       assert_equal [ :opt_in, "SELLING_POLICY_MANAGEMENT" ], ebay.called(:opt_in).sole
       fulfillment = ebay.called(:create_policy).select { |c| c[1] == :fulfillment }.map(&:last)
       assert_equal %w[2.00 3.50], fulfillment.map { |p| p[:shippingOptions][0][:shippingServices][0][:shippingCost][:value] }
+      assert_equal [ "UK_RoyalMailTracked" ], fulfillment.map { |p| p[:shippingOptions][0][:shippingServices][0][:shippingServiceCode] }.uniq
       assert_equal false, ebay.called(:create_policy).find { |c| c[1] == :return }.last[:returnsAccepted]
       assert_equal "AB1 2CD", ebay.called(:create_location).sole.last[:location][:address][:postalCode]
       assert @account.reload.policies_ready?
+    end
+
+    test "setting up again brings opsimath's own postage policies to the current rates" do
+      ebay = FakeSeller.new
+      def ebay.policies(kind) = kind == :fulfillment ? [ { "name" => "opsimath Large Letter", "fulfillmentPolicyId" => "FL" } ] : []
+      @settings.update!(large_letter_pence: 290)
+
+      Setup.new(account: @account, client: ebay, settings: @settings).run("large_letter" => "FL")
+
+      id, policy = ebay.called(:update_policy).sole.values_at(2, 3)
+      assert_equal [ "FL", "2.90" ], [ id, policy[:shippingOptions][0][:shippingServices][0][:shippingCost][:value] ]
+      assert_equal "FL", @account.reload.fulfillment_policy_ids["large_letter"]
     end
 
     test "import: Mark's app listings become listed sale items, floor at least the minimum, and are left alone after" do
