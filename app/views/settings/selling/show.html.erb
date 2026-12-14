@@ -1,0 +1,72 @@
+<% content_for :title, "Selling" %>
+<% input = "rounded-md border border-gray-300 px-2 py-1.5 focus:ring-2 focus:ring-green-600 dark:border-gray-700 dark:bg-gray-900" %>
+<% label = "mb-1 block text-xs font-medium uppercase text-gray-500 dark:text-gray-400" %>
+<% primary = "rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-green-700" %>
+<% secondary = "rounded-md bg-gray-200 px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-gray-700 dark:text-gray-200" %>
+<% pounds = ->(p) { format("%.2f", p / 100.0) } %>
+
+<div class="w-full max-w-3xl">
+  <h1 class="mb-1 text-2xl font-bold">Selling</h1>
+  <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">How books you sell are priced and posted (<%= link_to "Selling", sales_path, class: "underline" %>).</p>
+
+  <%= form_with url: settings_selling_path, method: :patch, class: "mb-8" do %>
+    <div class="mb-4 flex flex-wrap gap-6">
+      <label class="text-sm"><span class="<%= label %>">Large Letter postage (£)</span>
+        <input name="large_letter_pence" value="<%= pounds.(@settings.large_letter_pence) %>" inputmode="decimal" class="w-24 <%= input %>"></label>
+      <label class="text-sm"><span class="<%= label %>">Small parcel postage (£)</span>
+        <input name="small_parcel_pence" value="<%= pounds.(@settings.small_parcel_pence) %>" inputmode="decimal" class="w-24 <%= input %>"></label>
+      <label class="text-sm"><span class="<%= label %>">Least worth listing (£)</span>
+        <input name="minimum_pence" value="<%= pounds.(@settings.minimum_pence) %>" inputmode="decimal" class="w-24 <%= input %>">
+        <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">under this: donate</span></label>
+    </div>
+    <div class="mb-4 flex flex-wrap gap-6">
+      <label class="text-sm"><span class="<%= label %>">Cut price by (%)</span>
+        <input type="number" name="cut_percent" min="0" max="99" value="<%= @settings.cut_percent %>" class="w-20 <%= input %>"></label>
+      <label class="text-sm"><span class="<%= label %>">every (days unsold)</span>
+        <input type="number" name="cut_every_days" min="1" value="<%= @settings.cut_every_days %>" class="w-20 <%= input %>"></label>
+      <label class="text-sm"><span class="<%= label %>">Floor (% of start)</span>
+        <input type="number" name="floor_percent" min="0" max="99" value="<%= @settings.floor_percent %>" class="w-20 <%= input %>">
+        <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">never under the least worth listing</span></label>
+      <label class="text-sm"><span class="<%= label %>">Donate after (days at floor)</span>
+        <input type="number" name="floor_days" min="1" value="<%= @settings.floor_days %>" class="w-20 <%= input %>"></label>
+    </div>
+    <div class="mb-4 flex flex-wrap gap-6">
+      <label class="text-sm"><span class="<%= label %>">Your postcode</span>
+        <input name="postcode" value="<%= @settings.postcode %>" class="w-28 <%= input %>">
+        <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">where eBay says the books are</span></label>
+      <label class="text-sm"><span class="<%= label %>">Town</span>
+        <input name="town" value="<%= @settings.town %>" class="w-40 <%= input %>"></label>
+    </div>
+    <button class="<%= primary %>">Save</button>
+  <% end %>
+
+  <h2 class="<%= label %>">eBay (<%= @env %>)</h2>
+  <ol class="mb-6 space-y-3 text-sm">
+    <li class="flex flex-wrap items-center gap-3">
+      <span>1. Let opsimath sell as you:</span>
+      <% if @account&.connected? %>
+        <span>connected as <b><%= @account.username %></b> (renews until <%= @account.refresh_token_expires_at&.strftime("%b %Y") %>)</span>
+        <%= link_to "Connect again", connect_settings_selling_path, class: secondary %>
+      <% elsif Ebay::Environment.seller_ready? %>
+        <%= link_to "Connect eBay", connect_settings_selling_path, class: primary %>
+      <% else %>
+        <span class="text-amber-700 dark:text-amber-300">waiting for opsimath's eBay developer keys and RuName</span>
+      <% end %>
+    </li>
+    <li class="flex flex-wrap items-center gap-3">
+      <span>2. Postage, returns and payment policies, and your location:</span>
+      <% if @account&.policies_ready? %>
+        <span>set up</span><%= button_to "Set up again", setup_settings_selling_path, class: secondary %>
+      <% else %>
+        <%= button_to "Set up", setup_settings_selling_path, class: primary, disabled: !@account&.connected? %>
+      <% end %>
+    </li>
+    <li class="flex flex-wrap items-center gap-3">
+      <span>3. Bring in books you listed in the eBay app, for price cuts:</span>
+      <%= button_to "Bring them in", import_settings_selling_path, class: secondary, disabled: !(@account&.connected? && @account.policies_ready?) %>
+    </li>
+  </ol>
+  <p class="text-xs text-gray-500 dark:text-gray-400">
+    Photos are read by Claude through Anthropic's API<%= Anthropic::Client.configured? ? "" : " — waiting for an API key" %>.
+  </p>
+</div>

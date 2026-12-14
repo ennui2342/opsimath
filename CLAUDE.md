@@ -16,6 +16,7 @@ changing an area, and update it in the same change:
 | `DESIGN_SYSTEM.md`, `UI_PRINCIPLES.md` | UI tokens and components; check new screens against them |
 | `MOBILE.md` | The offline "pocket" PWA |
 | `LISTS.md`, `BARGAIN_HUNTING.md`, `AUTHORITY_CONTROL.md`, `HOME.md` | Those features |
+| `SELLING.md` | Selling duplicates and replaced copies on eBay |
 | `INTEGRATIONS.md` | Goodreads (historical — its RSS is gone; opsimath is now the catalogue) |
 | `STAGING.md` | The UAT stack |
 | `PHILOSOPHY.md` | Why things are the way they are |

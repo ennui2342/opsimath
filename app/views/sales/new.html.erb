@@ -1,0 +1,24 @@
+<% content_for :title, "Sell a book" %>
+<div class="w-full max-w-md" data-controller="sale-camera"
+     data-sale-camera-start-url-value="<%= photos_sales_path %>"
+     data-sale-camera-photos-url-template-value="<%= photos_sale_path("ID") %>"
+     data-sale-camera-submit-url-template-value="<%= submit_sale_path("ID") %>"
+     data-sale-camera-edition-id-value="<%= @edition&.id %>">
+  <h1 class="mb-1 text-2xl font-bold">Sell a book</h1>
+  <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+    <% if @edition %>Your old copy of <%= @edition.works.first&.title %> — its printing is known; just the photos.<% else %>
+    opsimath reads the photos, finds the printing, grades it and prices it; you check it in <%= link_to "To review", sales_path, class: "underline" %>.<% end %>
+  </p>
+
+  <label class="mb-3 flex w-full cursor-pointer items-center justify-center rounded-lg bg-green-600 px-4 py-4 text-lg font-medium text-white hover:bg-green-700 dark:bg-green-700">
+    Take a photo
+    <input type="file" accept="image/*" capture="environment" multiple class="sr-only"
+           data-sale-camera-target="input" data-action="change->sale-camera#pick">
+  </label>
+  <p class="mb-3 text-sm text-gray-600 dark:text-gray-400" data-sale-camera-target="status" role="status"></p>
+  <div class="mb-4 grid grid-cols-4 gap-2" data-sale-camera-target="thumbs"></div>
+  <button type="button" disabled data-sale-camera-target="done" data-action="sale-camera#next"
+          class="w-full rounded-lg bg-gray-800 px-4 py-3 font-medium text-white disabled:opacity-40 dark:bg-gray-200 dark:text-gray-900">
+    Done — next book
+  </button>
+</div>

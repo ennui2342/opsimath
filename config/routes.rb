@@ -99,8 +99,35 @@ Rails.application.routes.draw do
     end
   end
 
+  # Selling duplicates and replaced copies (docs/SELLING.md): photograph,
+  # review, list; on sale, to post, sold, to donate.
+  resources :sales, only: %i[index new show update destroy] do
+    collection do
+      post :photos, action: :start # the first photo makes the book
+      post :list_ready
+    end
+    member do
+      post :photos, action: :add_photo
+      post :submit
+      post :prepare
+      post :choose_printing
+      post :list
+      post :hold
+      post :withdraw
+      post :donate
+      post :posted
+    end
+  end
+
   # Settings — authority control is the first section (docs/AUTHORITY_CONTROL.md).
   namespace :settings do
+    # Selling: postage, the minimum, price cuts; the eBay connection.
+    resource :selling, only: %i[show update], controller: "selling" do
+      get "ebay/connect", action: :connect, as: :connect
+      get "ebay/callback", action: :callback, as: :callback
+      post "ebay/setup", action: :setup, as: :setup
+      post "ebay/import", action: :import, as: :import
+    end
     get "/", to: "authorities#index"
     # The collecting profile — what bargain hunting looks for (docs/BARGAIN_HUNTING.md).
     resource :collecting_profile, path: "collecting", only: [ :show, :update ]

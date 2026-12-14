@@ -1,0 +1,68 @@
+require "test_helper"
+
+module Selling
+  class PricingTest < ActiveSupport::TestCase
+    setup do
+      @settings = SellingSettings.current
+      @settings.update!(large_letter_pence: 200, minimum_pence: 500, floor_percent: 50)
+      @item = SaleItem.create!(status: "identified", title: "Norstrilia", author: "Cordwainer Smith", condition: "good",
+                               postage_class: "large_letter", provider: "isfdb", provider_id: "1")
+    end
+
+    def comp(id, total, condition: "Good", same: true, ended: nil, first_seen: 30.days.ago)
+      @item.ebay_listings.create!(ebay_item_id: "v1|#{id}|0", title: "Norstrilia Cordwainer Smith", price: total, shipping: 0,
+                                  condition:, buying_options: [ "FIXED_PRICE" ], found_by: "keyword",
+                                  identified_by: same ? "cover" : "unknown", first_seen_at: first_seen, last_seen_at: Time.current,
+                                  ended_at: ended)
+    end
+
+    test "starts at the lower quartile of same-printing copies, delivered, less the postage, to 49p or 99p" do
+      [ 900, 1000, 1200, 1500, 2000 ].each_with_index { |p, i| comp(i, p) }
+      comp(9, 400, same: false) # another printing: ignored, there are enough of the same
+
+      result = Pricer.price(@item, settings: @settings)
+
+      assert_equal 799, result.start # £10 lower quartile, less £2 postage, to £7.99
+      assert_equal 500, result.floor # half is under the £5 minimum
+      assert_equal "same printing", result.evidence["basis"]
+    end
+
+    test "condition counts: a Very Good copy's price is brought down to a Good one's" do
+      comp(1, 1000, condition: "Very Good")
+      comp(2, 1000, condition: "Very Good")
+
+      result = Pricer.price(@item, settings: @settings)
+
+      assert_equal [ 850, 850 ], result.evidence["asking"]
+    end
+
+    test "copies that went within three weeks cap the price at their median" do
+      [ 2000, 2200, 2400 ].each_with_index { |p, i| comp(i, p) }
+      comp(7, 1200, ended: 3.days.ago, first_seen: 10.days.ago)
+      comp(8, 1400, ended: 2.days.ago, first_seen: 9.days.ago)
+
+      assert_equal 1099, Pricer.price(@item, settings: @settings).start # quick median £13, less £2
+    end
+
+    test "nothing to go on: no price" do
+      assert_nil Pricer.price(@item, settings: @settings)
+    end
+
+    test "postage: thin paperbacks are Large Letters, thick ones and trade paperbacks small parcels, hardbacks by hand" do
+      assert_equal "large_letter", Postage.classify(binding: "pb", page_count: 220, spine_width_mm: nil)
+      assert_equal "small_parcel", Postage.classify(binding: "pb", page_count: 220, spine_width_mm: 28)
+      assert_equal "small_parcel", Postage.classify(binding: "pb", page_count: 600, spine_width_mm: nil)
+      assert_equal "small_parcel", Postage.classify(binding: "tp", page_count: 200, spine_width_mm: 15)
+      assert_equal "bespoke", Postage.classify(binding: "hc", page_count: 200, spine_width_mm: 20)
+    end
+
+    test "a sale item's price changes are recorded, and reaching the floor starts its clock" do
+      @item.update!(floor_price: 500)
+      @item.reprice!(900, reason: "starting price")
+      @item.reprice!(500, reason: "cut")
+
+      assert_equal [ 900, 500 ], @item.price_changes.map(&:price)
+      assert @item.at_floor_since
+    end
+  end
+end

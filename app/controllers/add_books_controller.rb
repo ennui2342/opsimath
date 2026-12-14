@@ -28,7 +28,7 @@ class AddBooksController < ApplicationController
     # Searched by ISBN: its printings first, marked — several can share
     # one, among dozens of cards (Mythago Wood's 0586065857: five
     # printings in 30 cards, 2026-11-22).
-    @isbn = Isbn.normalize(params[:isbn].to_s)&.then { |i| Isbn.to_13(i) }
+    @isbn = Isbn.normalize(params[:isbn].to_s)&.then { |i| i.length == 13 ? i : Isbn.to_13(i) }
     @cards = @cards.sort_by.with_index { |card, i| [ your_isbn?(card) ? 0 : 1, i ] } if @isbn
   end
 

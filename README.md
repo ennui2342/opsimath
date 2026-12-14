@@ -67,6 +67,8 @@ into it. Use it for a hands-on pass on a change before pushing to
   [`docs/BARGAIN_HUNTING.md`](docs/BARGAIN_HUNTING.md),
   [`docs/AUTHORITY_CONTROL.md`](docs/AUTHORITY_CONTROL.md) — the reading
   home page, reading lists, eBay bargain hunting, authority control.
+- [`docs/SELLING.md`](docs/SELLING.md) — selling duplicates and replaced
+  copies on eBay: photograph, check, approve.
 - [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) — the Goodreads import
   and sync, as built (historical: Goodreads' RSS is gone).
 - [`docs/MOBILE.md`](docs/MOBILE.md) — the offline shop-lookup PWA

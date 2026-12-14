@@ -1,0 +1,59 @@
+<% content_for :title, "Selling" %>
+<% gbp = ->(p) { p ? format("£%.2f", p / 100.0) : "—" } %>
+<% primary = "rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-green-700" %>
+<% count = ->(tab) { SalesController::TABS[tab].last.sum { |s| @counts[s].to_i } } %>
+
+<div class="w-full max-w-3xl">
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <h1 class="text-2xl font-bold">Selling</h1>
+    <div class="flex gap-2">
+      <%= link_to "Sell a book", new_sale_path, class: primary %>
+      <%= link_to "Settings", settings_selling_path, class: "rounded-md bg-gray-200 px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-gray-700 dark:text-gray-200" %>
+    </div>
+  </div>
+
+  <nav class="mb-4 flex flex-wrap gap-1 text-sm">
+    <% SalesController::TABS.each do |key, (label, _)| %>
+      <%= link_to "#{label} (#{count.(key)})", sales_path(tab: key),
+                  class: "rounded-md px-3 py-1.5 #{key == @tab ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}" %>
+    <% end %>
+  </nav>
+
+  <% if @tab == "review" && @items.any? { |i| i.status == "identified" && i.ready? } %>
+    <%= button_to "List all ready on eBay", list_ready_sales_path, class: "#{primary} mb-4", disabled: !@lister_ready,
+                  title: (@lister_ready ? nil : "Connect eBay in Settings first") %>
+  <% end %>
+
+  <% if @items.empty? %>
+    <p class="text-sm text-gray-500 dark:text-gray-400">Nothing here.</p>
+  <% else %>
+    <ul class="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+      <% @items.each do |item| %>
+        <li>
+          <%= link_to sale_path(item), class: "flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-900" do %>
+            <% if (photo = item.photos.min_by(&:id)) %>
+              <%= image_tag photo.variant(resize_to_limit: [ 120, 120 ]), class: "h-14 w-10 flex-none rounded object-cover", alt: "" %>
+            <% else %>
+              <span class="h-14 w-10 flex-none rounded bg-gray-100 dark:bg-gray-800"></span>
+            <% end %>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate font-medium"><%= item.display_title %></span>
+              <span class="block truncate text-xs text-gray-500 dark:text-gray-400">
+                <%= [ item.author, item.publisher.to_s.split(" / ").first.presence, item.publish_date.to_s[0, 4].presence ].compact.join(" · ") %>
+                <% if item.status == "photographed" %>· being read…<% end %>
+              </span>
+              <% if item.note.present? %><span class="block truncate text-xs text-amber-700 dark:text-amber-300"><%= item.note %></span><% end %>
+              <% if item.status == "sold" && item.ship_to.present? %>
+                <span class="block truncate text-xs text-gray-600 dark:text-gray-300"><%= SaleItem::POSTAGE_CLASSES[item.postage_class] %> to <%= item.ship_to["name"] %>, <%= Array(item.ship_to["lines"]).last(2).join(" ") %></span>
+              <% end %>
+            </span>
+            <span class="flex-none text-right text-sm">
+              <span class="block font-medium"><%= gbp.(item.sold_price || item.price) %></span>
+              <% if item.condition %><span class="block text-xs text-gray-500 dark:text-gray-400"><%= SaleItem::CONDITIONS[item.condition] %></span><% end %>
+            </span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</div>

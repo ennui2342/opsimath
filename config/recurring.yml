@@ -58,6 +58,16 @@ production:
     class: CatalogueEditsReportJob
     queue: default
     schedule: every 15 minutes
+  # Books for sale: fresh comparables, then price cuts (docs/SELLING.md).
+  selling_nightly:
+    class: SellingNightlyJob
+    queue: default
+    schedule: every day at 3:10am Europe/London
+  # Has anything sold? (Nothing to do until eBay is connected.)
+  selling_orders:
+    class: SellingOrdersJob
+    queue: default
+    schedule: every 15 minutes
   # New books by the catalogue's authors, for the digest at 4:30.
   new_releases:
     class: NewReleasesJob

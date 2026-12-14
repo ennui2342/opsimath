@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_15_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -171,6 +171,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_120000) do
     t.index ["storage_location_id"], name: "index_copies_on_storage_location_id"
   end
 
+  create_table "ebay_accounts", force: :cascade do |t|
+    t.string "environment", null: false
+    t.string "username"
+    t.text "refresh_token"
+    t.datetime "refresh_token_expires_at"
+    t.text "access_token"
+    t.datetime "access_token_expires_at"
+    t.jsonb "fulfillment_policy_ids", default: {}, null: false
+    t.string "return_policy_id"
+    t.string "payment_policy_id"
+    t.string "merchant_location_key"
+    t.datetime "connected_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["environment"], name: "index_ebay_accounts_on_environment", unique: true
+  end
+
   create_table "ebay_listings", force: :cascade do |t|
     t.bigint "wishlist_item_id"
     t.string "ebay_item_id", null: false
@@ -198,10 +215,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_120000) do
     t.string "status", default: "new", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.bigint "work_id", null: false
+    t.bigint "work_id"
     t.string "seller"
     t.integer "seller_feedback_score"
     t.string "seller_feedback_percentage"
+    t.bigint "sale_item_id"
+    t.index ["sale_item_id", "ebay_item_id"], name: "index_ebay_listings_on_sale_item_id_and_ebay_item_id", unique: true
+    t.index ["sale_item_id"], name: "index_ebay_listings_on_sale_item_id"
     t.index ["wishlist_item_id", "ebay_item_id"], name: "index_ebay_listings_on_wishlist_item_id_and_ebay_item_id", unique: true
     t.index ["work_id", "ebay_item_id"], name: "index_ebay_listings_on_work_id_and_ebay_item_id", unique: true
   end
@@ -436,6 +456,79 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_120000) do
     t.bigint "work_id", null: false
     t.index ["reading_id"], name: "index_reviews_on_reading_id"
     t.index ["work_id"], name: "index_reviews_on_work_id"
+  end
+
+  create_table "sale_items", force: :cascade do |t|
+    t.string "status", default: "photographed", null: false
+    t.string "provider"
+    t.string "provider_id"
+    t.string "provider_work_id"
+    t.string "title"
+    t.string "author"
+    t.string "publisher"
+    t.string "publish_date"
+    t.string "binding"
+    t.integer "page_count"
+    t.string "isbn13"
+    t.string "printing_cover_url"
+    t.string "cover_artist"
+    t.bigint "work_id"
+    t.bigint "copy_id"
+    t.jsonb "reading", default: {}, null: false
+    t.jsonb "candidates", default: [], null: false
+    t.string "condition"
+    t.string "faults", default: [], null: false, array: true
+    t.string "value_notes", default: [], null: false, array: true
+    t.text "description"
+    t.string "postage_class"
+    t.integer "postage_pence"
+    t.integer "start_price"
+    t.integer "price"
+    t.integer "floor_price"
+    t.boolean "price_held", default: false, null: false
+    t.jsonb "pricing", default: {}, null: false
+    t.datetime "listed_at"
+    t.datetime "price_changed_at"
+    t.datetime "at_floor_since"
+    t.string "ebay_sku"
+    t.string "ebay_offer_id"
+    t.string "ebay_listing_id"
+    t.datetime "sold_at"
+    t.integer "sold_price"
+    t.string "ebay_order_id"
+    t.jsonb "ship_to", default: {}, null: false
+    t.datetime "posted_at"
+    t.text "note"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["copy_id"], name: "index_sale_items_on_copy_id"
+    t.index ["ebay_listing_id"], name: "index_sale_items_on_ebay_listing_id"
+    t.index ["ebay_sku"], name: "index_sale_items_on_ebay_sku", unique: true
+    t.index ["status"], name: "index_sale_items_on_status"
+    t.index ["work_id"], name: "index_sale_items_on_work_id"
+  end
+
+  create_table "sale_price_changes", force: :cascade do |t|
+    t.bigint "sale_item_id", null: false
+    t.integer "price", null: false
+    t.string "reason", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["sale_item_id"], name: "index_sale_price_changes_on_sale_item_id"
+  end
+
+  create_table "selling_settings", force: :cascade do |t|
+    t.integer "large_letter_pence", default: 200, null: false
+    t.integer "small_parcel_pence", default: 350, null: false
+    t.integer "minimum_pence", default: 500, null: false
+    t.integer "cut_percent", default: 10, null: false
+    t.integer "cut_every_days", default: 14, null: false
+    t.integer "floor_percent", default: 50, null: false
+    t.integer "floor_days", default: 30, null: false
+    t.string "postcode"
+    t.string "town"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
   end
 
   create_table "series", force: :cascade do |t|
@@ -698,6 +791,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_120000) do
   add_foreign_key "catalogue_events", "works", on_delete: :nullify
   add_foreign_key "copies", "editions"
   add_foreign_key "copies", "storage_locations"
+  add_foreign_key "ebay_listings", "sale_items"
   add_foreign_key "ebay_listings", "works", on_delete: :cascade
   add_foreign_key "edition_contents", "editions"
   add_foreign_key "edition_contents", "works"
@@ -714,6 +808,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_120000) do
   add_foreign_key "recommendation_shows", "works", on_delete: :cascade
   add_foreign_key "reviews", "readings"
   add_foreign_key "reviews", "works"
+  add_foreign_key "sale_items", "copies"
+  add_foreign_key "sale_items", "works"
+  add_foreign_key "sale_price_changes", "sale_items"
   add_foreign_key "series_arcs", "series"
   add_foreign_key "series_wants", "series", on_delete: :cascade
   add_foreign_key "sessions", "users"

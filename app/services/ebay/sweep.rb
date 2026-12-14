@@ -41,6 +41,34 @@ module Ebay
       @now = now
     end
 
+    # An EbayListing's fields from a Browse API item summary (shared with
+    # Selling::Comparables).
+    def self.listing_attributes(summary)
+      shipping = Array(summary["shippingOptions"]).first
+      {
+        title: summary["title"],
+        url: summary["itemWebUrl"],
+        image_url: Array(summary["thumbnailImages"]).first&.dig("imageUrl") || summary.dig("image", "imageUrl"),
+        price: pence(summary["price"]),
+        current_bid: pence(summary["currentBidPrice"]),
+        shipping: pence(shipping&.dig("shippingCost")),
+        shipping_type: shipping&.dig("shippingCostType"),
+        original_currency: summary.dig("price", "convertedFromCurrency"),
+        condition: summary["condition"],
+        buying_options: Array(summary["buyingOptions"]),
+        auction_ends_at: summary["itemEndDate"],
+        bid_count: summary["bidCount"],
+        seller_country: summary.dig("itemLocation", "country"),
+        seller: summary.dig("seller", "username"),
+        seller_feedback_score: summary.dig("seller", "feedbackScore"),
+        seller_feedback_percentage: summary.dig("seller", "feedbackPercentage")
+      }
+    end
+
+    def self.pence(amount)
+      amount && (BigDecimal(amount["value"]) * 100).round
+    end
+
     def run(wants = Want.includes(work: [ :provider_editions, { work_contributors: :contributor } ]))
       result = Result.new(hunted: 0, searches: 0, seen: 0, created: 0, ended: 0, failed: 0)
       wants.each do |want|
@@ -93,33 +121,11 @@ module Ebay
     def record(want, summary, found_by)
       listing = want.work.ebay_listings.find_or_initialize_by(ebay_item_id: summary["itemId"])
       created = listing.new_record?
-      listing.assign_attributes(attributes(summary).merge(last_seen_at: @now, ended_at: nil))
+      listing.assign_attributes(self.class.listing_attributes(summary).merge(last_seen_at: @now, ended_at: nil))
       listing.first_seen_at ||= @now
       listing.found_by ||= found_by
       listing.save!
       created
-    end
-
-    def attributes(summary)
-      shipping = Array(summary["shippingOptions"]).first
-      {
-        title: summary["title"],
-        url: summary["itemWebUrl"],
-        image_url: Array(summary["thumbnailImages"]).first&.dig("imageUrl") || summary.dig("image", "imageUrl"),
-        price: pence(summary["price"]),
-        current_bid: pence(summary["currentBidPrice"]),
-        shipping: pence(shipping&.dig("shippingCost")),
-        shipping_type: shipping&.dig("shippingCostType"),
-        original_currency: summary.dig("price", "convertedFromCurrency"),
-        condition: summary["condition"],
-        buying_options: Array(summary["buyingOptions"]),
-        auction_ends_at: summary["itemEndDate"],
-        bid_count: summary["bidCount"],
-        seller_country: summary.dig("itemLocation", "country"),
-        seller: summary.dig("seller", "username"),
-        seller_feedback_score: summary.dig("seller", "feedbackScore"),
-        seller_feedback_percentage: summary.dig("seller", "feedbackPercentage")
-      }
     end
 
     def end_stale_listings
@@ -127,9 +133,6 @@ module Ebay
                  .update_all(ended_at: @now)
     end
 
-    def pence(amount)
-      amount && (BigDecimal(amount["value"]) * 100).round
-    end
 
     # The title up to any subtitle or series suffix: "World's Edge: A
     # Mosaic Novel" -> "World's Edge".

@@ -1,10 +1,16 @@
-# One eBay listing seen for a hunted wishlist book (docs/BARGAIN_HUNTING.md).
-# Written by Ebay::Sweep, identified by Ebay::PrintingIdentifier. Kept
-# after the listing ends: these rows are the per-printing price history.
+# One eBay listing seen for a hunted wishlist book (docs/BARGAIN_HUNTING.md),
+# or a comparable for a book Mark is selling (docs/SELLING.md — a
+# `sale_item` in place of the `work`). Written by Ebay::Sweep and
+# Selling::Comparables, identified by Ebay::PrintingIdentifier. Kept after
+# the listing ends: these rows are the per-printing price history.
 class EbayListing < ApplicationRecord
-  belongs_to :work
+  belongs_to :work, optional: true
+  belongs_to :sale_item, optional: true
+
+  validate { errors.add(:base, "needs a work or a sale item") unless work_id || sale_item_id }
 
   scope :live, -> { where(ended_at: nil) }
+  scope :for_wants, -> { where.not(work_id: nil) }
   scope :unidentified, -> { where(identified_by: nil) }
 
   def auction? = buying_options.include?("AUCTION")

@@ -1,0 +1,109 @@
+module Selling
+  # A sale book onto eBay, its price changed, or it taken off
+  # (docs/SELLING.md, steps 6 and 7). A book opsimath listed is an
+  # Inventory API item and offer (SKU "opsimath-<id>"); one Mark listed in
+  # the eBay app before (Import) is changed through the Trading API by its
+  # item id. Every price carries Best Offer: accepted automatically at
+  # ACCEPT of the price (never under the floor), declined under the floor.
+  class Lister
+    CATEGORY = "261186".freeze # Books, Comics & Magazines > Books
+    ACCEPT = 0.9
+    TITLE_LIMIT = 80
+    FORMATS = { "pb" => "Paperback", "tp" => "Paperback", "hc" => "Hardcover" }.freeze
+
+    def initialize(client: nil, account: EbayAccount.current, settings: SellingSettings.current)
+      @account = account
+      @client = client || (account && Ebay::SellerClient.new(account))
+      @settings = settings
+    end
+
+    def ready? = @account&.connected? && @account.policies_ready?
+
+    def list(item, now: Time.current)
+      raise Ebay::Error, "eBay isn't connected and set up (Settings → Selling)" unless ready?
+      raise ArgumentError, "#{item.display_title} isn't ready to list" unless item.ready?
+
+      sku = item.ebay_sku || "opsimath-#{item.id}"
+      images = item.photos.sort_by(&:id).first(24).map { |p| @client.upload_image(jpeg(p), filename: "#{sku}-#{p.id}.jpg") }
+      @client.put_inventory_item(sku, inventory_item(item, images))
+      offer_id = item.ebay_offer_id || @client.create_offer(offer(item, sku))
+      listing_id = @client.publish_offer(offer_id)
+      item.update!(ebay_sku: sku, ebay_offer_id: offer_id, ebay_listing_id: listing_id, status: "listed", listed_at: now, note: nil)
+    end
+
+    # A listed book's new price, on eBay.
+    def update_price(item)
+      if item.ebay_offer_id
+        @client.update_offer(item.ebay_offer_id, offer(item, item.ebay_sku))
+      else
+        @client.revise_legacy_price(item.ebay_listing_id, item.price, accept: accept_at(item), decline: item.floor_price)
+      end
+    end
+
+    def end_listing(item)
+      item.ebay_offer_id ? @client.withdraw_offer(item.ebay_offer_id) : @client.end_legacy(item.ebay_listing_id)
+    end
+
+    def listing_title(item)
+      parts = [ item.title, ("by #{item.author}" if item.author.present?) ].compact.join(" ")
+      extra = [ item.publisher.to_s.split(" / ").first, item.publish_date.to_s[0, 4].presence, FORMATS[item.binding.to_s.downcase] ].compact
+      full = "#{parts} (#{extra.join(' ')})"
+      full.length <= TITLE_LIMIT ? full : parts.truncate(TITLE_LIMIT, separator: " ")
+    end
+
+    private
+
+    def inventory_item(item, images)
+      {
+        availability: { shipToLocationAvailability: { quantity: 1 } },
+        condition: item.ebay_condition,
+        conditionDescription: item.faults.join("; ").truncate(1000).presence,
+        product: {
+          title: listing_title(item),
+          description: item.description,
+          imageUrls: images,
+          isbn: [ item.isbn13 ].compact.presence,
+          aspects: aspects(item)
+        }.compact
+      }.compact
+    end
+
+    def aspects(item)
+      {
+        "Author" => [ item.author ], "Book Title" => [ item.title ], "Publisher" => [ item.publisher ],
+        "Publication Year" => [ item.publish_date.to_s[0, 4].presence ], "Format" => [ FORMATS[item.binding.to_s.downcase] ],
+        "Language" => [ "English" ], "Number of Pages" => [ item.page_count&.to_s ]
+      }.transform_values(&:compact).reject { |_, v| v.empty? || v.all?(&:blank?) }
+    end
+
+    def offer(item, sku)
+      large = item.postage_class == "large_letter"
+      policies = { fulfillmentPolicyId: @account.fulfillment_policy_ids[large ? "large_letter" : "small_parcel"],
+                   paymentPolicyId: @account.payment_policy_id, returnPolicyId: @account.return_policy_id,
+                   bestOfferTerms: { bestOfferEnabled: true, autoAcceptPrice: money(accept_at(item)), autoDeclinePrice: money(item.floor_price) } }
+      if item.postage_class == "bespoke"
+        policies[:shippingCostOverrides] = [ { priority: 1, shippingServiceType: "DOMESTIC", shippingCost: money(item.postage_charge(@settings)) } ]
+      end
+      { sku:, marketplaceId: Ebay::SellerClient::MARKETPLACE, format: "FIXED_PRICE", availableQuantity: 1, categoryId: CATEGORY,
+        listingDescription: description_html(item), listingPolicies: policies, pricingSummary: { price: money(item.price) },
+        merchantLocationKey: @account.merchant_location_key }
+    end
+
+    def accept_at(item) = [ (item.price * ACCEPT).round, item.floor_price.to_i ].max
+
+    def money(pence) = { value: format("%.2f", pence / 100.0), currency: "GBP" }
+
+    def description_html(item)
+      details = [ item.publisher, item.publish_date.to_s[0, 4].presence, FORMATS[item.binding.to_s.downcase],
+                  ("#{item.page_count} pages" if item.page_count), ("cover by #{item.cover_artist}" if item.cover_artist.present?) ].compact
+      lines = [ "<p>#{ERB::Util.h(item.description)}</p>", "<p>#{ERB::Util.h(details.join(' · '))}</p>" ]
+      lines << "<p>Faults: #{ERB::Util.h(item.faults.join('; '))}</p>" if item.faults.any?
+      lines << "<p>Posted in a protective book wrap.</p>" if item.postage_class == "large_letter"
+      lines.join("\n")
+    end
+
+    def jpeg(photo)
+      photo.blob.open { |f| ImageProcessing::Vips.source(f).resize_to_limit(1600, 1600).convert("jpeg").saver(quality: 85).call.read }
+    end
+  end
+end

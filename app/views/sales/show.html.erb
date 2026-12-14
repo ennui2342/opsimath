@@ -1,0 +1,148 @@
+<% content_for :title, @item.display_title %>
+<% gbp = ->(p) { p ? format("£%.2f", p / 100.0) : "" } %>
+<% input = "w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:ring-2 focus:ring-green-600 dark:border-gray-700 dark:bg-gray-900" %>
+<% label = "mb-1 block text-xs font-medium uppercase text-gray-500 dark:text-gray-400" %>
+<% primary = "rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-green-700" %>
+<% secondary = "rounded-md bg-gray-200 px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-gray-700 dark:text-gray-200" %>
+<% evidence = @item.pricing %>
+
+<div class="w-full max-w-4xl">
+  <p class="mb-2 text-sm"><%= link_to "← Selling", sales_path(tab: SalesController::TABS.find { |_, (_, s)| s.include?(@item.status) }&.first), class: "text-gray-500 hover:underline" %></p>
+  <h1 class="text-2xl font-bold"><%= @item.display_title %></h1>
+  <p class="mb-1 text-sm text-gray-500 dark:text-gray-400">
+    <%= [ @item.author, @item.publisher, @item.publish_date, Selling::Lister::FORMATS[@item.binding.to_s.downcase], (@item.page_count && "#{@item.page_count} pp"),
+          (@item.cover_artist.present? && "cover by #{@item.cover_artist}") ].select(&:present?).join(" · ") %>
+    <% if @item.work %>· <%= link_to "in your catalogue", work_path(@item.work), class: "underline" %><% end %>
+  </p>
+  <p class="mb-4 text-sm">
+    <%= render Ui::BadgeComponent.new(text: @item.status.humanize, variant: @item.status == "problem" ? :conflict : :default) %>
+    <% if @item.ebay_listing_id && %w[listed sold posted].include?(@item.status) %>
+      <%= link_to "on eBay", "https://www.ebay.co.uk/itm/#{@item.ebay_listing_id.to_i}", class: "ml-2 underline", target: "_blank", rel: "noopener" %>
+    <% end %>
+  </p>
+  <% if @item.note.present? %><p class="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"><%= @item.note %></p><% end %>
+
+  <div class="mb-6 grid grid-cols-3 gap-2 sm:grid-cols-6">
+    <% @item.photos.sort_by(&:id).each do |photo| %>
+      <%= link_to url_for(photo), target: "_blank" do %>
+        <%= image_tag photo.variant(resize_to_limit: [ 300, 300 ]), class: "aspect-square w-full rounded object-cover", alt: "" %>
+      <% end %>
+    <% end %>
+    <% Array(@item.reading["ebay_images"]).first(6).each do |url| %>
+      <%= image_tag url, class: "aspect-square w-full rounded object-cover", alt: "" %>
+    <% end %>
+  </div>
+
+  <% if @item.status == "sold" %>
+    <div class="mb-6 rounded-lg border border-green-300 p-4 dark:border-green-800">
+      <h2 class="<%= label %>">Post it — <%= SaleItem::POSTAGE_CLASSES[@item.postage_class] %></h2>
+      <p class="mb-3 whitespace-pre-line text-sm"><%= ([ @item.ship_to["name"] ] + Array(@item.ship_to["lines"])).compact.join("\n") %></p>
+      <%= button_to "Posted", posted_sale_path(@item), class: primary %>
+    </div>
+  <% end %>
+
+  <% if @item.candidates.size > 1 && %w[identified problem].include?(@item.status) %>
+    <details class="mb-6">
+      <summary class="cursor-pointer text-sm font-medium">Not this printing? (<%= @item.candidates.size %> found)</summary>
+      <%= form_with url: choose_printing_sale_path(@item), class: "mt-2 space-y-1" do %>
+        <% @item.candidates.each_with_index do |c, i| %>
+          <label class="flex items-center gap-2 text-sm">
+            <input type="radio" name="candidate" value="<%= i %>" <%= "checked" if c["provider"] == @item.provider && c["id"].to_s == @item.provider_id %>>
+            <%= [ c["publisher"], c["publish_date"], c["binding"], c["isbn13"] || c["isbn10"], c["cover_artist"] ].select(&:present?).join(" · ") %>
+            <span class="text-xs text-gray-500">(<%= c["provider"] == "isfdb" ? "ISFDB" : "Open Library" %>, score <%= c["score"] %>)</span>
+          </label>
+        <% end %>
+        <button class="<%= secondary %> mt-2">Use this printing</button>
+      <% end %>
+    </details>
+  <% end %>
+
+  <%= form_with model: @item, url: sale_path(@item), method: :patch, class: "mb-6 grid gap-4 sm:grid-cols-2" do |f| %>
+    <label class="text-sm">
+      <span class="<%= label %>">Condition</span>
+      <%= f.select :condition, SaleItem::CONDITIONS.invert, { include_blank: true }, class: input %>
+    </label>
+    <label class="text-sm">
+      <span class="<%= label %>">Postage</span>
+      <%= f.select :postage_class, SaleItem::POSTAGE_CLASSES.invert, { include_blank: true }, class: input %>
+    </label>
+    <label class="text-sm sm:col-span-2">
+      <span class="<%= label %>">Faults, one a line</span>
+      <%= f.text_area :faults, value: @item.faults.join("\n"), rows: 3, class: input %>
+    </label>
+    <label class="text-sm sm:col-span-2">
+      <span class="<%= label %>">Description</span>
+      <%= f.text_area :description, rows: 4, class: input %>
+    </label>
+    <label class="text-sm">
+      <span class="<%= label %>">Price</span>
+      <%= f.text_field :price, value: gbp.(@item.price), inputmode: "decimal", class: input %>
+    </label>
+    <label class="text-sm">
+      <span class="<%= label %>">Floor (lowest it goes)</span>
+      <%= f.text_field :floor_price, value: gbp.(@item.floor_price), inputmode: "decimal", class: input %>
+    </label>
+    <% if @item.postage_class == "bespoke" %>
+      <label class="text-sm">
+        <span class="<%= label %>">Postage to charge</span>
+        <%= f.text_field :postage_pence, value: gbp.(@item.postage_pence), inputmode: "decimal", class: input %>
+      </label>
+    <% end %>
+    <div class="flex flex-wrap items-end gap-2 sm:col-span-2">
+      <%= f.submit "Save", class: secondary %>
+    </div>
+  <% end %>
+
+  <div class="mb-6 flex flex-wrap gap-2">
+    <% if @item.status == "identified" %>
+      <%= button_to "List on eBay", list_sale_path(@item), class: primary, disabled: !(@lister_ready && @item.ready?),
+                    title: (@lister_ready ? (@item.ready? ? nil : "Needs a condition, description, price and postage") : "Connect eBay in Settings first") %>
+    <% end %>
+    <% if @item.status == "listed" %>
+      <%= button_to(@item.price_held ? "Resume price cuts" : "Hold at this price", hold_sale_path(@item), class: secondary) %>
+    <% end %>
+    <% if %w[photographed identified problem].include?(@item.status) %>
+      <%= button_to "Read the photos again", prepare_sale_path(@item), class: secondary %>
+    <% end %>
+    <% if %w[identified listed problem photographed].include?(@item.status) %>
+      <%= button_to "Donate instead", donate_sale_path(@item), class: secondary %>
+    <% end %>
+    <% if @item.status == "listed" %>
+      <%= button_to "Take off sale", withdraw_sale_path(@item), class: secondary %>
+    <% end %>
+    <% unless %w[listed sold].include?(@item.status) %>
+      <%= button_to "Delete", sale_path(@item), method: :delete, class: secondary, form: { data: { turbo_confirm: "Delete this book and its photos?" } } %>
+    <% end %>
+  </div>
+
+  <div class="grid gap-6 sm:grid-cols-2">
+    <section>
+      <h2 class="<%= label %>">Price evidence</h2>
+      <% if evidence.present? %>
+        <p class="text-sm"><%= evidence["copies"] %> <%= "copy".pluralize(evidence["copies"].to_i) %> on eBay, <%= evidence["same_printing"] %> of this printing — priced from <%= evidence["basis"] == "same printing" ? "those" : "all of them" %>.</p>
+        <p class="text-sm text-gray-600 dark:text-gray-400">Asking, delivered, as if in this condition: <%= Array(evidence["asking"]).first(12).map { |p| gbp.(p) }.join(", ").presence || "none" %></p>
+        <% if Array(evidence["quick"]).any? %><p class="text-sm text-gray-600 dark:text-gray-400">Went within 3 weeks (probably sold): <%= evidence["quick"].map { |p| gbp.(p) }.join(", ") %></p><% end %>
+        <p class="text-sm text-gray-600 dark:text-gray-400">Aiming at <%= gbp.(evidence["target_total"]) %> delivered, less <%= gbp.(@item.postage_charge(@settings)) %> postage.</p>
+      <% else %>
+        <p class="text-sm text-gray-500">Not priced yet.</p>
+      <% end %>
+      <% if @item.value_notes.any? %><p class="mt-2 text-sm"><b>Worth noting:</b> <%= @item.value_notes.join("; ") %></p><% end %>
+      <% if @item.price_changes.any? %>
+        <h2 class="<%= label %> mt-4">Price history</h2>
+        <ul class="text-sm text-gray-600 dark:text-gray-400">
+          <% @item.price_changes.each do |c| %><li><%= c.created_at.strftime("%-d %b") %>: <%= gbp.(c.price) %> — <%= c.reason %></li><% end %>
+        </ul>
+      <% end %>
+    </section>
+    <section>
+      <h2 class="<%= label %>">What Claude read</h2>
+      <dl class="text-sm">
+        <% { "ISBN" => @item.reading["isbn"], "Cover price" => @item.reading["cover_price"], "Printing" => @item.reading["printing_statement"],
+             "First printing" => (@item.reading["first_printing"] ? "yes" : nil), "Spine" => (@item.reading["spine_width_mm"] && "#{@item.reading['spine_width_mm']} mm"),
+             "Confidence" => @item.reading["identification_confidence"] }.compact_blank.each do |k, v| %>
+          <div class="flex gap-2"><dt class="w-28 flex-none text-gray-500"><%= k %></dt><dd><%= v %></dd></div>
+        <% end %>
+      </dl>
+    </section>
+  </div>
+</div>

@@ -62,6 +62,19 @@ class AddBooksControllerTest < ActionDispatch::IntegrationTest
     assert_includes first_card.text, "9780765304674"
   end
 
+  test "the ISBN searched for marks its printings in 13-digit form too" do
+    isfdb = ENV.fetch("ISFDB_ADAPTER_URL")
+    ours = { "_isfdb_pub_id" => 55, "_isfdb_title_id" => 1911, "title" => "Crossfire", "authors" => [ "Nancy Kress" ],
+             "publisher" => "Tor", "publish_date" => "2003-12", "binding" => "hc", "isbn_13" => "9780765304674", "cover_url" => "https://covers.test/55.png" }
+    stub_request(:get, "#{isfdb}/isbn/9780765304674").with(query: hash_including({})).to_return(status: 200, body: [ ours ].to_json)
+    stub_request(:get, %r{openlibrary\.org/(isbn|api|search)}).to_return(status: 404)
+
+    get add_book_url(q: "978-0-7653-0467-4")
+    get css_select("a").map { |a| a["href"] }.find { |h| h.to_s.include?("found=") }
+
+    assert_includes css_select("label").first.text, "Your ISBN"
+  end
+
   test "search shows each work with choose-edition and want-it" do
     get add_book_url(q: "crossfire kress")
 

@@ -31,7 +31,7 @@ module Ebay
     # ones that matter.
     def self.run(limit: BATCH, **)
       identifier = new(**)
-      listings = EbayListing.live.unidentified.includes(work: :provider_editions).order(:price).limit(limit)
+      listings = EbayListing.for_wants.live.unidentified.includes(work: :provider_editions).order(:price).limit(limit)
       by = Hash.new(0)
       listings.each { |listing| by[identifier.identify(listing)] += 1 }
       Result.new(identified: by.values.sum, by:)

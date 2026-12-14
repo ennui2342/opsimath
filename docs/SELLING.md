@@ -1,6 +1,8 @@
 # Selling
 
-Status: designed 2026-12-14, not built.
+Status: built 2026-12-14; waiting on Mark's Anthropic API key and eBay
+sign-in (see "What opsimath needs"). Until then a photographed book waits,
+unread, and nothing is listed.
 
 Mark has 100–200 books to sell: duplicates, and copies replaced by a
 better edition. More come with every replacement. The job is to clear
@@ -26,6 +28,12 @@ Phase 2, later: valuing the whole library (see the end).
 - **Sale books aren't the collection.** They're stock, kept apart from the
   catalogue; one that's an edition of a catalogued work links to it.
 - **Built whole**, not phased (valuation aside).
+- **A private seller** on eBay UK: no final value fees, so the minimum is
+  only about Mark's time — £5 to start.
+- **Books already listed in the eBay app** (the ones not selling) come
+  under the same price cuts: Settings → Selling → "Bring them in".
+- **No returns** by default: a private seller's books are sold as
+  described, and eBay's Money Back Guarantee covers one that isn't.
 
 ## The flow
 
@@ -143,19 +151,34 @@ already known — only the photos to take.
   developer portal.
 - **eBay business policies**: postage (Large Letter, small parcel),
   returns, payment. opsimath can create them once Mark has opted in.
-- **An Anthropic API key**, for reading photos.
+- **An Anthropic API key**, for reading photos — `anthropic.api_key` in
+  the credentials. Billed apart from any Claude subscription; a few pence
+  a book.
 - **Postage rates and the minimum value**, in Settings.
 
-## Model (sketch)
+## How it's built
 
-`SaleItem`: photos; the printing (provider and id, with a snapshot of its
-details); optional links to the work and to the copy it was; condition,
-faults, description; postage class; starting price, current price,
-floor; status (photographed → identified → ready → listed → sold /
-donated / withdrawn); eBay item, offer and listing ids; sold price and
-date, order id. `SalePriceChange` records each price and why.
-Comparable listings reuse `EbayListing`, with a sale item in place of a
-work.
+- `SaleItem` (photos, the printing with a snapshot of its details, links
+  to the work and the copy it was, what Claude read, the candidates,
+  condition, faults, description, postage class, prices, eBay ids, the
+  sale) and `SalePriceChange` (each price and why). Statuses:
+  photographed → identified → listed → sold → posted; or donate,
+  withdrawn, problem (with a note). Comparables are `EbayListing` rows
+  with a `sale_item` in place of a `work`. `SellingSettings` holds the
+  rules; `EbayAccount` the seller tokens (Active Record encryption).
+- `Selling::Prepare` (SaleItemPrepareJob, on "Next book"): `Reader`
+  (Claude, one structured call over the shrunk photos) → `Identify` →
+  `Postage` → `Comparables` → `Pricer`.
+- `Selling::Lister`: new books through the Inventory API (photos via
+  the Media API); books listed in the eBay app before through the
+  Trading API (ReviseFixedPriceItem, EndFixedPriceItem), never migrated.
+- `Selling::Setup` (policies, location), `Selling::Import` (the app's
+  listings), `Selling::Repricer` and fresh comparables (SellingNightlyJob,
+  03:10), `Selling::Orders` (SellingOrdersJob, every 15 minutes).
+- Seller sign-in: `Ebay::UserAuth`, authorization code with a RuName;
+  `Ebay::Environment` picks production or the sandbox (EBAY_ENVIRONMENT).
+- Pages: Selling (`/sales`, with the camera at `/sales/new`), Settings →
+  Selling. A replaced copy offers "sell your old copy" on its work page.
 
 ## Phase 2: valuing the library
 

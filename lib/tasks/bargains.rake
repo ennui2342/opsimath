@@ -83,7 +83,7 @@ namespace :bargains do
       end
     end
 
-    live = EbayListing.live
+    live = EbayListing.for_wants.live
     puts "\nlive listings: #{live.count} across #{live.distinct.count(:work_id)} books; " \
          "identified by: #{live.group(:identified_by).count.transform_keys { |k| k || 'not yet' }}"
   end

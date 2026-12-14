@@ -4,6 +4,12 @@
 # and recreated between test runs. Don't rely on the data there!
 
 Rails.application.configure do
+  # Fixed keys for encrypted attributes (EbayAccount's tokens): CI has no
+  # master key, so not the credentials'.
+  config.active_record.encryption.primary_key = "test-primary-key-for-opsimath-tests"
+  config.active_record.encryption.deterministic_key = "test-deterministic-key-for-opsimath"
+  config.active_record.encryption.key_derivation_salt = "test-key-derivation-salt-for-opsimath"
+
   # Where links in notifications point (docs/BARGAIN_HUNTING.md): the URL
   # Mark opens from his phone.
   config.x.public_url = ENV.fetch("PUBLIC_URL", "http://www.example.com")
