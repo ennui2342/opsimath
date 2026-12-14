@@ -68,6 +68,11 @@ module Selling
       long = SaleItem.new(title: "Best Science Fiction Stories of Clifford D. Simak", author: "Clifford D. Simak", publisher: "Paperback Library",
                           publish_date: "1972-06", binding: "pb", value_notes: [], reading: {})
       assert_equal "Best Science Fiction Stories of Clifford D. Simak by Clifford D. Simak 1972", Lister.new(account: nil).listing_title(long)
+
+      subtitled = SaleItem.new(title: "Space Relations: A Slightly Gothic Interplanetary Tale", author: "Donald Barr", publisher: "Millington",
+                               publish_date: "1974", binding: "hc", value_notes: [], reading: { "edition_label" => "First UK Edition" })
+      assert_equal "Space Relations by Donald Barr First UK Edition Millington 1974 Hardcover",
+                   Lister.new(account: nil).listing_title(subtitled) # the subtitle goes before anything else
     end
 
     test "a sale item's price changes are recorded, and reaching the floor starts its clock" do

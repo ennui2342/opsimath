@@ -59,19 +59,22 @@ module Selling
     end
 
     # What buyers search for, most important first: the title and author,
-    # SIGNED and First Edition when the photos show them, publisher, year,
-    # format, and "Science Fiction" if there's room — the least important
-    # dropped first to fit eBay's 80 characters.
+    # SIGNED and the edition when the photos show them, publisher, year,
+    # format, and "Science Fiction" if there's room — a subtitle goes
+    # first, then the least important, to fit eBay's 80 characters. The
+    # edition is "First Edition" for a first printing, or the book's own
+    # wording when that's truer ("First UK Edition" — Space Relations,
+    # Millington 1974, after Charterhouse's 1973; "First Tor Edition").
     def listing_title(item)
       signed = item.value_notes.any? { |n| n.match?(/\bsigned\b/i) }
-      first = item.reading["first_printing"] == true
+      edition = item.reading["edition_label"].presence || ("First Edition" if item.reading["first_printing"] == true)
       publisher = item.publisher.to_s.split(" / ").first.to_s.sub(/\s+(Books|Publishing|Paperbacks)\z/i, "").presence
       parts = [ [ item.title, 0 ], ([ "by #{item.author}", 1 ] if item.author.present?), ([ "SIGNED", 2 ] if signed),
-                ([ "First Edition", 3 ] if first), ([ publisher, 5 ] if publisher), [ item.publish_date.to_s[0, 4].presence, 4 ],
+                ([ edition, 3 ] if edition), ([ publisher, 5 ] if publisher), [ item.publish_date.to_s[0, 4].presence, 4 ],
                 [ FORMATS[item.binding.to_s.downcase], 6 ], [ "Science Fiction", 7 ] ].compact.reject { |text, _| text.blank? }
-      while parts.sum { |text, _| text.length + 1 } - 1 > TITLE_LIMIT && parts.size > 1
-        parts.delete(parts.max_by { |_, rank| rank })
-      end
+      fits = -> { parts.sum { |text, _| text.length + 1 } - 1 <= TITLE_LIMIT }
+      parts[0] = [ item.title.split(":").first.strip, 0 ] unless fits.()
+      parts.delete(parts.max_by { |_, rank| rank }) until fits.() || parts.size == 1
       parts.map(&:first).join(" ").truncate(TITLE_LIMIT, separator: " ")
     end
 
@@ -129,7 +132,7 @@ module Selling
         "Language" => [ "English" ], "Number of Pages" => [ item.page_count&.to_s ], "Genre" => [ "Science Fiction" ],
         # eBay's filters buyers use (the first listing had neither, 2026-12-14)
         "Signed" => [ (item.value_notes.any? { |n| n.match?(/\bsigned\b/i) } ? "Yes" : "No") ],
-        "Edition" => [ ("First Edition" if item.reading["first_printing"] == true) ]
+        "Edition" => [ item.reading["edition_label"].presence || ("First Edition" if item.reading["first_printing"] == true) ]
       }.transform_values(&:compact).reject { |_, v| v.empty? || v.all?(&:blank?) }
     end
 
