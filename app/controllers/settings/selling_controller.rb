@@ -42,7 +42,7 @@ module Settings
     end
 
     def setup
-      Selling::Setup.new.run(params.permit(:fulfillment, :return, :payment).to_h)
+      Selling::Setup.new.run(params.permit(:large_letter, :small_parcel, :return, :payment).to_h)
       redirect_to settings_selling_path, notice: "Your eBay policies and location are set up."
     rescue Ebay::Error => e
       redirect_to settings_selling_path, alert: e.message

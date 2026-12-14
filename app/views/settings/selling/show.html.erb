@@ -58,10 +58,11 @@
       <span>2. Which postage, returns and payment policies, and your location<%= " — set up" if @account&.policies_ready? %>:</span>
       <%= form_with url: setup_settings_selling_path, class: "mt-2 flex flex-wrap items-end gap-3" do %>
         <% if @policies %>
-          <% { fulfillment: "Postage", return: "Returns", payment: "Payment" }.each do |kind, name| %>
-            <% current = kind == :fulfillment ? @account.fulfillment_policy_ids["large_letter"] : @account.public_send("#{kind}_policy_id") %>
+          <% { large_letter: [ "Large Letter postage", :fulfillment ], small_parcel: [ "Small parcel postage", :fulfillment ],
+               return: [ "Returns", :return ], payment: [ "Payment", :payment ] }.each do |field, (name, kind)| %>
+            <% current = kind == :fulfillment ? @account.fulfillment_policy_ids[field.to_s] : @account.public_send("#{kind}_policy_id") %>
             <label class="text-sm"><span class="<%= label %>"><%= name %></span>
-              <select name="<%= kind %>" class="<%= input %>">
+              <select name="<%= field %>" class="<%= input %>">
                 <option value="">opsimath's own</option>
                 <% @policies[kind].each do |policy_name, id| %>
                   <option value="<%= id %>" <%= "selected" if id == current %>><%= policy_name %></option>
@@ -72,7 +73,7 @@
         <button class="<%= @account&.policies_ready? ? secondary : primary %>" <%= "disabled" unless @account&.connected? %>>
           <%= @account&.policies_ready? ? "Set up again" : "Set up" %></button>
       <% end %>
-      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Choose your Simple Delivery postage policy, so eBay prices postage from each book's parcel.</p>
+      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">opsimath's own postage policies charge the buyer your rates above, Royal Mail 2nd class: post with a stamp.</p>
     </li>
     <li class="flex flex-wrap items-center gap-3">
       <span>3. Bring in books you listed in the eBay app, for price cuts:</span>

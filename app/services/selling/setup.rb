@@ -29,15 +29,15 @@ module Selling
       %i[fulfillment return payment].index_with { |kind| @client.policies(kind).map { |p| [ p["name"], p["#{kind}PolicyId"] ] } }
     end
 
-    # chosen: {"fulfillment" => id, "return" => id, "payment" => id}; a
-    # blank one means opsimath's own.
+    # chosen: {"large_letter" => id, "small_parcel" => id, "return" => id,
+    # "payment" => id}; a blank one means opsimath's own.
     def run(chosen = {})
       raise Ebay::Error, "set your postcode first" if @settings.postcode.blank?
 
       @client.opt_in(PROGRAM) unless @client.opted_in_programs.include?(PROGRAM)
       existing = %i[fulfillment return payment].index_with { |kind| @client.policies(kind).index_by { |p| p["name"] } }
       ids = NAMES.to_h do |key, name|
-        [ key, chosen["fulfillment"].presence || existing[:fulfillment][name]&.dig("fulfillmentPolicyId") ||
+        [ key, chosen[key].presence || existing[:fulfillment][name]&.dig("fulfillmentPolicyId") ||
           @client.create_policy(:fulfillment, fulfillment(name, key == "large_letter" ? @settings.large_letter_pence : @settings.small_parcel_pence)) ]
       end
       return_id = chosen["return"].presence || existing[:return]["opsimath returns"]&.dig("returnPolicyId") ||
@@ -51,7 +51,8 @@ module Selling
                                                                        country: "GB" }.compact },
                                                 name: "Home", merchantLocationStatus: "ENABLED", locationTypes: [ "WAREHOUSE" ] })
       end
-      @account.update!(fulfillment_policy_ids: ids.merge("own" => chosen["fulfillment"].blank?), return_policy_id: return_id,
+      own = NAMES.all? { |key, name| chosen[key].blank? || existing[:fulfillment][name]&.dig("fulfillmentPolicyId") == chosen[key] }
+      @account.update!(fulfillment_policy_ids: ids.merge("own" => own), return_policy_id: return_id,
                        payment_policy_id: payment_id, merchant_location_key: LOCATION_KEY)
     end
 

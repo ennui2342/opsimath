@@ -73,7 +73,8 @@ module Selling
     test "setup with Mark's own policies chosen: used, nothing created; no set postage on Simple Delivery" do
       ebay = FakeSeller.new
 
-      Setup.new(account: @account, client: ebay, settings: @settings).run("fulfillment" => "SIMPLE", "return" => "R9", "payment" => "P9")
+      Setup.new(account: @account, client: ebay, settings: @settings).run("large_letter" => "SIMPLE", "small_parcel" => "SIMPLE",
+                                                                         "return" => "R9", "payment" => "P9")
 
       assert_empty ebay.called(:create_policy)
       @account.reload
