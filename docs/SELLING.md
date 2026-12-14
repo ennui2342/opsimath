@@ -30,7 +30,8 @@ Phase 2, later: valuing the whole library (see the end).
   catalogue; one that's an edition of a catalogued work links to it.
 - **Built whole**, not phased (valuation aside).
 - **A private seller** on eBay UK: no final value fees, so the minimum is
-  only about Mark's time — £5 to start.
+  only about Mark's time: £1.99 plus the buyer's postage (Mark, 2026-12-14 —
+  bookshops price paperbacks at £2–4; £5 would have ruled out most of them).
 - **Books already listed in the eBay app** (the ones not selling) come
   under the same price cuts: Settings → Selling → "Bring them in".
 - **No returns** by default: a private seller's books are sold as
@@ -100,9 +101,12 @@ once.
 ### 5. Postage (automatic)
 
 From format, pages and Claude's read of the spine width:
-- **Large Letter** — up to 353 × 250 × 25 mm and 750 g, wrapped: most
-  mass-market paperbacks. Postbox.
-- **Small parcel** — thicker paperbacks, trade paperbacks.
+- **Large Letter** — up to 353 × 250 × 25 mm wrapped: any paperback,
+  mass-market or trade, up to 22 mm thick (the wrap takes about 3 mm).
+  Thickness from the page count (about 0.11 mm a leaf plus the covers —
+  a 344-page trade paperback is about 20 mm), not Claude's estimate from
+  the photos, which was 10 mm out. Near the limit, the review page says so.
+- **Small parcel** — thicker paperbacks.
 - **Bespoke** — hardbacks: Mark sets it.
 
 Postage is charged to the buyer at the class's rate (set in Settings),

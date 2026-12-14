@@ -68,6 +68,12 @@
     <label class="text-sm">
       <span class="<%= label %>">Postage</span>
       <%= f.select :postage_class, SaleItem::POSTAGE_CLASSES.invert, { include_blank: true }, class: input %>
+      <% mm = Selling::Postage.thickness_mm(page_count: @item.page_count, spine_width_mm: @item.reading["spine_width_mm"]) %>
+      <% if mm && @item.binding.to_s.downcase != "hc" %>
+        <span class="mt-1 block text-xs <%= Selling::Postage.borderline?(mm) ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-gray-400' %>">
+          About <%= mm.round %> mm thick<%= " from #{@item.page_count} pages" if @item.page_count %>; a Large Letter takes up to <%= Selling::Postage::SPINE_LIMIT_MM %> mm before the wrap<%= " — check it fits" if Selling::Postage.borderline?(mm) %>.
+        </span>
+      <% end %>
     </label>
     <label class="text-sm sm:col-span-2">
       <span class="<%= label %>">Faults, one a line</span>

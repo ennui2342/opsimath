@@ -48,12 +48,15 @@ module Selling
       assert_nil Pricer.price(@item, settings: @settings)
     end
 
-    test "postage: thin paperbacks are Large Letters, thick ones and trade paperbacks small parcels, hardbacks by hand" do
-      assert_equal "large_letter", Postage.classify(binding: "pb", page_count: 220, spine_width_mm: nil)
-      assert_equal "small_parcel", Postage.classify(binding: "pb", page_count: 220, spine_width_mm: 28)
-      assert_equal "small_parcel", Postage.classify(binding: "pb", page_count: 600, spine_width_mm: nil)
-      assert_equal "small_parcel", Postage.classify(binding: "tp", page_count: 200, spine_width_mm: 15)
+    test "postage: any paperback up to 22 mm thick from its pages is a Large Letter; thicker a small parcel; hardbacks by hand" do
+      assert_equal "large_letter", Postage.classify(binding: "tp", page_count: 344, spine_width_mm: 30) # The Burning Dark: ~20 mm, not Claude's 30
+      assert_equal 19.9, Postage.thickness_mm(page_count: 344, spine_width_mm: 30)
+      assert_equal "large_letter", Postage.classify(binding: "pb", page_count: 380, spine_width_mm: nil)
+      assert_equal "small_parcel", Postage.classify(binding: "pb", page_count: 420, spine_width_mm: nil)
+      assert_equal "small_parcel", Postage.classify(binding: "pb", page_count: nil, spine_width_mm: 28)
       assert_equal "bespoke", Postage.classify(binding: "hc", page_count: 200, spine_width_mm: 20)
+      assert Postage.borderline?(21.0)
+      assert_not Postage.borderline?(15.0)
     end
 
     test "a sale item's price changes are recorded, and reaching the floor starts its clock" do

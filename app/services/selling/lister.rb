@@ -90,7 +90,8 @@ module Selling
       base, per_page = WEIGHTS[binding]
       grams = (base + per_page * (item.page_count || 300) + 30).round
       length, width = SIZES[binding]
-      depth = item.reading["spine_width_mm"]&.then { |mm| (mm.to_f / 10 + 0.3).round(1) } || (item.postage_class == "large_letter" ? 2.2 : 3.5)
+      mm = Postage.thickness_mm(page_count: item.page_count, spine_width_mm: item.reading["spine_width_mm"])
+      depth = mm ? ((mm + Postage::WRAP_MM) / 10.0).round(1) : (item.postage_class == "large_letter" ? 2.5 : 3.5)
       { packageType: item.postage_class == "large_letter" ? "LARGE_ENVELOPE" : "PACKAGE_THICK_ENVELOPE",
         weight: { value: grams, unit: "GRAM" },
         dimensions: { length:, width:, height: depth, unit: "CENTIMETER" } }
