@@ -190,8 +190,8 @@ eBay keeps) were brought in once, 2026-12-15, the same way.
 
 ### From the catalogue
 
-An owned edition's panel on the book page ("Owned ▾") has "Sell this copy
-on eBay", beside "Want this edition in better condition" (Mark,
+An owned edition's panel on the book page ("Owned ▾") has "Sell on
+eBay", beside "Want this edition in better condition" (Mark,
 2026-12-15). And when Mark changes an edition and chooses "replaces" (his
 old copy goes), the replaced edition offers "sell your old copy". Either
 way the camera page starts a sale with the printing already known and the

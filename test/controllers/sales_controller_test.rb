@@ -43,7 +43,7 @@ class SalesControllerTest < ActionDispatch::IntegrationTest
     copy = Copy.create!(edition:, disposition: "owned")
 
     get work_url(work)
-    assert_select "a[href=?]", new_sale_path(edition_id: edition.id), text: "Sell this copy on eBay"
+    assert_select "a[href=?]", new_sale_path(edition_id: edition.id), text: "Sell on eBay"
 
     post photos_sales_url, params: { photo:, edition_id: edition.id }
     item = SaleItem.last
