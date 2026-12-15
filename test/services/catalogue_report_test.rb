@@ -53,6 +53,16 @@ class CatalogueReportTest < ActiveSupport::TestCase
     assert_equal 0, CatalogueReport.post_digest
   end
 
+  test "the morning digest: books on eBay — price cuts, donations, sales linked to the catalogue — in their own section, after new books" do
+    CatalogueEvent.create!(origin: "selling", kind: "price_cut", work: @work, summary: "The Birthgrave: £7.99 → £6.99")
+    CatalogueEvent.create!(origin: "job", kind: "selling", work: @work, summary: "The Birthgrave: added the DAW 1975 edition — a replaced copy, on eBay")
+    CatalogueEvent.create!(origin: "sweep", kind: "decisions_closed", summary: "Closed 3 review decisions")
+
+    CatalogueReport.post_digest
+
+    assert_equal [ "🏷️ Books on eBay — 2", "Housekeeping — 1" ], titles(@capture.events.sole)
+  end
+
   test "nothing is cut off: a long section continues in further embeds, numbered" do
     lines = 120.times.map { |n| "Book #{n} with quite a long title to fill the embed up: in Saga ##{n}" }
 

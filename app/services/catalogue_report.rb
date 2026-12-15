@@ -16,7 +16,7 @@
 module CatalogueReport
   SETTLE = 2.minutes # a burst of edits still going isn't cut in half
   DESCRIPTION_CHARS = 4000 # Discord caps an embed description at 4096
-  COLORS = { new_releases: 0xF59E0B, works: 0x3B82F6, wishlist: 0xEAB308, editions: 0x22C55E, new_editions: 0xA855F7,
+  COLORS = { selling: 0x10B981, new_releases: 0xF59E0B, works: 0x3B82F6, wishlist: 0xEAB308, editions: 0x22C55E, new_editions: 0xA855F7,
              housekeeping: 0x6B7280, corrections: 0xF97316, yours: 0x5865F2 }.freeze
   HOUSEKEEPING_LABELS = { "sweep" => "Review queue", "mobile_snapshot" => "Phone app" }.freeze
 
@@ -56,9 +56,11 @@ module CatalogueReport
     wishlist = take.() { |e| e.kind == "wanted" }
     updated = take.() { |e| e.kind == "refreshed" }
     new_editions = wanted_first.(take.() { |e| e.kind == "new_printings" })
+    selling = take.() { |e| e.origin == "selling" || e.kind == "selling" }
 
     [
       Section.new("📚 New books by your authors", COLORS[:new_releases], releases.map(&:summary)),
+      Section.new("🏷️ Books on eBay", COLORS[:selling], selling.map(&:summary)),
       Section.new("Works found in ISFDB or Open Library", COLORS[:works],
                   found.map { |e| "#{'★ ' if e.details['wanted']}#{e.summary}#{' (on your wishlist)' if e.details['wanted']}" }),
       Section.new("Works linked to a different ISFDB title record", COLORS[:works], relinked.map(&:summary)),

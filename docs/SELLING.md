@@ -155,6 +155,11 @@ days) until it reaches the floor. A book at its floor for M days is ended
 and marked for donation. The steps are settings, and a book can be held
 at its price.
 
+Each night's cuts, donations and refusals are in the morning's catalogue
+digest on #opsimath, in its own "Books on eBay" section ("Hegira: £7.99 →
+£6.99") — with the sales linked to the catalogue (Mark, 2026-12-15: the
+first night's cuts went unannounced).
+
 ### 8. Sold
 
 Every 15 minutes opsimath checks eBay for orders. A sale posts to

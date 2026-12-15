@@ -29,12 +29,19 @@ module Selling
           price = [ cut(item.price), item.floor_price.to_i ].max
           next if price >= item.price
 
+          was = item.price
           @lister.update_price(item, price) # eBay first: a refusal leaves both as they were, cut next night
           item.reprice!(price, reason: "cut after #{@settings.cut_every_days} days", now: @now)
+          # Into the morning digest's selling section (CatalogueReport): the
+          # cuts went unannounced until Mark asked, 2026-12-15.
+          CatalogueEvent.record(kind: "price_cut", origin: "selling", work: item.work,
+                                summary: "#{item.display_title}: #{gbp(was)} → #{gbp(price)}#{price <= item.floor_price.to_i ? ' (its floor)' : ''}")
           result.cut += 1
         end
       rescue Ebay::Error => e
         item.update!(note: "eBay: #{e.message}")
+        CatalogueEvent.record(kind: "price_cut_failed", origin: "selling", work: item.work,
+                              summary: "#{item.display_title}: eBay refused the change — tried again tonight (#{e.message.truncate(80)})")
         result.failed += 1
       end
       result

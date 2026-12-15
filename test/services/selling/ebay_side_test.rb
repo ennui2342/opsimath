@@ -118,6 +118,16 @@ module Selling
       assert_empty @item.price_changes
     end
 
+    test "each night's cuts go into the morning digest" do
+      @item.update!(status: "listed", ebay_offer_id: "OFFER1", ebay_sku: "opsimath-#{@item.id}", listed_at: 20.days.ago, price_changed_at: 20.days.ago,
+                    floor_price: 500)
+
+      Repricer.new(lister: Lister.new(client: FakeSeller.new, account: @account, settings: @settings), settings: @settings).run
+
+      event = CatalogueEvent.find_by!(kind: "price_cut")
+      assert_equal [ "selling", "Norstrilia: £8.99 → £7.99" ], [ event.origin, event.summary ]
+    end
+
     test "a hardback's postage is the figure set for it" do
       @item.update!(postage_class: "bespoke", postage_pence: 450)
       ebay = FakeSeller.new
