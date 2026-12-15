@@ -38,6 +38,12 @@
       <% else %>
         <span class="text-gray-500 dark:text-gray-400">To hunt for this edition in better condition, first link it to its ISFDB printing (below).</span>
       <% end %>
+      <%# Selling it (docs/SELLING.md): his copy, its printing known — just the photos. %>
+      <% if (sale = edition.copies.filter_map(&:sale_item).find { |s| %w[photographed identified problem listed].include?(s.status) }) %>
+        <p class="mt-2 text-gray-600 dark:text-gray-300"><%= link_to sale.status == "listed" ? "On eBay" : "Being sold", sale_path(sale), class: "text-green-700 hover:underline dark:text-green-400" %></p>
+      <% else %>
+        <%= link_to "Sell this copy on eBay", new_sale_path(edition_id: edition.id), class: "#{secondary} mt-2 inline-block" %>
+      <% end %>
     </div>
   <% end %>
 

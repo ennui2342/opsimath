@@ -6,7 +6,7 @@
      data-sale-camera-edition-id-value="<%= @edition&.id %>">
   <h1 class="mb-1 text-2xl font-bold">Sell a book</h1>
   <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
-    <% if @edition %>Your old copy of <%= @edition.works.first&.title %> — its printing is known; just the photos.<% else %>
+    <% if @edition %>Your <%= EditionHolding.status(@edition) == "owned" ? "" : "old " %>copy of <%= @edition.works.first&.title %> — its printing is known; just the photos.<% else %>
     opsimath reads the photos, finds the printing, grades it and prices it; you check it in <%= link_to "To review", sales_path, class: "underline" %>.<% end %>
   </p>
 

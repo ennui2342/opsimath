@@ -36,6 +36,24 @@ class SalesControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ "isfdb", "564", "Norstrilia", "pb", work, copy ], [ item.provider, item.provider_id, item.title, item.binding, item.work, item.copy ]
   end
 
+  test "selling his own copy from the book page: linked to it from the start, so it's sold when it sells" do
+    work = Work.create!(title: "The Burning Dark", literary_form: "novel")
+    edition = Edition.create!(publisher: "Titan Books", publish_date: "2014", format: "paperback")
+    EditionContent.create!(work:, edition:)
+    copy = Copy.create!(edition:, disposition: "owned")
+
+    get work_url(work)
+    assert_select "a[href=?]", new_sale_path(edition_id: edition.id), text: "Sell this copy on eBay"
+
+    post photos_sales_url, params: { photo:, edition_id: edition.id }
+    item = SaleItem.last
+
+    assert_equal copy, item.copy
+    assert_equal({ "from_edition" => edition.id, "mine" => true }, item.catalogue_link)
+    get work_url(work)
+    assert_select "a[href=?]", sale_path(item), text: "Being sold"
+  end
+
   test "the lists by tab, and the review page" do
     ready = SaleItem.create!(status: "identified", title: "Norstrilia", author: "Cordwainer Smith", price: 899, floor_price: 500,
                              condition: "good", description: "Read once.", postage_class: "large_letter", provider: "isfdb", provider_id: "1",

@@ -46,6 +46,17 @@ module Selling
       @item.reload
     end
 
+    test "a book started from his catalogued edition keeps its printing: the photos only grade it" do
+      @item.update!(catalogue_link: { "from_edition" => 1, "mine" => true }, provider: "isfdb", provider_id: "564", title: "Norstrilia",
+                    publisher: "Del Rey / Ballantine", binding: "pb")
+      identify = FakeIdentify.new(false) # would find nothing, and isn't asked
+
+      Prepare.new(reader: FakeReader.new(READING), identify:, comparables: FakeComparables.new([ 1000, 1100 ])).run(@item)
+
+      assert_equal "identified", @item.reload.status
+      assert_equal "Del Rey / Ballantine", @item.publisher
+    end
+
     test "read, identified, graded, posted as a Large Letter, priced: ready for review" do
       prepare
 

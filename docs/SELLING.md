@@ -188,11 +188,17 @@ What linking added is noted on the sale, so choosing another printing
 takes it away. Past sales (the eBay app's, two years of orders — all
 eBay keeps) were brought in once, 2026-12-15, the same way.
 
-### Replacements
+### From the catalogue
 
-When Mark changes an edition and chooses "replaces" (his old copy goes),
-opsimath offers to start a sale for the old copy, with the printing
-already known — only the photos to take.
+An owned edition's panel on the book page ("Owned ▾") has "Sell this copy
+on eBay", beside "Want this edition in better condition" (Mark,
+2026-12-15). And when Mark changes an edition and chooses "replaces" (his
+old copy goes), the replaced edition offers "sell your old copy". Either
+way the camera page starts a sale with the printing already known and the
+copy linked — his own copy, sold when it sells; or the replaced one. The
+photos then only grade it: no second guess at the printing. A spare (he
+has two copies) is switched on the sale's page. While it's being sold the
+panel links to the sale instead.
 
 ## What opsimath needs
 

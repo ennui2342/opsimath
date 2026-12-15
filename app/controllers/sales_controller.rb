@@ -19,8 +19,9 @@ class SalesController < ApplicationController
     @lister_ready = Selling::Lister.new.ready?
   end
 
-  # The camera page; with `edition_id`, for selling a catalogued copy Mark
-  # replaced — its printing already known.
+  # The camera page; with `edition_id`, for selling a catalogued copy — his
+  # own (the book page's "Sell this copy") or one he replaced — its
+  # printing already known.
   def new
     @edition = Edition.find_by(id: params[:edition_id])
   end
@@ -168,13 +169,17 @@ class SalesController < ApplicationController
     edition.try(:format_detail).to_s.match?(/trade|tpb|large/i) ? "tp" : "pb"
   end
 
-  # A catalogued edition's printing, for selling the copy Mark replaced.
+  # A catalogued edition's printing, for selling his copy of it: the one
+  # he has, or else the one he replaced — that copy, so the sale is linked
+  # from the start (Selling::CatalogueLink) and its printing kept.
   def from_edition(edition)
     isfdb = edition.edition_identifiers.find { |i| i.id_type == "isfdb" }&.value
     work = edition.works.first
+    copy = EditionHolding.copy(edition)
+    copy = nil unless copy&.owned? || copy&.replaced?
     { provider: isfdb ? "isfdb" : nil, provider_id: isfdb, title: work&.title, author: work&.contributors&.first&.name,
       publisher: edition.publisher, publish_date: edition.publish_date, binding: binding_of(edition), page_count: edition.page_count,
       isbn13: edition.edition_identifiers.find { |i| i.id_type == "isbn13" }&.value, cover_artist: edition.cover_artist, work:,
-      copy: edition.copies.find { |c| c.disposition == "replaced" } }.compact
+      copy:, catalogue_link: { "from_edition" => edition.id, "mine" => copy&.owned? || nil }.compact }.compact
   end
 end

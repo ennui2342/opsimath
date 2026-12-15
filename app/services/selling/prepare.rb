@@ -22,7 +22,10 @@ module Selling
       reading = @reader.read(item)
       item.update!(reading:, condition: reading["condition"], faults: Array(reading["faults"]),
                    value_notes: Array(reading["value_notes"]), description: reading["description"])
-      return problem(item, "Couldn't find this printing in ISFDB or Open Library — choose it by hand.") unless @identify.run(item)
+      # Started from his catalogued edition, the printing's known: the
+      # photos give its condition, not a second guess at which it is.
+      known = item.catalogue_link["from_edition"].present?
+      return problem(item, "Couldn't find this printing in ISFDB or Open Library — choose it by hand.") unless known || @identify.run(item)
 
       item.update!(postage_class: Postage.classify(binding: item.binding, page_count: item.page_count,
                                                    spine_width_mm: reading["spine_width_mm"], measured: reading["spine_measured"] == true))
