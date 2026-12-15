@@ -31,8 +31,13 @@
       <% @items.each do |item| %>
         <li>
           <%= link_to sale_path(item), class: "flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-900" do %>
+            <%# His photo; else, for a listing from the eBay app, its first eBay photo; else, for a sale from before opsimath, the printing's cover. %>
             <% if (photo = item.photos.min_by(&:id)) %>
               <%= image_tag photo.variant(resize_to_limit: [ 120, 120 ]), class: "h-14 w-10 flex-none rounded object-cover", alt: "" %>
+            <% elsif (url = Array(item.reading["ebay_images"]).first) %>
+              <%= image_tag url, class: "h-14 w-10 flex-none rounded object-cover", alt: "", loading: "lazy" %>
+            <% elsif item.printing_cover_url.present? %>
+              <%= image_tag cover_src(item.printing_cover_url), class: "h-14 w-10 flex-none rounded object-cover", alt: "", loading: "lazy" %>
             <% else %>
               <span class="h-14 w-10 flex-none rounded bg-gray-100 dark:bg-gray-800"></span>
             <% end %>
