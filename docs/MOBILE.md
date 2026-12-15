@@ -79,13 +79,16 @@ entries      id ("work:<id>" | "wishlist:<id>"), kind, title, subtitle,
                                         --   nothing's been matched yet)
 editions     entry_id, format, format_detail, publisher, year,
              page_count, disposition, cover_artist, reading_status,
-             isbn10, isbn13, isfdb, goodreads, thumb
+             isbn10, isbn13, isfdb, goodreads, thumb, sale
                                      -- kind='work' only; every edition of the work a Copy has
                                      -- passed through (owned + retired: replaced/sold/…); 1..n
                                      -- disposition: drives the ownership lozenge (owned first)
                                      -- reading_status: reading/read/dnf/tbr, same precedence as the
                                      --   web card's reading_badge (Mobile::ShopView#reading_status_of)
                                      -- isfdb/goodreads: the linkable ids for the shared edition-card footer
+                                     -- sale: "On eBay £7.99" / "Sold £7.99" / "Spare …", the web card's
+                                     --   words (SaleItem.edition_label); null when none (2026-12-15).
+                                     --   A snapshot from before it has no column: read without it
 isbn_index   isbn13, entry_id, edition_id   -- every ISBN form folded to 13
 meta         version, generated_at
 ```

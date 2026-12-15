@@ -48,6 +48,19 @@ module Mobile
       assert ed.has_cover
     end
 
+    test "a copy on eBay or sold there: the web card's words, beside the edition's disposition" do
+      work = Work.create!(title: "Macrolife", literary_form: "novel")
+      edition = Edition.create!(format: "paperback", publisher: "Orbit", publish_date: "1980")
+      EditionContent.create!(work:, edition:)
+      Copy.create!(edition:, disposition: "owned")
+      spare = Copy.create!(edition:, disposition: "replaced")
+      SaleItem.create!(status: "listed", copy: spare, price: 399)
+
+      e = entries.sole.editions.sole
+      assert_equal [ "owned", "Spare on eBay £3.99" ], [ e.disposition, e.sale ]
+      assert_equal "Spare on eBay £3.99", Ui::EditionCardComponent.new(edition:).sale_badge.first
+    end
+
     test "a work with only a non-owned copy is excluded entirely" do
       work = Work.create!(title: "Sold Off", literary_form: "novel")
       edition = Edition.create!

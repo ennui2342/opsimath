@@ -25,6 +25,18 @@ class SaleItem < ApplicationRecord
   validates :condition, inclusion: { in: CONDITIONS.keys }, allow_nil: true
   validates :postage_class, inclusion: { in: POSTAGE_CLASSES.keys }, allow_nil: true
 
+  # The edition card's lozenge for a copy of it on eBay or sold there
+  # (docs/SELLING.md, "The catalogue") — "On eBay £7.99", "Sold £7.99";
+  # "Spare …" when it's a worse copy beside one he keeps. One wording for
+  # the web card and the pocket app's.
+  def self.edition_label(edition)
+    sale = edition.copies.filter_map(&:sale_item).select { |s| %w[listed sold posted].include?(s.status) }.max_by(&:id) or return nil
+    spare = sale.copy&.replaced? && edition.copies.any?(&:owned?)
+    pence = sale.status == "listed" ? sale.price : sale.sold_price
+    price = pence ? " #{format('£%.2f', pence / 100.0)}" : ""
+    sale.status == "listed" ? "#{spare ? 'Spare on' : 'On'} eBay#{price}" : "#{spare ? 'Spare sold' : 'Sold'}#{price}"
+  end
+
   scope :to_review, -> { where(status: %w[photographed identified problem]) }
   scope :on_sale, -> { where(status: "listed") }
   scope :to_post, -> { where(status: "sold") }

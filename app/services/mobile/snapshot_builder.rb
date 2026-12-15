@@ -43,7 +43,8 @@ module Mobile
         isbn13         TEXT,
         isfdb          TEXT,
         goodreads      TEXT,
-        thumb          BLOB
+        thumb          BLOB,
+        sale           TEXT
       );
       CREATE INDEX idx_editions_entry ON editions (entry_id);
       CREATE TABLE isbn_index (
@@ -131,13 +132,13 @@ module Mobile
 
       entry.editions.each do |edition|
         db.execute(
-          "INSERT INTO editions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO editions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
           [
             edition.id, entry.id, edition.format, edition.format_detail, edition.publisher,
             edition.year&.to_i, edition.page_count, edition.disposition,
             edition.cover_artist, edition.reading_status,
             edition.isbn10, edition.isbn13, edition.isfdb, edition.goodreads,
-            blob(thumbs["edition:#{edition.id}"])
+            blob(thumbs["edition:#{edition.id}"]), edition.sale
           ]
         )
       end

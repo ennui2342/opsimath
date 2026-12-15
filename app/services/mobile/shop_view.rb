@@ -36,7 +36,7 @@ module Mobile
                             :isbns, keyword_init: true)
     Edition = Struct.new(
       :id, :format, :format_detail, :publisher, :year, :page_count, :disposition,
-      :cover_artist, :reading_status,
+      :cover_artist, :reading_status, :sale,
       :isbn10, :isbn13, :isfdb, :goodreads, :has_cover,
       keyword_init: true
     )
@@ -64,7 +64,7 @@ module Mobile
         { work_contributors: :contributor },
         { work_series: :series },
         { want: { work: [ :provider_editions, :ebay_listings, { work_contributors: :contributor } ] } },
-        :readings, { editions: [ :edition_identifiers, :copies, :readings, { cover_image_attachment: :blob } ] }
+        :readings, { editions: [ :edition_identifiers, { copies: :sale_item }, :readings, { cover_image_attachment: :blob } ] }
       )
     end
 
@@ -164,6 +164,7 @@ module Mobile
         disposition: disposition_of(edition),
         cover_artist: edition.cover_artist.presence,
         reading_status: reading_status_of(edition, work),
+        sale: SaleItem.edition_label(edition),
         isbn10: ids["isbn10"],
         isbn13: ids["isbn13"],
         isfdb: ids["isfdb"],

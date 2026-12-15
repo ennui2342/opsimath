@@ -116,19 +116,8 @@ module Ui
     end
 
     # [label, variant] for a copy of this edition on eBay or sold there
-    # (docs/SELLING.md, "The catalogue"): "On eBay £7.99", "Sold £7.99" —
-    # "Spare …" when it's a worse copy he's replaced with one he keeps.
-    def sale_badge
-      sale = @edition.copies.filter_map(&:sale_item).select { |s| %w[listed sold posted].include?(s.status) }.max_by(&:id) or return nil
-      spare = sale.copy&.replaced? && @edition.copies.any?(&:owned?)
-      pence = sale.status == "listed" ? sale.price : sale.sold_price
-      price = pence ? " #{format('£%.2f', pence / 100.0)}" : ""
-      if sale.status == "listed"
-        [ "#{spare ? 'Spare on' : 'On'} eBay#{price}", :default ]
-      else
-        [ "#{spare ? 'Spare sold' : 'Sold'}#{price}", :default ]
-      end
-    end
+    # (SaleItem.edition_label — the pocket app's card says the same).
+    def sale_badge = SaleItem.edition_label(@edition)&.then { |text| [ text, :default ] }
 
     # [label, variant] for the ownership lozenge, or nil for a catalogue-only
     # edition (no copy has ever passed through). An owned copy wins over a

@@ -147,8 +147,12 @@
   }
 
   // --- queries -------------------------------------------------------
+  // `sale` (on eBay / sold, 2026-12-15) isn't in a snapshot built before it:
+  // read without it from one of those until the next sync.
   function editionsOf(entryId) {
-    const es = db.prepare("SELECT id, format, format_detail, publisher, year, page_count, disposition, cover_artist, reading_status, isbn10, isbn13, isfdb, goodreads, thumb FROM editions WHERE entry_id = ?");
+    const cols = "id, format, format_detail, publisher, year, page_count, disposition, cover_artist, reading_status, isbn10, isbn13, isfdb, goodreads, thumb";
+    let es;
+    try { es = db.prepare(`SELECT ${cols}, sale FROM editions WHERE entry_id = ?`); } catch (e) { es = db.prepare(`SELECT ${cols} FROM editions WHERE entry_id = ?`); }
     es.bind([entryId]);
     const out = [];
     while (es.step()) out.push(es.getAsObject());
@@ -339,14 +343,18 @@
     const formatText = humanize(e.format_detail || e.format) || "Edition";
     const headline = publisherLine || formatText;
     const detail = [formatText, e.cover_artist].filter(Boolean).join(" · ");
-    const ownedPill = DISPOSITION[e.disposition];
+    // A copy on eBay or sold there: SaleItem.edition_label's words, as on
+    // the web card — whose "Sold £7.99" says what a SOLD pill would.
+    const salePill = e.sale ? ["other", e.sale.toUpperCase()] : null;
+    const ownedPill = e.sale && e.sale.startsWith("Sold") && e.disposition === "sold" ? null : DISPOSITION[e.disposition];
     const readPill = READING[e.reading_status];
     return `<div class="edition${matched ? " matched" : ""}">
       ${thumb ? `<img src="${thumb}" alt="">` : `<div class="noimg">?</div>`}
       <div class="body">
         <div class="headline">${esc(headline)}${matched ? ` <span class="meta">· matched</span>` : ""}</div>
-        ${ownedPill || readPill ? `<div class="pills">
+        ${ownedPill || salePill || readPill ? `<div class="pills">
           ${ownedPill ? `<span class="pill ${ownedPill[0]}">${ownedPill[1]}</span>` : ""}
+          ${salePill ? `<span class="pill ${salePill[0]}">${esc(salePill[1])}</span>` : ""}
           ${readPill ? `<span class="pill ${readPill[0]}">${readPill[1]}</span>` : ""}
         </div>` : ""}
         <div class="meta">${esc(detail)}</div>
