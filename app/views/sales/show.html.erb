@@ -155,7 +155,10 @@
         <p class="text-sm"><%= evidence["copies"] %> <%= "copy".pluralize(evidence["copies"].to_i) %> on eBay, <%= evidence["same_printing"] %> of this printing — priced from <%= evidence["basis"] == "same printing" ? "those" : "all of them" %>.</p>
         <p class="text-sm text-gray-600 dark:text-gray-400">Asking, delivered, as if in this condition: <%= Array(evidence["asking"]).first(12).map { |p| gbp.(p) }.join(", ").presence || "none" %></p>
         <% if Array(evidence["quick"]).any? %><p class="text-sm text-gray-600 dark:text-gray-400">Went within 3 weeks (probably sold): <%= evidence["quick"].map { |p| gbp.(p) }.join(", ") %></p><% end %>
-        <p class="text-sm text-gray-600 dark:text-gray-400">Aiming at <%= gbp.(evidence["target_total"]) %> delivered, less <%= gbp.(@item.postage_charge(@settings)) %> postage.</p>
+        <% if evidence["target_total"] %><p class="text-sm text-gray-600 dark:text-gray-400">Aiming at <%= gbp.(evidence["target_total"]) %> delivered, less <%= gbp.(@item.postage_charge(@settings)) %> postage.</p><% end %>
+        <% if Array(evidence["own"]).any? %>
+          <p class="text-sm">You sold this printing: <%= evidence["own"].map { |s| "#{gbp.(s['paid'])} (#{Date.parse(s['sold_at']).strftime('%b %Y')}, #{SaleItem::CONDITIONS[s['condition']]}#{', went quickly' if s['quick']})" }.join("; ") %> — as this copy's condition: <%= evidence["own"].map { |s| gbp.(s["price"]) }.join(", ") %>.</p>
+        <% end %>
       <% else %>
         <p class="text-sm text-gray-500">Not priced yet.</p>
       <% end %>

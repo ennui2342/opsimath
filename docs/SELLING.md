@@ -90,8 +90,14 @@ shown beside it so Mark can judge:
   first and last seen; a Buy It Now listing gone well before its end has
   usually sold. Every sale book is swept nightly, so this grows into
   rough sold prices for exactly these printings.
-- **Mark's own sales:** price, days to sell, offers accepted — the best
-  evidence, once there's some.
+- **Mark's own sales of the same printing**, in the last two years —
+  what a buyer actually paid him, adjusted for condition (a sale from the
+  eBay app has no grade: "vgc" in its title is Very Good, else Good). Only
+  the same printing: a book's value is its printing's (Neuromancer,
+  Mark, 2026-12-15). They lift the start towards what he got, no further
+  than the listings' median, so one lucky sale doesn't leave a book
+  unsold for months; one that sold within three weeks of listing, the
+  start never goes under. With no listings at all, they price it alone.
 - **What adds value:** first printing, cover artist, signature.
 
 The suggestion is a starting price and a floor (below it, donate). A book

@@ -27,6 +27,40 @@ module Selling
       assert_equal "same printing", result.evidence["basis"]
     end
 
+    def sold(paid, provider_id: "1", condition: nil, listed: nil, at: 2.months.ago, title: "Norstrilia by Cordwainer Smith (Del Rey 1978)")
+      SaleItem.create!(status: "posted", title: "Norstrilia", provider: "isfdb", provider_id:, sold_price: paid, sold_at: at,
+                       condition:, listed_at: listed, reading: { "listing_title" => title })
+    end
+
+    test "his own sale of the printing lifts the start towards it, no further than the listings' median" do
+      [ 900, 1000, 1200, 1500, 2000 ].each_with_index { |p, i| comp(i, p) } # quartile £10, median £12
+      sold(1499, condition: "good")
+      sold(5000, provider_id: "2") # another printing: not this one's evidence
+      sold(1499, condition: "good", at: 3.years.ago) # too long ago
+
+      result = Pricer.price(@item, settings: @settings)
+
+      assert_equal 999, result.start # lifted from £7.99 to the median £12 less £2 postage, not to £14.99
+      assert_equal [ 1499 ], result.evidence["own"].map { |s| s["paid"] }
+    end
+
+    test "a sale that went quickly, the start never goes under; a vgc one is brought to this copy's condition" do
+      comp(1, 800)
+      comp(2, 900)
+      sold(1199, title: "Norstrilia by Cordwainer Smith (Del Rey 1978) vgc", listed: 2.months.ago - 5.days)
+
+      result = Pricer.price(@item, settings: @settings)
+
+      assert_equal "very_good", result.evidence["own"].first["condition"]
+      assert_equal 999, result.start # £11.99 as Good is £10.19, which it went for within days
+    end
+
+    test "with no listings at all, his own sales price it" do
+      sold(799, condition: "good")
+
+      assert_equal 799, Pricer.price(@item, settings: @settings).start
+    end
+
     test "condition counts: a Very Good copy's price is brought down to a Good one's" do
       comp(1, 1000, condition: "Very Good")
       comp(2, 1000, condition: "Very Good")
