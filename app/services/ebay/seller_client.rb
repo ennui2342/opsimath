@@ -5,13 +5,12 @@ module Ebay
   # eBay's seller APIs, acting as Mark through his EbayAccount
   # (docs/SELLING.md):
   # - Media — photos up to eBay's picture service;
-  # - Inventory — a book as an inventory item, its offer (price, policies),
-  #   publishing it and ending it;
+  # - Inventory — the stock location, and ending a listing made through it;
   # - Account — the business-policies programme, the postage, returns and
   #   payment policies, and the stock location;
   # - Fulfillment — orders, and marking one posted;
-  # - Trading (XML) — the listings Mark made in the eBay app before
-  #   opsimath: listing them, changing a price, ending one.
+  # - Trading (XML) — every listing: listing a book, reading Mark's app
+  #   listings, changing a price or the text, ending one.
   # A failed call raises Ebay::Error with eBay's message.
   class SellerClient
     class TransientError < Error; end
@@ -44,16 +43,8 @@ module Ebay
 
     # --- Inventory --------------------------------------------------------
 
-    def put_inventory_item(sku, item) = request(:put, api, "/sell/inventory/v1/inventory_item/#{enc(sku)}", item)
-
-    def create_offer(offer) = request(:post, api, "/sell/inventory/v1/offer", offer)["offerId"]
-
-    def update_offer(offer_id, offer) = request(:put, api, "/sell/inventory/v1/offer/#{enc(offer_id)}", offer)
-
-    def inventory_item(sku) = request(:get, api, "/sell/inventory/v1/inventory_item/#{enc(sku)}")
-
-    def publish_offer(offer_id) = request(:post, api, "/sell/inventory/v1/offer/#{enc(offer_id)}/publish", {})["listingId"]
-
+    # Ends a listing opsimath made through the Inventory API before it
+    # moved to the Trading API (2026-12-18): only The Burning Dark's.
     def withdraw_offer(offer_id) = request(:post, api, "/sell/inventory/v1/offer/#{enc(offer_id)}/withdraw", {})
 
     def create_location(key, location) = request(:post, api, "/sell/inventory/v1/location/#{enc(key)}", location)
@@ -96,7 +87,7 @@ module Ebay
               { lineItems: line_item_ids.map { |id| { lineItemId: id, quantity: 1 } }, shippedDate: shipped_at.utc.iso8601(3) })
     end
 
-    # --- Trading (listings made in the eBay app) --------------------------
+    # --- Trading (every listing) ------------------------------------------
 
     # Mark's active fixed-price listings: [{ "item_id", "title", "price" (pence), "sku", "condition_id", "images" }].
     def active_listings
@@ -131,6 +122,18 @@ module Ebay
         "images" => doc.xpath("//xmlns:PictureDetails/xmlns:PictureURL").map(&:text) }
     end
 
+    # A book onto eBay as a fixed-price listing, through the Trading API
+    # so Mark can edit it in the eBay app afterwards (the app refuses
+    # Inventory API listings): there he sets the postage, and saving
+    # switches it to Simple Delivery, which no API sets (2026-12-18).
+    # `listing`: Lister#listing's hash. verify: true has eBay check it
+    # without listing it. -> the listing's item id.
+    def add_listing(listing, verify: false)
+      call = verify ? "VerifyAddFixedPriceItem" : "AddFixedPriceItem"
+      doc = trading(call, "<Item>#{listing_xml(listing)}</Item>")
+      doc.at_xpath("//xmlns:ItemID")&.text
+    end
+
     # A new price only: the listing's other settings, Best Offer's
     # included, are left as Mark set them.
     def revise_legacy_price(item_id, pence)
@@ -158,6 +161,47 @@ module Ebay
     private
 
     def api = Environment.host(:api, @env)
+
+    def listing_xml(l)
+      h = ->(text) { ERB::Util.h(text.to_s) }
+      specifics = l[:specifics].map do |name, values|
+        "<NameValueList><Name>#{h.(name)}</Name>#{values.map { |v| "<Value>#{h.(v)}</Value>" }.join}</NameValueList>"
+      end.join
+      package = l[:package]
+      override = if l[:postage_pence]
+                   "<ShippingServiceCostOverrideList><ShippingServiceCostOverride><ShippingServicePriority>1</ShippingServicePriority>" \
+                     "<ShippingServiceType>Domestic</ShippingServiceType><ShippingServiceCost currencyID=\"GBP\">#{money(l[:postage_pence])}" \
+                     "</ShippingServiceCost></ShippingServiceCostOverride></ShippingServiceCostOverrideList>"
+      end
+      [
+        "<SKU>#{h.(l[:sku])}</SKU>",
+        "<Title>#{h.(l[:title])}</Title>",
+        "<Description><![CDATA[#{l[:description].to_s.gsub(']]>', ']] >')}]]></Description>",
+        "<PrimaryCategory><CategoryID>#{h.(l[:category])}</CategoryID></PrimaryCategory>",
+        "<StartPrice currencyID=\"GBP\">#{money(l[:price_pence])}</StartPrice>",
+        "<ConditionID>#{h.(l[:condition_id])}</ConditionID>",
+        ("<ConditionDescription>#{h.(l[:condition_description])}</ConditionDescription>" if l[:condition_description].present?),
+        "<ItemSpecifics>#{specifics}</ItemSpecifics>",
+        ("<ProductListingDetails><ISBN>#{h.(l[:isbn])}</ISBN><IncludeeBayProductDetails>false</IncludeeBayProductDetails>" \
+         "</ProductListingDetails>" if l[:isbn].present?),
+        "<PictureDetails>#{l[:pictures].map { |u| "<PictureURL>#{h.(u)}</PictureURL>" }.join}</PictureDetails>",
+        "<Quantity>1</Quantity><ListingType>FixedPriceItem</ListingType><ListingDuration>GTC</ListingDuration>",
+        "<Country>GB</Country><Currency>GBP</Currency><Site>UK</Site>",
+        "<PostalCode>#{h.(l[:postal_code])}</PostalCode>",
+        ("<Location>#{h.(l[:location])}</Location>" if l[:location].present?),
+        "<BestOfferDetails><BestOfferEnabled>false</BestOfferEnabled></BestOfferDetails>",
+        "<SellerProfiles><SellerShippingProfile><ShippingProfileID>#{h.(l[:shipping_policy])}</ShippingProfileID></SellerShippingProfile>" \
+        "<SellerReturnProfile><ReturnProfileID>#{h.(l[:return_policy])}</ReturnProfileID></SellerReturnProfile>" \
+        "<SellerPaymentProfile><PaymentProfileID>#{h.(l[:payment_policy])}</PaymentProfileID></SellerPaymentProfile></SellerProfiles>",
+        override,
+        "<ShippingPackageDetails><MeasurementUnit>Metric</MeasurementUnit><ShippingPackage>#{h.(package[:type])}</ShippingPackage>" \
+        "<PackageDepth unit=\"cm\">#{package[:depth_cm]}</PackageDepth><PackageLength unit=\"cm\">#{package[:length_cm]}</PackageLength>" \
+        "<PackageWidth unit=\"cm\">#{package[:width_cm]}</PackageWidth><WeightMajor unit=\"kg\">#{package[:grams] / 1000}</WeightMajor>" \
+        "<WeightMinor unit=\"gm\">#{package[:grams] % 1000}</WeightMinor></ShippingPackageDetails>",
+        ("<ScheduleTime>#{l[:start_at].utc.iso8601}</ScheduleTime>" if l[:start_at]),
+        "<UUID>#{l[:uuid]}</UUID>"
+      ].compact.join
+    end
 
     def enc(value) = ERB::Util.url_encode(value.to_s)
 

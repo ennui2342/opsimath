@@ -15,7 +15,7 @@ module Selling
 
       def method_missing(name, *args, **kw)
         @calls << [ name, *args, kw.presence ].compact
-        { upload_image: "https://i.ebayimg.com/#{@calls.size}.jpg", create_offer: "OFFER1", publish_offer: "LISTING1",
+        { upload_image: "https://i.ebayimg.com/#{@calls.size}.jpg", add_listing: "LISTING1",
           opted_in_programs: [], policies: [], create_policy: "POLICY#{@calls.size}", location: nil,
           open_orders: @orders, active_listings: @legacy,
           legacy_item: { "condition_id" => "5000", "specifics" => { "Book Title" => "Marrow", "Author" => "Robert Reed" }, "images" => [],
@@ -43,22 +43,22 @@ module Selling
       @item.photos.attach(io: File.open(Rails.root.join("test/fixtures/files/cover.png")), filename: "p.png")
     end
 
-    test "listing: photos up, the book as an item, an offer with Best Offer and the Large Letter policy, published" do
+    test "listing: photos up, then one Trading API listing, no Best Offer, the Large Letter policy" do
       ebay = FakeSeller.new
 
       Lister.new(client: ebay, account: @account, settings: @settings).list(@item)
 
-      sku, inventory = ebay.called(:put_inventory_item).sole.drop(1)
-      assert_equal "opsimath-#{@item.id}", sku
-      assert_equal "USED_GOOD", inventory[:condition]
-      assert_equal "Norstrilia by Cordwainer Smith Del Rey 1978 Paperback Science Fiction", inventory[:product][:title]
-      assert_equal [ "Cordwainer Smith" ], inventory[:product][:aspects]["Author"]
-      assert_equal [ [ "No" ], [ "Science Fiction" ], nil ], inventory[:product][:aspects].values_at("Signed", "Genre", "Edition")
-      offer = ebay.called(:create_offer).sole.last
-      assert_equal "FL", offer[:listingPolicies][:fulfillmentPolicyId]
-      assert_equal({ value: "8.99", currency: "GBP" }, offer[:pricingSummary][:price])
-      assert_equal({ bestOfferEnabled: false }, offer[:listingPolicies][:bestOfferTerms]) # no offers to manage
-      assert_equal %w[listed LISTING1], [ @item.reload.status, @item.ebay_listing_id ]
+      assert_equal 1, ebay.called(:upload_image).size
+      listing = ebay.called(:add_listing).sole.last
+      assert_equal "opsimath-#{@item.id}", listing[:sku]
+      assert_equal "5000", listing[:condition_id] # Good
+      assert_equal "Norstrilia by Cordwainer Smith Del Rey 1978 Paperback Science Fiction", listing[:title]
+      assert_equal [ "Cordwainer Smith" ], listing[:specifics]["Author"]
+      assert_equal [ [ "No" ], [ "Science Fiction" ], nil ], listing[:specifics].values_at("Signed", "Genre", "Edition")
+      assert_equal [ "FL", "R", "P", 899, nil ], listing.values_at(:shipping_policy, :return_policy, :payment_policy, :price_pence, :postage_pence)
+      assert_equal [ [ "https://i.ebayimg.com/1.jpg" ], "AB1 2CD", "9780345275585" ], listing.values_at(:pictures, :postal_code, :isbn)
+      assert_equal [ "listed", "LISTING1", "opsimath-#{@item.id}" ], @item.reload.values_at(:status, :ebay_listing_id, :ebay_sku)
+      assert_in_delta 7.days.from_now, listing[:start_at], 1.minute # scheduled: Mark starts it in the app, on Simple Delivery
     end
 
     test "the parcel, for Simple Delivery: a Large Letter with its estimated weight" do
@@ -66,9 +66,8 @@ module Selling
 
       Lister.new(client: ebay, account: @account, settings: @settings).list(@item)
 
-      package = ebay.called(:put_inventory_item).sole.last[:packageWeightAndSize]
-      assert_equal "LARGE_ENVELOPE", package[:packageType]
-      assert_equal({ value: 232, unit: "GRAM" }, package[:weight]) # 50 + 0.55 × 277 + 30 for the wrap
+      package = ebay.called(:add_listing).sole.last[:package]
+      assert_equal [ "LargeEnvelope", 232 ], package.values_at(:type, :grams) # 50 + 0.55 × 277 + 30 for the wrap
     end
 
     test "setup with Mark's own policies chosen: used, nothing created; no set postage on Simple Delivery" do
@@ -83,33 +82,22 @@ module Selling
                                                         @account.return_policy_id, @account.payment_policy_id ]
       @item.update!(postage_class: "bespoke", postage_pence: 450)
       Lister.new(client: ebay, account: @account, settings: @settings).list(@item)
-      assert_nil ebay.called(:create_offer).last.last[:listingPolicies][:shippingCostOverrides]
+      assert_nil ebay.called(:add_listing).last.last[:postage_pence]
     end
 
-    test "a listing that fails at publishing carries on from there next time: the same offer, not a second" do
+    test "a listing eBay refuses leaves the book to list again, nothing recorded" do
       ebay = FakeSeller.new
-      def ebay.publish_offer(id)
-        @publishes = (@publishes || 0) + 1
-        raise Ebay::Error, "eBay publish refused" if @publishes == 1
+      def ebay.add_listing(*) = raise(Ebay::Error, "eBay AddFixedPriceItem failed: no")
 
-        "LISTING1"
-      end
-      lister = Lister.new(client: ebay, account: @account, settings: @settings)
+      assert_raises(Ebay::Error) { Lister.new(client: ebay, account: @account, settings: @settings).list(@item) }
 
-      assert_raises(Ebay::Error) { lister.list(@item) }
-      assert_equal [ "opsimath-#{@item.id}", "OFFER1", "identified" ], @item.reload.values_at(:ebay_sku, :ebay_offer_id, :status)
-
-      lister.list(@item)
-
-      assert_equal 1, ebay.called(:create_offer).size
-      assert_equal 1, ebay.called(:update_offer).size
-      assert_equal "listed", @item.reload.status
+      assert_equal [ "identified", nil ], @item.reload.values_at(:status, :ebay_listing_id)
     end
 
     test "a price cut eBay refuses leaves opsimath's price as eBay's, to be cut next night" do
-      @item.update!(status: "listed", ebay_offer_id: "OFFER1", ebay_sku: "opsimath-#{@item.id}", listed_at: 20.days.ago, price_changed_at: 20.days.ago)
+      @item.update!(status: "listed", ebay_listing_id: "LISTING1", ebay_sku: "opsimath-#{@item.id}", listed_at: 20.days.ago, price_changed_at: 20.days.ago)
       ebay = FakeSeller.new
-      def ebay.update_offer(*) = raise(Ebay::Error, "eBay said no")
+      def ebay.revise_legacy_price(*) = raise(Ebay::Error, "eBay said no")
 
       result = Repricer.new(lister: Lister.new(client: ebay, account: @account, settings: @settings), settings: @settings).run
 
@@ -119,7 +107,7 @@ module Selling
     end
 
     test "each night's cuts go into the morning digest" do
-      @item.update!(status: "listed", ebay_offer_id: "OFFER1", ebay_sku: "opsimath-#{@item.id}", listed_at: 20.days.ago, price_changed_at: 20.days.ago,
+      @item.update!(status: "listed", ebay_listing_id: "LISTING1", ebay_sku: "opsimath-#{@item.id}", listed_at: 20.days.ago, price_changed_at: 20.days.ago,
                     floor_price: 500)
 
       Repricer.new(lister: Lister.new(client: FakeSeller.new, account: @account, settings: @settings), settings: @settings).run
@@ -134,12 +122,11 @@ module Selling
 
       Lister.new(client: ebay, account: @account, settings: @settings).list(@item)
 
-      assert_equal [ { priority: 1, shippingServiceType: "DOMESTIC", shippingCost: { value: "4.50", currency: "GBP" } } ],
-                   ebay.called(:create_offer).sole.last[:listingPolicies][:shippingCostOverrides]
+      assert_equal 450, ebay.called(:add_listing).sole.last[:postage_pence]
     end
 
     test "price cuts: unsold for the interval comes down by the step, to its floor; at the floor too long, ended to donate" do
-      @item.update!(status: "listed", ebay_offer_id: "OFFER1", ebay_sku: "opsimath-#{@item.id}", listed_at: 20.days.ago, price_changed_at: 20.days.ago)
+      @item.update!(status: "listed", ebay_listing_id: "LISTING1", ebay_sku: "opsimath-#{@item.id}", listed_at: 20.days.ago, price_changed_at: 20.days.ago)
       stale = SaleItem.create!(status: "listed", title: "Marrow", price: 500, floor_price: 500, at_floor_since: 31.days.ago,
                                ebay_listing_id: "1234", listed_at: 60.days.ago)
       ebay = FakeSeller.new
@@ -148,7 +135,7 @@ module Selling
 
       assert_equal [ 1, 1 ], [ result.cut, result.ended ]
       assert_equal 799, @item.reload.price # £8.99 less 10% is £8.09: to £7.99
-      assert_equal "OFFER1", ebay.called(:update_offer).sole[1]
+      assert_equal [ :revise_legacy_price, "LISTING1", 799 ], ebay.called(:revise_legacy_price).sole
       assert_equal "donate", stale.reload.status
       assert_equal [ :end_legacy, "1234" ], ebay.called(:end_legacy).sole
     end
