@@ -198,6 +198,7 @@ module Ebay
         "<PackageDepth unit=\"cm\">#{package[:depth_cm]}</PackageDepth><PackageLength unit=\"cm\">#{package[:length_cm]}</PackageLength>" \
         "<PackageWidth unit=\"cm\">#{package[:width_cm]}</PackageWidth><WeightMajor unit=\"kg\">#{package[:grams] / 1000}</WeightMajor>" \
         "<WeightMinor unit=\"gm\">#{package[:grams] % 1000}</WeightMinor></ShippingPackageDetails>",
+        ("<ScheduleTime>#{l[:start_at].utc.iso8601}</ScheduleTime>" if l[:start_at]),
         "<UUID>#{l[:uuid]}</UUID>"
       ].compact.join
     end

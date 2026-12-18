@@ -12,6 +12,11 @@ module Selling
     TITLE_LIMIT = 80
     FORMATS = { "pb" => "Paperback", "tp" => "Paperback", "hc" => "Hardcover" }.freeze
     # eBay's condition ids for books, as the Trading API takes them.
+    # A new listing starts this far ahead: Mark opens it in the eBay app,
+    # sets its postage and starts it there, so it goes live on Simple
+    # Delivery. Scheduling is free (eBay's quote, 2026-12-18); one he
+    # doesn't get to starts by itself, on opsimath's postage.
+    SCHEDULE_AHEAD = 7.days
     CONDITION_IDS = { "like_new" => "2750", "very_good" => "4000", "good" => "5000", "acceptable" => "6000" }.freeze
 
     def initialize(client: nil, account: EbayAccount.current, settings: SellingSettings.current)
@@ -26,7 +31,7 @@ module Selling
       raise Ebay::Error, "eBay isn't connected and set up (Settings → Selling)" unless ready?
       raise ArgumentError, "#{item.display_title} isn't ready to list" unless item.ready?
 
-      listing_id = @client.add_listing(listing(item, upload_photos(item)))
+      listing_id = @client.add_listing(listing(item, upload_photos(item), start_at: now + SCHEDULE_AHEAD))
       item.update!(ebay_sku: listing_sku(item), ebay_listing_id: listing_id, status: "listed", listed_at: now, note: nil)
       link_to_catalogue(item)
     end
@@ -36,7 +41,7 @@ module Selling
 
     # The listing, for SellerClient#add_listing. Its UUID is eBay's guard
     # against listing a book twice when a call is retried.
-    def listing(item, pictures)
+    def listing(item, pictures, start_at: nil)
       large = item.postage_class == "large_letter"
       own_postage = item.postage_class == "bespoke" && @account.fulfillment_policy_ids["own"] != false
       { sku: listing_sku(item), title: listing_title(item), description: description_html(item), category: CATEGORY,
@@ -48,7 +53,7 @@ module Selling
         # A set postage for a hardback, on opsimath's own flat-rate policy
         # only: Simple Delivery prices it from the parcel.
         postage_pence: (item.postage_charge(@settings) if own_postage),
-        package: package(item), uuid: SecureRandom.hex(16).upcase }
+        package: package(item), start_at:, uuid: SecureRandom.hex(16).upcase }
     end
 
     # Listed, it's in the catalogue (CatalogueLink) — but the listing

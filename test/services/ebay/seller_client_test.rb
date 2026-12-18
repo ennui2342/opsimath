@@ -31,7 +31,8 @@ module Ebay
                   price_pence: 899, condition_id: "5000", condition_description: "spine creasing", specifics: { "Author" => [ "Cordwainer Smith" ] },
                   isbn: "9780345275585", pictures: [ "https://i.ebayimg.com/1.jpg" ], postal_code: "AB1 2CD", location: "Somewhere",
                   shipping_policy: "FL", return_policy: "R", payment_policy: "P", postage_pence: nil,
-                  package: { type: "LargeEnvelope", grams: 1232, length_cm: 18, width_cm: 11, depth_cm: 2.1 }, uuid: "ABC123" }
+                  package: { type: "LargeEnvelope", grams: 1232, length_cm: 18, width_cm: 11, depth_cm: 2.1 }, uuid: "ABC123",
+                  start_at: Time.utc(2026, 12, 25, 9) }
 
       assert_equal "168999", @client.add_listing(listing)
 
@@ -45,6 +46,7 @@ module Ebay
                       ShippingPackageDetails/ShippingPackage ShippingPackageDetails/WeightMajor ShippingPackageDetails/WeightMinor].map(&item)
       assert_equal "<p>Read once & loved.</p>", item.("Description")
       assert_equal "false", item.("BestOfferDetails/BestOfferEnabled")
+      assert_equal "2026-12-25T09:00:00Z", item.("ScheduleTime")
       assert_nil item.("ShippingServiceCostOverrideList")
     end
 
