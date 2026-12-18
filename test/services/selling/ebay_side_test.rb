@@ -58,7 +58,7 @@ module Selling
       assert_equal [ "FL", "R", "P", 899, nil ], listing.values_at(:shipping_policy, :return_policy, :payment_policy, :price_pence, :postage_pence)
       assert_equal [ [ "https://i.ebayimg.com/1.jpg" ], "AB1 2CD", "9780345275585" ], listing.values_at(:pictures, :postal_code, :isbn)
       assert_equal [ "listed", "LISTING1", "opsimath-#{@item.id}" ], @item.reload.values_at(:status, :ebay_listing_id, :ebay_sku)
-      assert_in_delta 7.days.from_now, listing[:start_at], 1.minute # scheduled: Mark starts it in the app, on Simple Delivery
+      assert_in_delta 1.hour.from_now, listing[:start_at], 1.minute # an hour to switch it to Simple Delivery in the app
     end
 
     test "the parcel, for Simple Delivery: a Large Letter with its estimated weight" do
