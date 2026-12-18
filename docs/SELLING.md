@@ -67,8 +67,15 @@ book at once. Everything after this runs in the background.
 
 Claude looks at the photos and returns:
 - eBay's condition: Like New, Very Good, Good or Acceptable;
-- the faults it sees — spine creases, tanned or foxed text block,
-  remainder mark, price sticker, inscription, curled cover;
+- what each photo shows, first, so the rest is read from the right
+  photo: an inside cover is placed by which way it opens (an American
+  paperback's barcode is often inside the *front* cover — Fearless,
+  2026-12-18, had "READ" there and Claude put it inside the back);
+- the faults it sees — spine creases, a spine lean, tanned or foxed
+  text block, remainder mark, price sticker, inscription, curled cover.
+  The lean is its own judgement (`spine_lean`: none, slight, marked),
+  read from the head and tail photos, where a leaning book shows as a
+  parallelogram; a slight or marked lean always reaches the faults;
 - anything that adds value — first printing (from the printing line),
   a signature, a notable cover artist;
 - a short, plain description in Mark's style: the printing, then the
@@ -110,7 +117,8 @@ From format, pages and Claude's read of the spine width:
 - **Large Letter** — up to 353 × 250 × 25 mm wrapped: any paperback,
   mass-market or trade, up to 22 mm thick (the wrap takes about 3 mm).
   Thickness measured against Mark's finger in the spine photo (its base
-  about 20 mm; Claude measured 21 mm against a ruler's 20-21), else from
+  about 20 mm; Claude measured 21 mm against a ruler's 20-21) — the book
+  along a finger or lying across the fingers, spine up, both count; else from
   the page count (about 0.11 mm a leaf plus the covers), not Claude's
   unaided estimate, which was 10 mm out. Near the limit, the review page
   says so.

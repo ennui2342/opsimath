@@ -18,10 +18,27 @@ module Selling
       reading = Reader.read(item, client: Anthropic::Client.new(api_key: "test-key"))
 
       assert_equal "Norstrilia", reading["title"]
-      assert_equal %w[image image text], sent["messages"].first["content"].map { |b| b["type"] }
-      assert_equal "image/jpeg", sent["messages"].first["content"].first.dig("source", "media_type")
+      assert_equal %w[text image text image text], sent["messages"].first["content"].map { |b| b["type"] }
+      assert_equal "Photo 2", sent["messages"].first["content"][2]["text"]
+      assert_equal "image/jpeg", sent["messages"].first["content"][1].dig("source", "media_type")
       assert_equal "record_book", sent["tools"].sole["name"]
       assert_match "Answer only by calling the record_book tool", sent["system"]
+    end
+
+    test "a lean read from the edge photos is a fault, even when Claude leaves it off the list" do
+      item = SaleItem.create!(status: "photographed")
+      item.photos.attach(io: File.open(Rails.root.join("test/fixtures/files/cover.png")), filename: "p.png")
+      reading = ->(faults) do
+        input = { "title" => "Fearless", "author" => "Jack Campbell", "format" => "mass-market paperback", "spine_lean" => "slight",
+                  "condition" => "acceptable", "faults" => faults, "value_notes" => [], "description" => "Ace 2007.",
+                  "identification_confidence" => "high" }
+        stub_request(:post, "https://api.anthropic.com/v1/messages")
+          .to_return(status: 200, body: { "content" => [ { "type" => "tool_use", "name" => "record_book", "input" => input } ] }.to_json)
+        Reader.read(item, client: Anthropic::Client.new(api_key: "test-key"))["faults"]
+      end
+
+      assert_equal [ "tanned pages", "slight spine lean" ], reading.([ "tanned pages" ])
+      assert_equal [ "spine leaning slightly" ], reading.([ "spine leaning slightly" ])
     end
 
     test "Anthropic's error comes back as one" do
