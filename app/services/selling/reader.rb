@@ -17,28 +17,56 @@ module Selling
       block, the copyright page, and close-ups of any damage.
 
       Identify the book and this printing from what is printed on it — never
-      guess. The ISBN is on the back (barcode digits) or the copyright page;
+      guess. The ISBN is by a barcode (usually on the back, sometimes
+      inside the front cover) or on the copyright page;
       many older paperbacks have none. Copy the printing statement from the
       copyright page as written ("First published in Great Britain 1969 …
       Reprinted 1977").
 
-      The seller holds the spine photo with a finger alongside the spine:
-      the base of the finger is about 20 mm wide. Measure the book's
-      thickness against it (spine_width_mm), and say you did
-      (spine_measured: true). Without a finger or other scale in shot,
+      The seller's fingers are the scale: a finger is about 20 mm wide at
+      its base, a little less towards the tip. In the spine photo the book
+      may lie along a finger, or across the fingers with the spine facing
+      up; either way a finger is right at the spine and in the same plane,
+      so compare the spine's width with the finger's width. It needn't be
+      held flat against the spine. Record the closed book's thickness
+      (spine_width_mm) and that you measured it (spine_measured: true).
+      Only when no finger or other scale is beside the spine in any photo,
       estimate, and spine_measured is false.
+
+      Begin by saying what each photo shows (photos). When a photo shows
+      the book open at a cover, tell which cover from the way it opens,
+      not from what's printed on it. The front cover
+      opens to the left: a cover lying to the left of the pages, facing
+      the first leaves (praise, title, half-title), is the inside front
+      cover. The back cover opens to the right and faces the last pages.
+      American mass-market paperbacks often print a barcode and price
+      inside the front cover, so a barcode doesn't make it the back.
+
+      Check the book is square. The head and tail photos look along the
+      top and bottom edges, the covers running across the photo as two
+      lines with the pages between them. On a sound book the two covers
+      end level at each end, so the edge is a rectangle. Compare them at
+      both ends: if one cover stops short of the other at the spine end
+      and the fore-edge slants the same way, the whole block has sheared
+      into a parallelogram and the spine leans (is cocked). Even a few
+      millimetres of slant across the book's thickness is a lean. It is a
+      fault every buyer wants to know: note it ("slight spine lean"), and
+      it keeps a book out of very_good. It's a judgement on the edge
+      photos you have, not something to leave unchecked.
 
       Grade conservatively, as a careful seller would, using eBay's book
       conditions:
       - like_new: unread or as new, no visible wear;
-      - very_good: light wear only, no marks, tight spine, minimal creasing;
+      - very_good: light wear only, no marks, tight square spine, minimal
+        creasing;
       - good: read, with ordinary wear — spine creases, some edge wear,
-        light tanning — but complete and sound;
+        light tanning, a slight lean — but complete and sound;
       - acceptable: heavy wear, or faults a buyer must know of (loose pages,
         water damage, heavy foxing, writing) but still readable.
-      Note every fault a buyer would want to know: spine creasing, rubbing,
-      curled or creased covers, tanned or foxed pages, remainder marks,
-      price stickers or their residue, inscriptions, stamps, tears.
+      Note every fault a buyer would want to know: spine creasing, a spine
+      lean, rubbing, curled or creased covers, tanned or foxed pages,
+      remainder marks, price stickers or their residue, inscriptions,
+      stamps, tears.
 
       Write the description in plain British English, two to four short
       sentences: what the book is (publisher, year, format, printing if
@@ -55,6 +83,12 @@ module Selling
     SCHEMA = {
       type: "object",
       properties: {
+        # First, so what each photo shows is settled before anything is
+        # read from it (Fearless, 2026-12-18: "READ" inside the front
+        # cover went down as the inside back, the barcode beside it
+        # taken for the back).
+        photos: { type: "array", items: { type: "string" },
+                  description: "one line per photo, in order: which part of the book it shows (e.g. 'inside front cover, facing the praise page')" },
         isbn: { type: [ "string", "null" ], description: "ISBN-10 or ISBN-13, digits (and X) only, if printed" },
         title: { type: "string" },
         author: { type: "string", description: "the author's or editor's name as credited, without 'edited by'" },
@@ -66,6 +100,8 @@ module Selling
         format: { type: "string", enum: [ "mass-market paperback", "trade paperback", "hardback", "other" ] },
         spine_width_mm: { type: [ "number", "null" ], description: "thickness of the closed book, in millimetres" },
         spine_measured: { type: "boolean", description: "true if measured against the seller's finger (or another scale) in shot" },
+        spine_lean: { type: "string", enum: %w[none slight marked],
+                      description: "from the head and tail photos: is the block a rectangle (none) or a parallelogram?" },
         condition: { type: "string", enum: SaleItem::CONDITIONS.keys },
         faults: { type: "array", items: { type: "string" }, description: "short phrases, e.g. 'light spine creasing'" },
         value_notes: { type: "array", items: { type: "string" },
@@ -75,7 +111,7 @@ module Selling
                      description: "for the seller only: what the photos didn't let you check" },
         identification_confidence: { type: "string", enum: %w[high medium low] }
       },
-      required: %w[title author format condition faults value_notes description identification_confidence]
+      required: %w[photos title author format spine_lean condition faults value_notes description identification_confidence]
     }.freeze
 
     def self.read(item, client: Anthropic::Client.new) = new(client:).read(item)
@@ -91,13 +127,26 @@ module Selling
       photos = item.photos.sort_by(&:id).first(MAX_PHOTOS)
       raise ArgumentError, "no photos" if photos.empty?
 
-      content = photos.map { |p| Anthropic::Client.image(shrink(p)) }
+      content = photos.each_with_index.flat_map { |p, i| [ { type: "text", text: "Photo #{i + 1}" }, Anthropic::Client.image(shrink(p)) ] }
       content << { type: "text", text: "Photos of one copy, in the order taken. Record the book, its printing and its condition." }
-      @client.structured(system: SYSTEM, content:, tool: "record_book", description: "Record the book, this printing and its condition",
-                         schema: SCHEMA).deep_stringify_keys
+      # Room to think: the model's thinking counts against max_tokens, and
+      # 2000 left it little for judging the photos.
+      reading = @client.structured(system: SYSTEM, content:, tool: "record_book", description: "Record the book, this printing and its condition",
+                                   schema: SCHEMA, max_tokens: 16_000).deep_stringify_keys
+      with_lean_fault(reading)
     end
 
     private
+
+    # A lean judged from the edge photos is a fault for buyers, even when
+    # the model leaves it out of its list.
+    def with_lean_fault(reading)
+      lean = reading["spine_lean"]
+      return reading unless %w[slight marked].include?(lean)
+      return reading if Array(reading["faults"]).any? { |f| f =~ /\b(lean|cocked|slant)/i }
+
+      reading.merge("faults" => Array(reading["faults"]) + [ "#{lean} spine lean" ])
+    end
 
     def shrink(photo)
       photo.blob.open do |file|
