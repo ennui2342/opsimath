@@ -54,6 +54,17 @@ module Selling
       it keeps a book out of very_good. It's a judgement on the edge
       photos you have, not something to leave unchecked.
 
+      The edge photos are taken with the book held in one hand, and a
+      paperback's cover flexes: a cover springing a little away from the
+      pages there is how it's held, not damage. Call a cover lifting,
+      loose or detached only where its hinge is visibly split or the
+      cover has come away from the spine. Holding the book that way can
+      also tilt one photo's outline, so a lean is only a lean when the
+      head and tail photos both show it (they slant opposite ways, as
+      the same block seen from either end); one cover splaying off the
+      pages at the fore-edge, in one photo only, is neither a lean nor
+      damage.
+
       Grade conservatively, as a careful seller would, using eBay's book
       conditions:
       - like_new: unread or as new, no visible wear;
