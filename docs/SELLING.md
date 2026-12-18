@@ -142,15 +142,26 @@ error") and the app said "postage service not specified" (2026-12-14).
 Giving each opsimath's own policies and a package size fixed both: Simple
 Delivery stays on and overrides the policy, buyers' postage unchanged.
 
+So Simple Delivery is set by hand, in the eBay app, and the app only
+edits listings made through the Trading API: an Inventory API listing
+it refuses (The Burning Dark, 2026-12-18). opsimath lists through the
+Trading API, then Mark opens each new listing in the app, checks the
+postage (Large Letter or small parcel) and saves, which turns on Simple
+Delivery. eBay prints the label from that choice, with no correcting
+it at the post office, so the size must be right when he lists: he
+checks each paperback's thickness against a 22 mm slot (the book alone;
+he knows what his wrap adds). Drafts, to publish from the app instead,
+need eBay's Listing API, a limited release for approved developers
+(2026-12-18).
+
 ### 6. Review and list
 
 A review screen, a batch at a time: photos, printing, grade, description,
 price with its evidence, postage. Mark corrects what's wrong and approves
 — one book, or every book he's happy with.
 
-Approved books are listed on eBay UK through eBay's seller API (the
-Inventory API: item, offer, publish; photos through eBay's picture
-service), with:
+Approved books are listed on eBay UK through eBay's Trading API
+(AddFixedPriceItem; photos through eBay's picture service), with:
 - the book's details as item specifics (author, title, publisher, year,
   format, ISBN, language, pages);
 - Buy It Now at the starting price, no Best Offer;
@@ -240,9 +251,11 @@ panel links to the sale instead.
 - `Selling::Prepare` (SaleItemPrepareJob, on "Next book"): `Reader`
   (Claude, one structured call over the shrunk photos) → `Identify` →
   `Postage` → `Comparables` → `Pricer`.
-- `Selling::Lister`: new books through the Inventory API (photos via
-  the Media API); books listed in the eBay app before through the
-  Trading API (ReviseFixedPriceItem, EndFixedPriceItem), never migrated.
+- `Selling::Lister`: every listing through the Trading API — new books
+  with AddFixedPriceItem (photos via the Media API; a UUID so a retried
+  call can't list a book twice), price cuts and edits with
+  ReviseFixedPriceItem, ending with EndFixedPriceItem — opsimath's and
+  those Mark listed in the eBay app before alike.
 - `Selling::Setup` (policies, location), `Selling::Import` (the app's
   listings), `Selling::Repricer` and fresh comparables (SellingNightlyJob,
   03:10), `Selling::Orders` (SellingOrdersJob, every 15 minutes).

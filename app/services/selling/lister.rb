@@ -1,14 +1,18 @@
 module Selling
   # A sale book onto eBay, its price changed, or it taken off
-  # (docs/SELLING.md, steps 6 and 7). A book opsimath listed is an
-  # Inventory API item and offer (SKU "opsimath-<id>"); one Mark listed in
-  # the eBay app before (Import) is changed through the Trading API by its
-  # item id. No Best Offer: Mark turned it off on his listings to spare
-  # himself offers and messages (2026-12-14) — the price cuts do the work.
+  # (docs/SELLING.md, steps 6 and 7). Every listing goes through the
+  # Trading API by its item id, whether opsimath listed it (SKU
+  # "opsimath-<id>") or Mark did in the eBay app before (Import): the app
+  # can edit Trading listings and not Inventory API ones, and Mark sets
+  # each one's postage there, which turns on Simple Delivery (2026-12-18).
+  # No Best Offer: Mark turned it off on his listings to spare himself
+  # offers and messages (2026-12-14) — the price cuts do the work.
   class Lister
     CATEGORY = "261186".freeze # Books, Comics & Magazines > Books
     TITLE_LIMIT = 80
     FORMATS = { "pb" => "Paperback", "tp" => "Paperback", "hc" => "Hardcover" }.freeze
+    # eBay's condition ids for books, as the Trading API takes them.
+    CONDITION_IDS = { "like_new" => "2750", "very_good" => "4000", "good" => "5000", "acceptable" => "6000" }.freeze
 
     def initialize(client: nil, account: EbayAccount.current, settings: SellingSettings.current)
       @account = account
@@ -22,20 +26,29 @@ module Selling
       raise Ebay::Error, "eBay isn't connected and set up (Settings → Selling)" unless ready?
       raise ArgumentError, "#{item.display_title} isn't ready to list" unless item.ready?
 
-      # Each step remembered as it's done, so a try after a failure carries
-      # on: the same SKU, the offer already made (updated, not made twice).
-      sku = item.ebay_sku || "opsimath-#{item.id}"
-      images = item.photos.sort_by(&:id).first(24).map { |p| @client.upload_image(jpeg(p), filename: "#{sku}-#{p.id}.jpg") }
-      @client.put_inventory_item(sku, inventory_item(item, images))
-      item.update!(ebay_sku: sku)
-      if item.ebay_offer_id
-        @client.update_offer(item.ebay_offer_id, offer(item, sku))
-      else
-        item.update!(ebay_offer_id: @client.create_offer(offer(item, sku)))
-      end
-      listing_id = @client.publish_offer(item.ebay_offer_id)
-      item.update!(ebay_listing_id: listing_id, status: "listed", listed_at: now, note: nil)
+      listing_id = @client.add_listing(listing(item, upload_photos(item)))
+      item.update!(ebay_sku: listing_sku(item), ebay_listing_id: listing_id, status: "listed", listed_at: now, note: nil)
       link_to_catalogue(item)
+    end
+
+    # eBay's check of the listing, nothing listed: what it would refuse.
+    def verify(item) = @client.add_listing(listing(item, upload_photos(item)), verify: true)
+
+    # The listing, for SellerClient#add_listing. Its UUID is eBay's guard
+    # against listing a book twice when a call is retried.
+    def listing(item, pictures)
+      large = item.postage_class == "large_letter"
+      own_postage = item.postage_class == "bespoke" && @account.fulfillment_policy_ids["own"] != false
+      { sku: listing_sku(item), title: listing_title(item), description: description_html(item), category: CATEGORY,
+        price_pence: item.price, condition_id: CONDITION_IDS.fetch(item.condition),
+        condition_description: item.faults.join("; ").truncate(1000).presence, specifics: aspects(item), isbn: item.isbn13,
+        pictures:, postal_code: @settings.postcode, location: @settings.town.presence,
+        shipping_policy: @account.fulfillment_policy_ids[large ? "large_letter" : "small_parcel"],
+        return_policy: @account.return_policy_id, payment_policy: @account.payment_policy_id,
+        # A set postage for a hardback, on opsimath's own flat-rate policy
+        # only: Simple Delivery prices it from the parcel.
+        postage_pence: (item.postage_charge(@settings) if own_postage),
+        package: package(item), uuid: SecureRandom.hex(16).upcase }
     end
 
     # Listed, it's in the catalogue (CatalogueLink) — but the listing
@@ -49,32 +62,18 @@ module Selling
 
     # A listed book's new price, on eBay — before opsimath records it, so
     # the two never disagree: a refused change is tried again next time.
-    def update_price(item, pence = item.price)
-      if item.ebay_offer_id
-        @client.update_offer(item.ebay_offer_id, offer(item, item.ebay_sku, price: pence))
-      else
-        @client.revise_legacy_price(item.ebay_listing_id, pence)
-      end
-    end
+    def update_price(item, pence = item.price) = @client.revise_legacy_price(item.ebay_listing_id, pence)
 
     # A listed book's text on eBay brought up to date — title, description,
     # condition note, item specifics — after Mark edits it, or for one
     # listed in the eBay app before opsimath (2026-12-14). Its photos and
     # price stay as they are.
     def refresh(item)
-      if item.ebay_offer_id
-        images = @client.inventory_item(item.ebay_sku).dig("product", "imageUrls")
-        @client.put_inventory_item(item.ebay_sku, inventory_item(item, images))
-        @client.update_offer(item.ebay_offer_id, offer(item, item.ebay_sku))
-      else
-        @client.revise_legacy_listing(item.ebay_listing_id, title: listing_title(item), description: description_html(item),
-                                      condition_description: item.faults.join("; ").truncate(1000), specifics: aspects(item))
-      end
+      @client.revise_legacy_listing(item.ebay_listing_id, title: listing_title(item), description: description_html(item),
+                                    condition_description: item.faults.join("; ").truncate(1000), specifics: aspects(item))
     end
 
-    def end_listing(item)
-      item.ebay_offer_id ? @client.withdraw_offer(item.ebay_offer_id) : @client.end_legacy(item.ebay_listing_id)
-    end
+    def end_listing(item) = @client.end_legacy(item.ebay_listing_id)
 
     # What buyers search for, most important first: the title and author,
     # SIGNED and the edition when the photos show them, publisher, year,
@@ -98,20 +97,10 @@ module Selling
 
     private
 
-    def inventory_item(item, images)
-      {
-        availability: { shipToLocationAvailability: { quantity: 1 } },
-        condition: item.ebay_condition,
-        conditionDescription: item.faults.join("; ").truncate(1000).presence,
-        packageWeightAndSize: package(item),
-        product: {
-          title: listing_title(item),
-          description: item.description,
-          imageUrls: images,
-          isbn: [ item.isbn13 ].compact.presence,
-          aspects: aspects(item)
-        }.compact
-      }.compact
+    def listing_sku(item) = item.ebay_sku || "opsimath-#{item.id}"
+
+    def upload_photos(item)
+      item.photos.sort_by(&:id).first(24).map { |p| @client.upload_image(jpeg(p), filename: "#{listing_sku(item)}-#{p.id}.jpg") }
     end
 
     # The parcel, for eBay's Simple Delivery to price the postage: the type
@@ -127,9 +116,8 @@ module Selling
       length, width = SIZES[binding]
       mm = Postage.thickness_of(item)
       depth = mm ? ((mm + Postage::WRAP_MM) / 10.0).round(1) : (item.postage_class == "large_letter" ? 2.5 : 3.5)
-      { packageType: item.postage_class == "large_letter" ? "LARGE_ENVELOPE" : "PACKAGE_THICK_ENVELOPE",
-        weight: { value: grams, unit: "GRAM" },
-        dimensions: { length:, width:, height: depth, unit: "CENTIMETER" } }
+      { type: item.postage_class == "large_letter" ? "LargeEnvelope" : "PackageThickEnvelope", grams:,
+        length_cm: length, width_cm: width, depth_cm: depth }
     end
 
     def aspects(item)
@@ -141,21 +129,6 @@ module Selling
         "Signed" => [ (item.value_notes.any? { |n| n.match?(/\bsigned\b/i) } ? "Yes" : "No") ],
         "Edition" => [ item.reading["edition_label"].presence || ("First Edition" if item.reading["first_printing"] == true) ]
       }.transform_values(&:compact).reject { |_, v| v.empty? || v.all?(&:blank?) }
-    end
-
-    def offer(item, sku, price: item.price)
-      large = item.postage_class == "large_letter"
-      policies = { fulfillmentPolicyId: @account.fulfillment_policy_ids[large ? "large_letter" : "small_parcel"],
-                   paymentPolicyId: @account.payment_policy_id, returnPolicyId: @account.return_policy_id,
-                   bestOfferTerms: { bestOfferEnabled: false } }
-      # A set postage for a hardback, on opsimath's own flat-rate policy
-      # only: Simple Delivery prices it from the parcel.
-      if item.postage_class == "bespoke" && @account.fulfillment_policy_ids["own"] != false
-        policies[:shippingCostOverrides] = [ { priority: 1, shippingServiceType: "DOMESTIC", shippingCost: money(item.postage_charge(@settings)) } ]
-      end
-      { sku:, marketplaceId: Ebay::SellerClient::MARKETPLACE, format: "FIXED_PRICE", availableQuantity: 1, categoryId: CATEGORY,
-        listingDescription: description_html(item), listingPolicies: policies, pricingSummary: { price: money(price) },
-        merchantLocationKey: @account.merchant_location_key }
     end
 
     def money(pence) = { value: format("%.2f", pence / 100.0), currency: "GBP" }

@@ -70,7 +70,4 @@ class SaleItem < ApplicationRecord
       price_changes.create!(price: pence, reason:)
     end
   end
-
-  def ebay_condition = condition && { "like_new" => "LIKE_NEW", "very_good" => "USED_VERY_GOOD",
-                                      "good" => "USED_GOOD", "acceptable" => "USED_ACCEPTABLE" }[condition]
 end
