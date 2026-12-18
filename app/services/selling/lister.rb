@@ -12,11 +12,14 @@ module Selling
     TITLE_LIMIT = 80
     FORMATS = { "pb" => "Paperback", "tp" => "Paperback", "hc" => "Hardcover" }.freeze
     # eBay's condition ids for books, as the Trading API takes them.
-    # A new listing starts this far ahead: Mark opens it in the eBay app,
-    # sets its postage and starts it there, so it goes live on Simple
-    # Delivery. Scheduling is free (eBay's quote, 2026-12-18); one he
-    # doesn't get to starts by itself, on opsimath's postage.
-    SCHEDULE_AHEAD = 7.days
+    # A new listing starts this far ahead, so Mark can switch it to Simple
+    # Delivery in the eBay app before it goes live: he picks Simple
+    # Delivery under postage and saves (saving alone doesn't switch it),
+    # and it starts on time. Stopping the schedule in the app to start it
+    # early is several more taps, so an hour, not the week first tried
+    # (2026-12-18). Scheduling is free (eBay's fee quote); one he doesn't
+    # get to starts on opsimath's postage.
+    SCHEDULE_AHEAD = 1.hour
     CONDITION_IDS = { "like_new" => "2750", "very_good" => "4000", "good" => "5000", "acceptable" => "6000" }.freeze
 
     def initialize(client: nil, account: EbayAccount.current, settings: SellingSettings.current)

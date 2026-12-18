@@ -145,11 +145,14 @@ Delivery stays on and overrides the policy, buyers' postage unchanged.
 So Simple Delivery is set by hand, in the eBay app, and the app only
 edits listings made through the Trading API: an Inventory API listing
 it refuses (The Burning Dark, 2026-12-18). opsimath lists through the
-Trading API, scheduled to start a week later, then Mark opens each new
-listing in the app, checks the postage (Large Letter or small parcel),
-and starts it, which turns on Simple Delivery. Scheduling is free (eBay's
-fee quote for it, 2026-12-18); a listing he doesn't get to starts by
-itself after the week, on opsimath's postage. eBay prints the label from that choice, with no correcting
+Trading API, scheduled to start an hour later. Straight after approving
+a batch, Mark opens each new listing in the app, chooses Simple Delivery
+under postage, checks Large Letter or small parcel, and saves (saving
+alone doesn't switch it); the listings then go live on the hour.
+Starting one early means unpicking the schedule in the app, more taps
+than it's worth, hence an hour rather than the week first tried.
+Scheduling is free (eBay's fee quote for it, 2026-12-18); a listing he
+doesn't get to goes live on opsimath's postage. eBay prints the label from that choice, with no correcting
 it at the post office, so the size must be right when he lists: he
 checks each paperback's thickness against a 22 mm slot (the book alone;
 he knows what his wrap adds). Drafts, to publish from the app instead,
