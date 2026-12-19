@@ -89,4 +89,22 @@ class WorksControllerTest < ActionDispatch::IntegrationTest
     titles = css_select("[data-card-title]").map { |t| t.text.strip }
     assert_operator titles.index("Aardvark"), :<, titles.index("Zebra")
   end
+
+  test "the Reading view shows the edition being read, not every edition owned; All shows them all" do
+    sign_in_as users(:one)
+    get works_url
+    others = css_select("[data-card=edition]").size
+    work = Work.create!(title: "Black Man", literary_form: "novel")
+    paper, audio = 2.times.map do
+      Edition.create!.tap { |edition| EditionContent.create!(work:, edition:) }
+    end
+    Reading.create!(work:, edition: paper, status: "completed", date_finished: Date.new(2008, 3, 30))
+    Reading.create!(work:, edition: audio, status: "reading", date_started: Date.current - 8)
+
+    get works_url(filter: "reading")
+    assert_select "[data-card=edition]", count: 1
+
+    get works_url
+    assert_select "[data-card=edition]", count: others + 2
+  end
 end

@@ -4,16 +4,19 @@
     `note` (optional): a lambda giving a short prefix per book ("#3",
     "1974"); `context_author` (optional): the page's own author; `detail`
     (optional): a lambda giving a line under each book (when it was started
-    or finished, in the Books list's Reading and Read views). %>
+    or finished, in the Books list's Reading and Read views); `editions`
+    (optional): a lambda giving which of a book's editions to show (the
+    Reading view: the one being read). %>
 <% note = local_assigns[:note] %>
 <% detail = local_assigns[:detail] %>
+<% pick = local_assigns[:editions] %>
 <div class="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700 <%= "hidden" if works.empty? %>">
   <% works.each do |work| %>
     <% number = note&.call(work) %>
     <div>
       <div class="divide-y divide-gray-200 dark:divide-gray-700">
         <% if work.editions.any? %>
-          <% work.editions_in_order.each do |edition| %>
+          <% (pick ? pick.call(work) : work.editions_in_order).each do |edition| %>
             <%= render Ui::EditionCardComponent.new(edition:, size: :row, work:, number:, context_author: local_assigns[:context_author]) %>
           <% end %>
         <% else %>

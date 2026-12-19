@@ -49,5 +49,13 @@
                   r&.date_finished && [ "Finished #{r.date_finished.to_fs(:long)}", ("#{r.rating.to_i}★" if r.rating) ].compact.join(" · ")
                 end
               end %>
-  <%= render "works/book_list", works: @works, detail: %>
+  <%# In the Reading view, only the edition being read: Black Man's
+      audiobook, not the paperback beside it (2026-12-19). %>
+  <% editions = if @filter == "reading"
+                  lambda do |w|
+                    reading = w.readings.select(&:open?).map(&:edition_id)
+                    w.editions_in_order.select { |e| reading.include?(e.id) }.presence || w.editions_in_order
+                  end
+                end %>
+  <%= render "works/book_list", works: @works, detail:, editions: %>
 </div>
