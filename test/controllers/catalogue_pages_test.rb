@@ -48,6 +48,12 @@ class CataloguePagesTest < ActionDispatch::IntegrationTest
     assert_match "as Ace Books (1), Ace (1)", response.body.gsub(/\s+/, " ")
   end
 
+  test "the header's Books link opens on what's being read" do
+    get works_url
+
+    assert_select "a[href=?]", works_path(filter: "reading"), text: "Books"
+  end
+
   test "remove a book from its page" do
     work = Work.create!(title: "Books of Blood Volume 1", literary_form: "collection")
     get work_url(work)
