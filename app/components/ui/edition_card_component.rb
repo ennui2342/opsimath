@@ -107,6 +107,16 @@ module Ui
     # when ISFDB credits one (edition-level data; Goodreads never has it).
     def detail_line = [ format_line, artist, narrator ].compact_blank.join(" · ")
 
+    # On the book page, the same line with the cover artist and narrator
+    # linked to their pages.
+    def detail_html
+      return detail_line unless @publisher_url
+
+      reader = @edition.narrator.presence
+      helpers.safe_join([ format_line, (helpers.artist_links(artist) if artist),
+                          (helpers.safe_join([ "read by ", helpers.narrator_link(reader) ]) if reader) ].compact, " · ")
+    end
+
     # The lozenge row: ownership (Owned/Replaced/…) and reading status
     # (Reading/Read/DNF/TBR), independent of each other — a library read
     # has no ownership lozenge, a fresh unread purchase has no reading one

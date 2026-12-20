@@ -24,7 +24,16 @@ class EditionMetadataControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to work_path(@work)
     assert_equal "Andrew Kishino", @edition.reload.narrator
     follow_redirect!
-    assert_match "read by Andrew Kishino", response.body
+    assert_select "p", text: "Audiobook · Sasha Vinogradova · read by Andrew Kishino"
+
+    assert_select "a[href=?]", narrator_path(name: "Andrew Kishino"), text: "Andrew Kishino" # linked, as the artist is
+    assert_select "a[href=?]", artist_path(name: "Sasha Vinogradova")
+
+    get narrator_url(name: "andrew kishino")
+    assert_response :success
+    assert_select "h1", text: "andrew kishino"
+    assert_select "p", text: "1 audiobook in your catalogue"
+    assert_match "Crossfire", response.body
 
     patch narrator_edition_metadata_url(@edition), params: { narrator: "" }
     assert_nil @edition.reload.narrator
