@@ -90,14 +90,37 @@ class AddBooksControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     card = css_select("input[type=radio][name=card]").sole["value"]
 
-    post add_book_url, params: { found: token, card:, holding: "mine", reading_status: "read", date_finished: "2026-11-01", rating: "5" }
+    post add_book_url, params: { found: token, card:, holding: "mine", reading_status: "read",
+                                 date_started: "2026-09-30", date_finished: "2026-11-01", rating: "5" }
 
     work = Work.find_by!(title: "Crossfire")
     assert_redirected_to work_path(work)
     edition = work.editions.sole
     assert_equal [ "Tor", "hardcover" ], [ edition.publisher, edition.format ]
     assert edition.copies.sole.owned?
-    assert_equal [ "completed", 5 ], [ work.readings.sole.status, work.readings.sole.rating.to_i ]
+    reading = work.readings.sole
+    assert_equal [ "completed", 5, Date.new(2026, 9, 30), Date.new(2026, 11, 1) ],
+                 [ reading.status, reading.rating.to_i, reading.date_started, reading.date_finished ]
+  end
+
+  test "a read with no start date keeps none; reading now starts today; a start after the finish isn't added" do
+    work = Work.create!(title: "Crossfire", literary_form: "novel")
+    work.provider_editions.create!(provider: "isfdb", provider_id: "55", publisher: "Tor", binding: "hc", isbn13: "9780765304674")
+    get add_book_editions_url(work_id: work.id)
+    assert_select "input[name=date_started]:not([value])"
+    card = css_select("input[type=radio][name=card]").sole["value"]
+
+    post add_book_url, params: { work_id: work.id, card:, holding: "not_mine", reading_status: "read", date_started: "", date_finished: "2026-11-01" }
+    assert_nil work.readings.sole.date_started
+
+    post add_book_url, params: { work_id: work.id, card:, holding: "not_mine", reading_status: "reading", date_started: "" }
+    assert_equal Date.current, work.readings.find_by!(status: "reading").date_started
+
+    assert_no_difference -> { Edition.count } do
+      post add_book_url, params: { work_id: work.id, card:, holding: "not_mine", reading_status: "read",
+                                   date_started: "2026-12-01", date_finished: "2026-11-01" }
+    end
+    assert_match(/before the start date/, flash[:alert])
   end
 
   test "want it: the work on the wishlist, no edition" do

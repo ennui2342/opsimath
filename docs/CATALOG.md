@@ -415,7 +415,8 @@ to change.
      nothing to the review queue (verified: 420 before and after).
      Identifiers: ISBN-13/10, ISFDB pub id, Open Library edition id.
      Then a Copy ("I own a copy", on by default), and optionally a
-     Reading — reading now, or read with a finish date and rating.
+     Reading — reading now (started today unless given), or read with
+     its start date (blank means unknown), finish date and rating.
      Getting a wanted book retires its want and keeps the work.
    - **Found on the way:** `HasCoverImage.fetch_image` didn't follow
      redirects, and every Open Library cover id redirects to
