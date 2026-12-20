@@ -1,7 +1,8 @@
 <%# Every read, newest first — each correctable, or deletable with a
     confirmation. A reading is of the book; each shows the cover of the
     edition it was read in (where cards show Read for the book — Mark,
-    2026-11-08), its dates and rating, and its review's opening. The
+    2026-11-08), its dates, the rating of that read (the book's own is its
+    review's) and its notes' opening. The
     status is spelt out only when it isn't a finished read. %>
 <% field = "rounded-md border border-gray-300 px-2 py-1 text-sm focus:ring-2 focus:ring-green-600 dark:border-gray-700 dark:bg-gray-900" %>
 <% label = "mb-1 block text-xs font-medium uppercase text-gray-500 dark:text-gray-400" %>
@@ -28,8 +29,8 @@
                 <% if reading.rating %><span class="text-gray-500 dark:text-gray-400">· <%= "#{reading.rating.to_i}★" %></span><% end %>
               </span>
               <% if edition %><span class="block text-xs text-gray-500 dark:text-gray-400"><%= CatalogueEvent.edition_label(edition) %></span><% end %>
-              <% if (review = reading.reviews.first) %>
-                <span class="mt-1 block text-xs text-gray-600 dark:text-gray-300"><%= truncate(strip_tags(Kramdown::Document.new(review.text.to_s).to_html).squish, length: 160) %></span>
+              <% if reading.private_notes.present? %>
+                <span class="mt-1 block text-xs text-gray-600 dark:text-gray-300"><%= truncate(reading.private_notes.squish, length: 160) %></span>
               <% end %>
             </span>
           </summary>

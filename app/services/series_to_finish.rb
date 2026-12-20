@@ -14,7 +14,7 @@ class SeriesToFinish
 
   def top(limit)
     finished = Reading.where(status: "completed").group(:work_id).maximum(:date_finished)
-    ratings = Reading.where(status: "completed").where.not(rating: nil).pluck(:work_id, :rating).to_h
+    ratings = Review.where(work_id: finished.keys).where.not(rating: nil).pluck(:work_id, :rating).to_h # the book's rating, not a read's
     started = WorkSeries.where(work_id: finished.keys).distinct.pluck(:series_id)
     ranked = Series.where(id: started).includes(:work_series).map do |series|
       read = series.work_series.map(&:work_id).select { |id| finished.key?(id) }

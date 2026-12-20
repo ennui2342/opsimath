@@ -4,8 +4,9 @@
 # this). Its editions go with it, except one another book shares (an
 # omnibus), which only loses its link to this book. Its readings and
 # reviews move to another book (`move_to:`, the duplicate kept) — readings
-# onto that book's first edition — or, without one, readings are deleted
-# and a book with reviews is refused: a review is never lost by accident.
+# onto that book's first edition — or, without one, readings and a
+# rating-only review are deleted, and a book with a written review is
+# refused: a review is never lost by accident.
 # Queued decisions about the book or its editions close as moot. Work,
 # Edition, Copy, Reading and Review keep paper_trail versions.
 class WorkRemoval
@@ -13,13 +14,13 @@ class WorkRemoval
 
   def self.run(work, move_to: nil)
     raise Refused, "That's this book." if move_to == work
-    raise Refused, "Move its reviews to another book first — they're not deleted with it." if move_to.nil? && work.reviews.any?
+    raise Refused, "Move its review to another book first — it's not deleted with it." if move_to.nil? && work.review&.written?
     raise Refused, "#{move_to.title} has no edition to move the readings onto." if move_to && work.readings.any? && move_to.editions.none?
 
     title = work.title
     Work.transaction do
       move_or_delete_readings(work, move_to)
-      work.reviews.each { |r| r.update!(work: move_to) } if move_to
+      move_to ? Review.combine(from: work, into: move_to) : work.review&.destroy!
       work.editions.to_a.each { |edition| remove_edition(edition, work) }
       decisions(work).each { |d| d.update!(status: "rejected", resolved_at: Time.current) }
       # The legacy wishlist's rows (no model any more, but its foreign key remains).

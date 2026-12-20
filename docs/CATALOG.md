@@ -346,10 +346,14 @@ to change.
    ~2,000 owned or read). Acquiring a *wanted* book, and logging a read
    of one, need its edition chosen first — the add flow (step 6).
    - **Reading log:** start (edition, date, own copy / library /
-     borrowed); on the open read, finish (date, rating, an optional
-     review saved as a draft — publishing it is punted), did not finish
-     (date, reason), pause / resume; every past reading correctable, or
-     deletable with a confirmation (its review stays). A finish before
+     borrowed); on the open read, finish (date, this read's rating,
+     private notes), did not finish (date, reason), pause / resume;
+     every past reading correctable, or deletable with a confirmation
+     (the book's review stays). **Since 2026-12-20** the review is of
+     the book, not a reading: "Your review" on the book page holds the
+     book's rating and text, one per book; the first rated read sets the
+     rating, and a reread's rating is that read's alone
+     (`docs/DATA_MODEL.md`, "Review"). Publishing is punted. A finish before
      the start is refused. Reading and Review now keep full paper_trail
      history, not just notes and text.
    - **Copies,** under each edition card (the card itself is shared with

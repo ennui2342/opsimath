@@ -15,7 +15,7 @@ erDiagram
     WORK }o--o{ EDITION : "contained in (via EDITION_CONTENT)"
     WORK ||--o{ WORK_SERIES : "belongs to"
     WORK ||--o{ READING : "read via"
-    WORK ||--o{ REVIEW : "reviewed via"
+    WORK ||--o| REVIEW : "rated and reviewed as"
     WORK ||--o{ WISHLIST_ITEM : "wanted as"
     WORK ||--o{ WORK_TAG : tagged
     WORK ||--o{ WORK_GENRE : classified
@@ -43,8 +43,6 @@ erDiagram
     SERIES_ARC ||--o{ WORK_SERIES : contains
     SERIES ||--o{ WISHLIST_ITEM : "wanted as next volume"
     SERIES ||--o{ ENRICHMENT_RECORD : "fetched for"
-
-    READING ||--o{ REVIEW : prompts
 
     GENRE ||--o{ WORK_GENRE : classifies
     SUBJECT ||--o{ WORK_SUBJECT : classifies
@@ -460,7 +458,7 @@ One row per read-through, forever.
 | `date_started` | |
 | `date_finished` | null while in progress or if `dnf` |
 | `dnf_reason` | free text, only relevant when `status = dnf` |
-| `rating` | 0–5, half-star increments — this reading's rating, independent of any other reading of the same work. Same scale as `Review.rating` (see below), confirmed against scifipraxis's live production scale (`page.stars`, schema.org `bestRating: 5`) rather than invented — no conversion needed if a reading becomes a published review |
+| `rating` | 0–5, half-star increments — this reading's rating, independent of any other reading of the same work, and not the book's: that's `Review.rating`. The first rated read creates the work's review with its rating (`Reading#rate_the_book`); later reads leave it alone. Same scale as `Review.rating` (see below), confirmed against scifipraxis's live production scale (`page.stars`, schema.org `bestRating: 5`) rather than invented — no conversion needed if a reading becomes a published review |
 | `private_notes` | reading-in-progress notes; not published anywhere |
 | `source` | `owned_copy` / `library` / `borrowed` / `other` — access channel only. Format (print/ebook/audiobook) is never repeated here; it's already `Reading.edition_id → Edition.format`, so "a library ebook of a paperback you own" is `source=library` + an ebook `edition_id`, not a conflict between two format-flavored enum values. The Goodreads sync should populate it (defaulting to `owned_copy` for a status-shelf auto-create); a library/ebook read is corrected to the right channel — and its stray owned `Copy` removed — via the edition-reconciliation workflow (`docs/INTEGRATIONS.md`). |
 
@@ -471,17 +469,24 @@ go stale the way `reread_count` could.
 
 ## Review
 
-A published, curated review — distinct from a `Reading`'s private notes,
-per `PHILOSOPHY.md` principle 5.
+The book's rating and review — one per work (a unique index), revised
+over rereads, distinct from a `Reading`'s rating and private notes, per
+`PHILOSOPHY.md` principles 5 and 22. It can be a rating alone, no text:
+the first rated read creates it that way, and Mark edits it on the book
+page ("Your review"). Everything that needs the book's rating — the
+Books list, recommendations, series to finish — reads this, never the
+readings. Merging two records of a book combines their reviews
+(`Review.combine`: the written one kept, two written ones refused).
+`reading_id` was dropped on 2026-12-20; it survives in paper_trail
+versions.
 
 | Field | Notes |
 |---|---|
 | `id` | |
-| `work_id` | |
-| `reading_id` | optional — the reading that prompted it, when there's a clear one-to-one link |
+| `work_id` | unique |
 | `text` | **Markdown.** The canonical stored form, regardless of source — Goodreads HTML is converted on ingestion (`Reviews::Markdown.from_html`), scifipraxis reviews are authored as Markdown already. Rendered back to HTML for display by `Ui::MarkdownComponent` via kramdown, which is also Jekyll's parser, so a review renders the same here as when published to scifipraxis |
-| `rating` | 0–5, half-star increments (matches scifipraxis's live `page.stars`/schema.org scale exactly) — the *published* rating, which may still deliberately differ in value from the linked reading's private rating even though the scale is the same |
-| `status` | `draft` / `published` |
+| `rating` | 0–5, half-star increments (matches scifipraxis's live `page.stars`/schema.org scale exactly) — the book's rating: set from the first rated read, then Mark's to change. May differ from any one reading's rating |
+| `status` | `draft` / `published`. A published review is simply edited for now; what editing means for one already published is decided with the publishing flow |
 | `published_at` | |
 | `channels` | flexible field (JSON-like), not yet a normalized table — see `PHILOSOPHY.md` principle 5 for why this is intentionally deferred |
 

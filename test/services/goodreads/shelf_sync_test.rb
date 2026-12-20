@@ -314,7 +314,7 @@ module Goodreads
       assert_equal Date.new(2026, 7, 28), open_reading.date_finished
       assert_equal 5.0, open_reading.rating
       assert_equal open_reading, outcome.entity
-      review = Review.find_by!(reading: open_reading)
+      review = work.reload.review
       assert_not_includes review.text, "<br" # stored as Markdown, not the feed's HTML
       assert_includes review.text, "\n\n"
       assert outcome.changed
@@ -331,7 +331,7 @@ module Goodreads
       EditionContent.create!(work: work, edition: edition)
       EditionIdentifier.create!(edition: edition, id_type: "goodreads", value: "953070")
       existing_reading = Reading.create!(work: work, edition: edition, status: "completed", date_finished: Date.new(2026, 7, 28), rating: 5.0)
-      Review.create!(work: work, reading: existing_reading, text: "great book", status: "published", channels: [ { "channel" => "goodreads" } ])
+      work.review.update!(text: "great book", status: "published", channels: [ { "channel" => "goodreads" } ])
 
       item = fixture_item("read", "953070") # same date, same 5.0 rating, has a review
       outcome = ShelfSync.sync(item, "read", {})
@@ -373,7 +373,7 @@ module Goodreads
       assert_equal 1, work.readings.count # no duplicate created
       assert_equal phase1_reading, outcome.entity
       assert_equal 5.0, phase1_reading.reload.rating
-      assert Review.exists?(reading: phase1_reading)
+      assert work.reload.review.written?
       assert outcome.changed # real new information: rating and review filled in
     end
 

@@ -42,7 +42,9 @@ class Work < ApplicationRecord
   has_many :edition_contents, dependent: :destroy
   has_many :editions, through: :edition_contents
   has_many :readings, dependent: :restrict_with_error
-  has_many :reviews, dependent: :restrict_with_error
+  # The book's rating and, if written, review — one per book, whatever
+  # readings there have been (docs/DATA_MODEL.md, "Review").
+  has_one :review, dependent: :restrict_with_error
   has_many :enrichment_records, as: :entity, dependent: :destroy
 
   validates :title, presence: true

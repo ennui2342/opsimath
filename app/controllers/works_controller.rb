@@ -12,7 +12,7 @@ class WorksController < ApplicationController
   DEFAULT_SORT = { "reading" => "started", "read" => "finished" }.freeze
   # What a book list needs to show titles, authors and statuses
   # (works/_book_list) without a query per row.
-  LIST_INCLUDES = [ :want, { work_contributors: :contributor }, :readings, { editions: { copies: :sale_item } } ].freeze
+  LIST_INCLUDES = [ :want, { work_contributors: :contributor }, :readings, :review, { editions: { copies: :sale_item } } ].freeze
   # A list of books shown as edition cards (`size: :row` / `:tile`): each
   # edition's cover, copies, readings and identifiers, and the book's
   # printings for the edition's credited author.
@@ -44,7 +44,7 @@ class WorksController < ApplicationController
 
   def show
     @work = Work.includes(
-      :want, { work_contributors: :contributor }, { readings: [ :reviews, { edition: { cover_image_attachment: :blob } } ] }, :reviews,
+      :want, { work_contributors: :contributor }, { readings: { edition: { cover_image_attachment: :blob } } }, :review,
       :provider_editions,
       editions: [ :edition_identifiers, { copies: :sale_item }, { cover_image_attachment: :blob }, { enrichment_records: { cover_image_attachment: :blob } } ]
     ).find(params[:id])
@@ -65,7 +65,7 @@ class WorksController < ApplicationController
     move_to = Work.find(params[:move_to]) if params[:move_to].present? && params[:move_to] != "delete"
     WorkRemoval.run(work, move_to:)
     redirect_to(move_to ? work_path(move_to) : works_path, notice: "Removed “#{work.title}” from the catalogue.")
-  rescue WorkRemoval::Refused => e
+  rescue WorkRemoval::Refused, Review::Clash => e
     redirect_to work_path(work), alert: e.message
   end
 

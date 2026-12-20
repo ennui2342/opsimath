@@ -87,28 +87,15 @@
     <p class="mt-2 text-sm"><%= link_to "Add another edition", add_book_editions_path(work_id: @work.id), class: "text-gray-500 hover:underline dark:text-gray-400" %></p>
   <% end %>
 
-  <%= render "reading_history", work: @work, primary:, secondary: %>
+  <%= render "review", work: @work, primary: %>
 
-  <% if @work.reviews.any? %>
-    <h2 class="mt-8 mb-3 text-xl font-semibold text-gray-900 dark:text-gray-100">Reviews</h2>
-    <% @work.reviews.each do |review| %>
-      <div class="mb-4 rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          <%= review.published_at || review.created_at.to_date %> &middot; <%= review.rating ? "#{review.rating.to_i}★" : "unrated" %>
-          <% if review.draft? %> &middot; draft<% end %>
-        </p>
-        <div class="mt-2 text-gray-700 dark:text-gray-300">
-          <%= render(Ui::MarkdownComponent.new(text: review.text)) %>
-        </div>
-      </div>
-    <% end %>
-  <% end %>
+  <%= render "reading_history", work: @work, primary:, secondary: %>
 
   <%# Removing the book entirely: a duplicate or a mistake (WorkRemoval). %>
   <details class="mt-10 border-t border-gray-200 pt-3 text-sm dark:border-gray-800">
     <summary class="cursor-pointer text-gray-500 hover:underline dark:text-gray-400">Remove this book from the catalogue…</summary>
     <% candidates = WorkRemoval.candidates(@work) %>
-    <% has_history = @work.readings.any? || @work.reviews.any? %>
+    <% has_history = @work.readings.any? || @work.review %>
     <%= form_with url: work_path(@work), method: :delete, class: "mt-3 flex flex-wrap items-end gap-2",
                   data: { turbo_confirm: "Remove “#{@work.title}” and its #{pluralize(@work.editions.size, 'edition')} entirely? This is for a duplicate or a mistake — if you sold or gave it away, change its edition's status instead." } do %>
       <p class="w-full text-gray-600 dark:text-gray-400">
@@ -116,10 +103,10 @@
         If you sold or gave it away, change its edition's status instead.
       </p>
       <% if has_history %>
-        <label><span class="mb-1 block text-xs text-gray-500 dark:text-gray-400">Its <%= [ (pluralize(@work.readings.size, "reading") if @work.readings.any?), (pluralize(@work.reviews.size, "review") if @work.reviews.any?) ].compact.join(" and ") %></span>
+        <label><span class="mb-1 block text-xs text-gray-500 dark:text-gray-400">Its <%= [ (pluralize(@work.readings.size, "reading") if @work.readings.any?), ("review" if @work.review&.written?), ("rating" if @work.review && !@work.review.written?) ].compact.join(" and ") %></span>
           <select name="move_to" class="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900">
             <% candidates.each do |other| %><option value="<%= other.id %>">Move to “<%= other.title %>”</option><% end %>
-            <% unless @work.reviews.any? %><option value="delete">Delete them too</option><% end %>
+            <% unless @work.review&.written? %><option value="delete">Delete <%= @work.readings.size + (@work.review ? 1 : 0) == 1 ? "it" : "them" %> too</option><% end %>
           </select></label>
       <% end %>
       <button type="submit" class="rounded-md border border-conflict-800 px-3 py-1.5 text-sm font-medium text-conflict-800 hover:bg-gray-50 dark:border-conflict-200 dark:text-conflict-200 dark:hover:bg-gray-800">Remove this book</button>

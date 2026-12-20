@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -449,13 +449,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_120000) do
     t.datetime "created_at", null: false
     t.datetime "published_at"
     t.decimal "rating", precision: 3, scale: 1
-    t.bigint "reading_id"
     t.string "status", default: "draft", null: false
     t.text "text"
     t.datetime "updated_at", null: false
     t.bigint "work_id", null: false
-    t.index ["reading_id"], name: "index_reviews_on_reading_id"
-    t.index ["work_id"], name: "index_reviews_on_work_id"
+    t.index ["work_id"], name: "index_reviews_on_work_id", unique: true
   end
 
   create_table "sale_items", force: :cascade do |t|
@@ -807,7 +805,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_120000) do
   add_foreign_key "readings", "works"
   add_foreign_key "recommendation_dismissals", "works", on_delete: :cascade
   add_foreign_key "recommendation_shows", "works", on_delete: :cascade
-  add_foreign_key "reviews", "readings"
   add_foreign_key "reviews", "works"
   add_foreign_key "sale_items", "copies"
   add_foreign_key "sale_items", "works"

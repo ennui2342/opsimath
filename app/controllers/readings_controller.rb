@@ -1,7 +1,8 @@
 # The reading log, from the book page (docs/CATALOG.md, build step 5).
 # Append-only in spirit — a reread is a new Reading — but a past entry can
-# be corrected or, with a confirmation, deleted. Finishing can write the
-# review at the same time (a draft: publishing to scifipraxis is later).
+# be corrected or, with a confirmation, deleted. A reading's rating and
+# notes are that read's; the book's own rating and review are on its
+# Review (ReviewsController), which the first rated read creates.
 class ReadingsController < ApplicationController
   before_action :set_work
   before_action :set_reading, only: %i[update destroy]
@@ -15,9 +16,7 @@ class ReadingsController < ApplicationController
   def update
     @reading.assign_attributes(reading_params)
     @reading.date_finished ||= Date.current if @reading.status_changed? && (@reading.completed? || @reading.dnf?)
-    Reading.transaction do
-      save_and_return(@reading, -> { notice_for(@reading) }) { attach_review(@reading) }
-    end
+    save_and_return(@reading, -> { notice_for(@reading) })
   end
 
   # Deletes a reading — a past one to correct the log, or the open one to
@@ -25,7 +24,6 @@ class ReadingsController < ApplicationController
   # then read or TBR, from whatever readings remain.
   def destroy
     was_open = @reading.open?
-    @reading.reviews.update_all(reading_id: nil) # a review outlives the reading it came from
     @reading.destroy!
     text = was_open ? "Removed from currently reading." : "Reading deleted."
     CatalogueEvent.record(kind: "reading", work: @work, summary: "#{@work.title}: #{text.chomp('.').downcase}")
@@ -47,7 +45,6 @@ class ReadingsController < ApplicationController
   # Did not finish …) is only known from the saved changes.
   def save_and_return(reading, notice)
     if reading.save
-      yield if block_given?
       text = notice.respond_to?(:call) ? notice.call : notice
       rating = " (#{reading.rating.to_i}★)" if reading.completed? && reading.rating
       CatalogueEvent.record(kind: "reading", work: @work, summary: "#{@work.title}: #{text.to_s.chomp('.').downcase}#{rating}")
@@ -61,13 +58,6 @@ class ReadingsController < ApplicationController
   def return_path
     back = params[:return_to].to_s
     back.start_with?("/") && !back.start_with?("//") ? back : work_path(@work)
-  end
-
-  def attach_review(reading)
-    text = params.dig(:review, :text).to_s.strip
-    return if text.blank?
-
-    Review.create!(work: @work, reading:, text:, rating: reading.rating, status: "draft")
   end
 
   def notice_for(reading)
