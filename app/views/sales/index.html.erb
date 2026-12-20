@@ -46,6 +46,7 @@
               <span class="block truncate text-xs text-gray-500 dark:text-gray-400">
                 <%= [ item.author, item.publisher.to_s.split(" / ").first.presence, item.publish_date.to_s[0, 4].presence ].compact.join(" · ") %>
                 <% if item.status == "photographed" %>· being read…<% end %>
+                <% if item.reassessing? %>· being reassessed…<% end %>
               </span>
               <% if item.note.present? %><span class="block truncate text-xs text-amber-700 dark:text-amber-300"><%= item.note %></span><% end %>
               <% if item.status == "sold" && item.ship_to.present? %>
@@ -54,7 +55,7 @@
             </span>
             <span class="flex-none text-right text-sm">
               <span class="block font-medium"><%= gbp.(item.sold_price || item.price) %></span>
-              <% if item.condition %><span class="block text-xs text-gray-500 dark:text-gray-400"><%= SaleItem::CONDITIONS[item.condition] %></span><% end %>
+              <% if item.condition %><span class="block text-xs text-gray-500 dark:text-gray-400"><%= item.grade %></span><% end %>
             </span>
           <% end %>
         </li>

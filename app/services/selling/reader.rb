@@ -77,7 +77,15 @@ module Selling
       Note every fault a buyer would want to know: spine creasing, a spine
       lean, rubbing, curled or creased covers, tanned or foxed pages,
       remainder marks, price stickers or their residue, inscriptions,
-      stamps, tears.
+      stamps, tears, fading (a sun-faded spine or strip of cover).
+
+      Then place the copy within its grade (condition_step): "minus" if
+      it is worse than most copies at that grade — a fault a careful
+      buyer would mind, such as a faded spine or a sunned strip across a
+      cover, or several faults together — "plus" if it is clearly better
+      than most, and "typical" otherwise. A fault bad enough for more
+      than a minus drops the grade instead. Say why in condition_reason,
+      in a few words.
 
       Write the description in plain British English, two to four short
       sentences: what the book is (publisher, year, format, printing if
@@ -114,6 +122,8 @@ module Selling
         spine_lean: { type: "string", enum: %w[none slight marked],
                       description: "from the head and tail photos: is the block a rectangle (none) or a parallelogram?" },
         condition: { type: "string", enum: SaleItem::CONDITIONS.keys },
+        condition_step: { type: "string", enum: %w[minus typical plus], description: "worse than, typical of, or better than most copies at this grade" },
+        condition_reason: { type: "string", description: "a few words: why this grade and step" },
         faults: { type: "array", items: { type: "string" }, description: "short phrases, e.g. 'light spine creasing'" },
         value_notes: { type: "array", items: { type: "string" },
                        description: "anything that adds value: first printing, signed, notable cover artist credited" },
@@ -122,10 +132,21 @@ module Selling
                      description: "for the seller only: what the photos didn't let you check" },
         identification_confidence: { type: "string", enum: %w[high medium low] }
       },
-      required: %w[photos title author format spine_lean condition faults value_notes description identification_confidence]
+      required: %w[photos title author format spine_lean condition condition_step condition_reason faults value_notes description
+                   identification_confidence]
+    }.freeze
+
+    # A second look once Mark has corrected the faults (SaleItemReassessJob):
+    # his list is the truth, so only the grade and the description follow.
+    REASSESS_SCHEMA = {
+      type: "object",
+      properties: SCHEMA[:properties].slice(:condition, :condition_step, :condition_reason, :description),
+      required: %w[condition condition_step condition_reason description]
     }.freeze
 
     def self.read(item, client: Anthropic::Client.new) = new(client:).read(item)
+
+    def self.reassess(item, grade: nil, client: Anthropic::Client.new) = new(client:).reassess(item, grade:)
 
     def self.ready? = Anthropic::Client.configured?
 
@@ -135,10 +156,7 @@ module Selling
 
     # -> the reading, a hash with string keys
     def read(item)
-      photos = item.photos.sort_by(&:id).first(MAX_PHOTOS)
-      raise ArgumentError, "no photos" if photos.empty?
-
-      content = photos.each_with_index.flat_map { |p, i| [ { type: "text", text: "Photo #{i + 1}" }, Anthropic::Client.image(shrink(p)) ] }
+      content = photo_content(item)
       content << { type: "text", text: "Photos of one copy, in the order taken. Record the book, its printing and its condition." }
       # Room to think: the model's thinking counts against max_tokens, and
       # 2000 left it little for judging the photos.
@@ -147,7 +165,34 @@ module Selling
       with_lean_fault(reading)
     end
 
+    # The grade, step and description again, from Mark's corrected faults:
+    # The Pastel City's sunned strip and A Storm of Wings' faded spine
+    # weren't seen the first time (2026-12-20). `grade:` when he set the
+    # grade himself, which stands. -> a hash with string keys
+    def reassess(item, grade: nil)
+      content = photo_content(item)
+      content << { type: "text", text: <<~TEXT }
+        Photos of one copy, in the order taken: #{[ item.title, item.author, item.publisher, item.publish_date ].compact_blank.join(', ')}.
+        The seller has checked the book in hand. Its faults, complete and correct — take them as given, even where the photos
+        don't show them clearly, and don't add, drop or reword any:
+        #{item.faults.map { |f| "- #{f}" }.join("
+")}
+        #{grade ? "The seller has graded it #{SaleItem::CONDITIONS[grade]}: keep that grade, and place it within it." : "Grade it from these faults and the photos, and place it within the grade."}
+        Then write the description again, with every one of these faults in it.
+      TEXT
+      result = @client.structured(system: SYSTEM, content:, tool: "regrade_book", description: "Grade this copy and describe it, from the seller's faults",
+                                  schema: REASSESS_SCHEMA, max_tokens: 16_000).deep_stringify_keys
+      grade ? result.merge("condition" => grade) : result
+    end
+
     private
+
+    def photo_content(item)
+      photos = item.photos.sort_by(&:id).first(MAX_PHOTOS)
+      raise ArgumentError, "no photos" if photos.empty?
+
+      photos.each_with_index.flat_map { |p, i| [ { type: "text", text: "Photo #{i + 1}" }, Anthropic::Client.image(shrink(p)) ] }
+    end
 
     # A lean judged from the edge photos is a fault for buyers, even when
     # the model leaves it out of its list.

@@ -3,9 +3,20 @@ require "test_helper"
 module Selling
   class PrepareTest < ActiveSupport::TestCase
     class FakeReader
-      def initialize(reading) = @reading = reading
+      attr_reader :asked
+
+      def initialize(reading, reassessed: nil)
+        @reading = reading
+        @reassessed = reassessed
+      end
+
       def ready? = true
       def read(_item) = @reading
+
+      def reassess(item, grade: nil)
+        @asked = { faults: item.faults, grade: }
+        grade ? @reassessed.merge("condition" => grade) : @reassessed
+      end
     end
 
     class FakeIdentify
@@ -64,6 +75,63 @@ module Selling
       assert_equal [ "spine creasing" ], @item.faults
       assert_equal [ "starting price" ], @item.price_changes.map(&:reason)
       assert @item.ready?
+    end
+
+    test "the first reading places it within the grade: Good−, and why" do
+      prepare(reading: READING.merge("condition_step" => "minus", "condition_reason" => "heavy spine creasing"))
+
+      assert_equal [ "Good−", "heavy spine creasing" ], [ @item.grade, @item.condition_reason ]
+      assert_equal 699, @item.price # £10 lower quartile less 10%, less £2 postage, to £6.99
+      prepare(reading: READING.merge("condition_step" => "typical"))
+      assert_nil @item.condition_step
+    end
+
+    def reassess(reassessed, **)
+      reader = FakeReader.new(READING, reassessed:)
+      @item.update!(reassessing_since: Time.current)
+      Prepare.new(reader:, identify: FakeIdentify.new(true), comparables: FakeComparables.new([])).reassess!(@item, **)
+      [ @item.reload, reader.asked ]
+    end
+
+    test "his corrected faults: Claude grades and describes it again from them, and it's priced again (The Storm of Wings, 2026-12-20)" do
+      prepare
+      @item.update!(faults: @item.faults + [ "faded spine" ])
+
+      item, asked = reassess({ "condition" => "good", "condition_step" => "minus", "condition_reason" => "faded spine",
+                               "description" => "Del Rey 1978. Spine creasing, and the spine is faded." })
+
+      assert_equal({ faults: [ "spine creasing", "faded spine" ], grade: nil }, asked)
+      assert_equal [ "Good−", "Del Rey 1978. Spine creasing, and the spine is faded.", 699 ], [ item.grade, item.description, item.price ]
+      assert_equal [ "spine creasing", "faded spine" ], item.faults # his list, as he left it
+      assert_equal "good", item.reading["condition"] # Claude's first reading kept
+      assert_equal [ "spine creasing", "faded spine" ], item.reading.dig("reassessed", "faults")
+      assert_not item.reassessing?
+      assert item.ready?
+    end
+
+    test "what he set in the same save stands: his grade, his description, his price" do
+      prepare
+      @item.update!(condition: "acceptable", description: "Mine.", faults: [ "water damage" ])
+      @item.reprice!(1500, reason: "set by hand")
+
+      item, asked = reassess({ "condition" => "good", "condition_step" => "minus", "condition_reason" => "water damage",
+                               "description" => "Claude's." }, keep_grade: true, keep_description: true, keep_price: true)
+
+      assert_equal "acceptable", asked[:grade]
+      assert_equal [ "acceptable", nil, "Mine.", 1500 ], [ item.condition, item.condition_step, item.description, item.price ]
+    end
+
+    test "a reassessment that fails says so and leaves the book as it was, no longer marked as under way" do
+      prepare
+      reader = FakeReader.new(READING)
+      def reader.reassess(*, **) = raise(Anthropic::Client::Error, "overloaded")
+      @item.update!(reassessing_since: Time.current)
+
+      Prepare.new(reader:, identify: FakeIdentify.new(true), comparables: FakeComparables.new([])).reassess!(@item)
+
+      assert_equal [ "identified", "good", 799 ], [ @item.reload.status, @item.condition, @item.price ]
+      assert_match "Reassessing: Error: overloaded", @item.note
+      assert_not @item.reassessing?
     end
 
     test "worth under the minimum: to donate" do

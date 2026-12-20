@@ -13,6 +13,9 @@ class SaleItem < ApplicationRecord
   STATUSES = %w[photographed identified listed sold posted donate withdrawn problem].freeze
   # eBay's book conditions (Inventory API enum => what Mark sees)
   CONDITIONS = { "like_new" => "Like New", "very_good" => "Very Good", "good" => "Good", "acceptable" => "Acceptable" }.freeze
+  # A finer grade within eBay's (Good−, Good+): the four are too coarse to
+  # price a faded spine (Mark, 2026-12-20). nil is a typical copy.
+  CONDITION_STEPS = { "minus" => "−", "plus" => "+" }.freeze
   POSTAGE_CLASSES = { "large_letter" => "Large Letter", "small_parcel" => "Small parcel", "bespoke" => "Set by hand" }.freeze
 
   belongs_to :work, optional: true
@@ -23,6 +26,7 @@ class SaleItem < ApplicationRecord
 
   validates :status, inclusion: { in: STATUSES }
   validates :condition, inclusion: { in: CONDITIONS.keys }, allow_nil: true
+  validates :condition_step, inclusion: { in: CONDITION_STEPS.keys }, allow_nil: true
   validates :postage_class, inclusion: { in: POSTAGE_CLASSES.keys }, allow_nil: true
 
   # The edition card's lozenge for a copy of it on eBay or sold there
@@ -45,7 +49,14 @@ class SaleItem < ApplicationRecord
 
   # Ready to list: a printing, a condition, a description, a price and a
   # postage charge.
-  def ready? = identified? && condition && description.present? && price.to_i.positive? && postage_charge
+  def ready? = identified? && !reassessing? && condition && description.present? && price.to_i.positive? && postage_charge
+
+  # "Good−", "Very Good", "Good+"
+  def grade = condition && "#{CONDITIONS[condition]}#{CONDITION_STEPS[condition_step]}"
+
+  # Being re-graded, described and priced again after Mark corrected its
+  # faults (SaleItemReassessJob).
+  def reassessing? = reassessing_since.present?
 
   def display_title = title.presence || reading["title"].presence || "Book ##{id}"
 

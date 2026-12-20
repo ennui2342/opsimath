@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -500,6 +500,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.jsonb "catalogue_link", default: {}, null: false
+    t.string "condition_step"
+    t.text "condition_reason"
+    t.datetime "reassessing_since"
     t.index ["copy_id"], name: "index_sale_items_on_copy_id"
     t.index ["ebay_listing_id"], name: "index_sale_items_on_ebay_listing_id"
     t.index ["ebay_sku"], name: "index_sale_items_on_ebay_sku", unique: true

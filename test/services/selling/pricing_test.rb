@@ -70,6 +70,19 @@ module Selling
       assert_equal [ 850, 850 ], result.evidence["asking"]
     end
 
+    test "within the grade: a Good− copy is priced 10% under a typical Good one, a Good+ 5% over, the reason kept" do
+      comp(1, 1000)
+      comp(2, 1000)
+      @item.update!(condition_step: "minus", condition_reason: "faded spine")
+
+      result = Pricer.price(@item, settings: @settings)
+      assert_equal [ 900, 900 ], result.evidence["asking"]
+      assert_equal [ "Good−", "minus", "faded spine" ], result.evidence.values_at("grade", "step", "step_reason")
+
+      @item.update!(condition_step: "plus")
+      assert_equal [ 1050, 1050 ], Pricer.price(@item, settings: @settings).evidence["asking"]
+    end
+
     test "copies that went within three weeks cap the price at their median" do
       [ 2000, 2200, 2400 ].each_with_index { |p, i| comp(i, p) }
       comp(7, 1200, ended: 3.days.ago, first_seen: 10.days.ago)

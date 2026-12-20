@@ -20,7 +20,7 @@ module Selling
       return item unless @reader.ready?
 
       reading = @reader.read(item)
-      item.update!(reading:, condition: reading["condition"], faults: Array(reading["faults"]),
+      item.update!(reading:, condition: reading["condition"], **self.class.step(reading), faults: Array(reading["faults"]),
                    value_notes: Array(reading["value_notes"]), description: reading["description"])
       # Started from his catalogued edition, the printing's known: the
       # photos give its condition, not a second guess at which it is.
@@ -34,10 +34,38 @@ module Selling
       problem(item, "#{e.class.name.demodulize}: #{e.message}")
     end
 
+    # After Mark corrects the faults on the review page: Claude grades it
+    # again from his list (unless he set the grade in the same save,
+    # `keep_grade:`) and rewrites the description (unless he wrote it,
+    # `keep_description:`), and it's priced again (unless he set the price,
+    # `keep_price:`). What he changed himself stands.
+    # Claude's first reading stays in `reading`, so his corrections can tune
+    # what Claude is told; this one is kept beside it.
+    def reassess!(item, keep_grade: false, keep_description: false, keep_price: false)
+      result = @reader.reassess(item, grade: (item.condition if keep_grade))
+      attrs = { reading: item.reading.merge("reassessed" => result.merge("faults" => item.faults)) }
+      attrs.merge!(condition: result["condition"], **self.class.step(result)) unless keep_grade
+      attrs[:description] = result["description"] unless keep_description
+      item.update!(attrs)
+      price!(item, fetch: false) unless keep_price || !item.identified?
+      item
+    rescue Anthropic::Client::Error, Ebay::Error => e
+      problem(item, "Reassessing: #{e.class.name.demodulize}: #{e.message}", status: item.status)
+    ensure
+      item.update!(reassessing_since: nil)
+    end
+
+    # The step within the grade and why, from a reading ("typical" is none).
+    def self.step(reading)
+      { condition_step: reading["condition_step"].presence_in(SaleItem::CONDITION_STEPS.keys), condition_reason: reading["condition_reason"].presence }
+    end
+
     # Comparables and a price, for a book whose printing is known; again
-    # when Mark changes the printing or the condition.
-    def price!(item)
-      @comparables.run(item)
+    # when Mark changes the printing or the condition. A new condition is
+    # priced from the comparables already found (`fetch: false`), so the
+    # price moves for the condition alone.
+    def price!(item, fetch: true)
+      @comparables.run(item) if fetch
       result = Pricer.price(item.reload, settings: @settings)
       return problem(item, "No comparable copies on eBay to price it by — set a price.", status: "identified") unless result
 

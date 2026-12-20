@@ -24,6 +24,14 @@
       <%= link_to "on eBay", "https://www.ebay.co.uk/itm/#{@item.ebay_listing_id.to_i}", class: "ml-2 underline", target: "_blank", rel: "noopener" %>
     <% end %>
   </p>
+  <% if @item.reassessing? %>
+    <%# Reload until the reassessment's done, as a book being read shows it's not ready yet. %>
+    <% content_for :head, tag.meta("http-equiv": "refresh", content: "5") %>
+    <p class="mb-4 rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:bg-sky-950 dark:text-sky-200" data-reassessing>
+      Reassessing with your faults — Claude is grading it again and rewriting the description, then it's priced again.
+      The grade, description and price below are the old ones until then; this page refreshes itself.
+    </p>
+  <% end %>
   <% if @item.note.present? %><p class="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"><%= @item.note %></p><% end %>
 
   <div class="mb-6 grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -87,7 +95,11 @@
   <%= form_with model: @item, url: sale_path(@item), method: :patch, class: "mb-6 grid gap-4 sm:grid-cols-2" do |f| %>
     <label class="text-sm">
       <span class="<%= label %>">Condition</span>
-      <%= f.select :condition, SaleItem::CONDITIONS.invert, { include_blank: true }, class: input %>
+      <span class="flex gap-2">
+        <%= f.select :condition, SaleItem::CONDITIONS.invert, { include_blank: true }, class: input %>
+        <%= f.select :condition_step, [ [ "typical", "" ], [ "− worse than most", "minus" ], [ "+ better than most", "plus" ] ], {}, class: input, "aria-label": "Within the grade" %>
+      </span>
+      <% if @item.condition_reason.present? %><span class="mt-1 block text-xs text-gray-500 dark:text-gray-400"><%= @item.grade %>: <%= @item.condition_reason %></span><% end %>
     </label>
     <label class="text-sm">
       <span class="<%= label %>">Postage</span>
@@ -100,8 +112,8 @@
       <% end %>
     </label>
     <label class="text-sm sm:col-span-2">
-      <span class="<%= label %>">Faults, one a line</span>
-      <%= f.text_area :faults, value: @item.faults.join("\n"), rows: 3, class: input %>
+      <span class="<%= label %>">Faults, one a line — change them and saving grades, describes and prices it again</span>
+      <%= f.text_area :faults, value: @item.faults.join("\n"), rows: [ @item.faults.size + 1, 3 ].max, class: input %>
     </label>
     <label class="text-sm sm:col-span-2">
       <span class="<%= label %>">Description</span>
@@ -153,6 +165,7 @@
       <h2 class="<%= label %>">Price evidence</h2>
       <% if evidence.present? %>
         <p class="text-sm"><%= evidence["copies"] %> <%= "copy".pluralize(evidence["copies"].to_i) %> on eBay, <%= evidence["same_printing"] %> of this printing — priced from <%= evidence["basis"] == "same printing" ? "those" : "all of them" %>.</p>
+        <% if evidence["grade"] %><p class="text-sm text-gray-600 dark:text-gray-400">Priced as <%= evidence["grade"] %><%= { "minus" => " (10% under a typical copy", "plus" => " (5% over a typical copy" }[evidence["step"]] %><%= "#{evidence['step_reason'] ? ": #{evidence['step_reason']}" : ''})" if evidence["step"] %>.</p><% end %>
         <p class="text-sm text-gray-600 dark:text-gray-400">Asking, delivered, as if in this condition: <%= Array(evidence["asking"]).first(12).map { |p| gbp.(p) }.join(", ").presence || "none" %></p>
         <% if Array(evidence["quick"]).any? %><p class="text-sm text-gray-600 dark:text-gray-400">Went within 3 weeks (probably sold): <%= evidence["quick"].map { |p| gbp.(p) }.join(", ") %></p><% end %>
         <% if evidence["target_total"] %><p class="text-sm text-gray-600 dark:text-gray-400">Aiming at <%= gbp.(evidence["target_total"]) %> delivered, less <%= gbp.(@item.postage_charge(@settings)) %> postage.</p><% end %>

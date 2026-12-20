@@ -61,14 +61,16 @@ class SalesController < ApplicationController
   def update
     attributes = item_params
     price = attributes.delete(:price)
+    price_set = price && price != @item.price
     @item.update!(attributes)
-    text_changed = (@item.saved_changes.keys & %w[description faults condition]).any?
+    changed = @item.saved_changes.keys
+    text_changed = (changed & %w[description faults condition condition_step]).any?
     Selling::Lister.new.refresh(@item) if @item.status == "listed" && text_changed
-    if price && price != @item.price
+    if price_set
       Selling::Lister.new.update_price(@item, price) if @item.status == "listed" # eBay first, so they never disagree
       @item.reprice!(price, reason: "set by hand")
     end
-    redirect_to sale_path(@item), notice: "Saved."
+    redirect_to sale_path(@item), notice: reassess(changed, price_set:) || "Saved."
   rescue Ebay::Error => e
     redirect_to sale_path(@item), alert: "Saved here, but eBay said: #{e.message}"
   end
@@ -139,11 +141,33 @@ class SalesController < ApplicationController
 
   private
 
+  # Before it's listed, corrected faults are graded, described and priced
+  # again by Claude in the background, and a grade changed by hand prices
+  # it again (Mark, 2026-12-20). What he changed in the same save stands.
+  # -> the notice, or nil when nothing follows
+  def reassess(changed, price_set:)
+    return unless %w[identified donate].include?(@item.status)
+
+    grade_set = changed.intersect?(%w[condition condition_step])
+    if changed.include?("faults")
+      @item.update!(reassessing_since: Time.current)
+      SaleItemReassessJob.perform_later(@item, keep_grade: grade_set, keep_description: changed.include?("description"), keep_price: price_set)
+      "Saved — reassessing it with these faults."
+    elsif grade_set && !price_set && @item.identified?
+      Selling::Prepare.new.price!(@item, fetch: false)
+      "Saved and priced again as #{@item.grade}."
+    end
+  end
+
   def set_item = @item = SaleItem.find(params[:id])
 
   def item_params
-    permitted = params.require(:sale_item).permit(:condition, :description, :postage_class, :faults)
+    permitted = params.require(:sale_item).permit(:condition, :condition_step, :description, :postage_class, :faults)
     permitted[:faults] = permitted[:faults].to_s.lines.map(&:strip).compact_blank if permitted.key?(:faults)
+    permitted[:condition_step] = permitted[:condition_step].presence if permitted.key?(:condition_step)
+    # A browser sends a textarea's lines as CRLF: unedited, it must still
+    # compare equal, or an untouched description would count as his.
+    permitted[:description] = permitted[:description].to_s.gsub("\r\n", "\n") if permitted.key?(:description)
     %i[price floor_price postage_pence].each do |field|
       next unless params[:sale_item].key?(field)
 

@@ -81,6 +81,57 @@ class SalesControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ "set by hand" ], item.price_changes.map(&:reason)
   end
 
+  test "corrected faults before listing: saved, then reassessed in the background, the page saying so until it's done" do
+    item = SaleItem.create!(status: "identified", title: "A Storm of Wings", provider: "isfdb", provider_id: "1", condition: "good",
+                            faults: [ "tanned pages" ], description: "Sphere 1980.", price: 3149, floor_price: 1549, postage_class: "large_letter")
+
+    assert_enqueued_with(job: SaleItemReassessJob, args: [ item, { keep_grade: false, keep_description: false, keep_price: false } ]) do
+      patch sale_url(item), params: { sale_item: { condition: "good", condition_step: "", faults: "tanned pages
+faded spine",
+                                                   description: "Sphere 1980.", price: "31.49" } }
+    end
+    assert_equal "Saved — reassessing it with these faults.", flash[:notice]
+    item.reload
+    assert item.reassessing?
+    assert_not item.ready? # not listed half-done
+
+    get sale_url(item)
+    assert_select "meta[http-equiv=refresh]"
+    assert_select "[data-reassessing]", text: /Reassessing with your faults/
+    get sales_url
+    assert_select "span", text: /being reassessed/
+  end
+
+  test "with the faults, his own grade and price in the same save stand" do
+    item = SaleItem.create!(status: "identified", title: "The Pastel City", provider: "isfdb", provider_id: "1", condition: "good",
+                            faults: [ "price sticker" ], description: "NEL 1974.", price: 2699)
+
+    assert_enqueued_with(job: SaleItemReassessJob, args: [ item, { keep_grade: true, keep_description: true, keep_price: true } ]) do
+      patch sale_url(item), params: { sale_item: { condition: "good", condition_step: "minus", faults: "price sticker
+sunned strip on the back cover",
+                                                   description: "NEL 1974, sunned.", price: "19.99" } }
+    end
+  end
+
+  test "a grade changed alone is priced again from the copies already found; a book past review isn't reassessed" do
+    item = SaleItem.create!(status: "identified", title: "Norstrilia", provider: "isfdb", provider_id: "1", condition: "good",
+                            faults: [ "spine creasing" ], price: 799, postage_class: "large_letter")
+    SellingSettings.current.update!(large_letter_pence: 200, minimum_pence: 500)
+    2.times { |i| item.ebay_listings.create!(ebay_item_id: "v1|#{i}|0", title: "Norstrilia", price: 1000, shipping: 0, condition: "Good",
+                                             buying_options: [ "FIXED_PRICE" ], found_by: "keyword", identified_by: "cover",
+                                             first_seen_at: 30.days.ago, last_seen_at: Time.current) }
+
+    patch sale_url(item), params: { sale_item: { condition: "good", condition_step: "minus", faults: "spine creasing" } }
+    assert_equal "Saved and priced again as Good−.", flash[:notice]
+    assert_equal 699, item.reload.price
+
+    item.update!(status: "withdrawn")
+    assert_no_enqueued_jobs(only: SaleItemReassessJob) do
+      patch sale_url(item), params: { sale_item: { faults: "spine creasing
+faded spine" } }
+    end
+  end
+
   test "an imported listing's printing can be changed, its price kept" do
     item = SaleItem.create!(status: "listed", title: "All Flesh Is Grass", ebay_listing_id: "123", price: 1199, floor_price: 599,
                             provider: "isfdb", provider_id: "1",
