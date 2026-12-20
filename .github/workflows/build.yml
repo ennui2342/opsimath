@@ -32,15 +32,37 @@ jobs:
     # (a by-hand build from another branch would push a higher tag that Flux would deploy).
     if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event.workflow_run.conclusion == 'success' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+      superseded: ${{ steps.head.outputs.superseded }}
     steps:
+      # Two merges a minute apart start two builds, and the later-numbered
+      # tag can be the older commit's: on 2026-12-20 PR 73's build got
+      # 1.20261220.321 and PR 74's .320, so Flux rolled back to code without
+      # 74's migration already applied. Only master's current head is built;
+      # an older commit's build stands down, as the newer commit's CI will
+      # start its own.
+      - name: Still master's head?
+        id: head
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          head=$(gh api "repos/${{ github.repository }}/commits/master" --jq .sha)
+          if [ "$head" != "$SHA" ]; then
+            echo "superseded=true" >> $GITHUB_OUTPUT
+            echo "::notice::$SHA is no longer master's head ($head); its build will be the newer commit's."
+          fi
       - name: Generate image tag
         id: tag
+        if: steps.head.outputs.superseded != 'true'
         run: echo "tag=1.$(date +%Y%m%d).${{ github.run_number }}" >> $GITHUB_OUTPUT
 
   build:
     needs: tag
+    if: needs.tag.outputs.superseded != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -86,6 +108,7 @@ jobs:
   # image.
   build-cover-compare:
     needs: tag
+    if: needs.tag.outputs.superseded != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -131,7 +154,7 @@ jobs:
   # outcome and reports success only if all build jobs succeeded.
   notify:
     needs: [tag, build, build-cover-compare]
-    if: always() && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event.workflow_run.event))
+    if: always() && needs.tag.outputs.superseded != 'true' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     permissions:
       contents: read
