@@ -48,7 +48,7 @@
           <select name="reading_status" class="<%= field %>">
             <option value="">Not yet</option><option value="reading">Reading it now</option><option value="read">Read it</option>
           </select></label>
-        <label class="text-sm"><span class="<%= label %>">Started</span><input type="date" name="date_started" value="<%= Date.current %>" class="<%= field %>"></label>
+        <label class="text-sm"><span class="<%= label %>">Started</span><input type="date" name="date_started" class="<%= field %>"></label>
         <label class="text-sm"><span class="<%= label %>">Finished</span><input type="date" name="date_finished" value="<%= Date.current %>" class="<%= field %>"></label>
         <label class="text-sm"><span class="<%= label %>">Rating</span>
           <select name="rating" class="<%= field %>"><option value="">–</option><% (1..5).each do |n| %><option value="<%= n %>"><%= n %>★</option><% end %></select></label>
