@@ -15,6 +15,7 @@ Rails.application.routes.draw do
       post :better_copy, on: :member # want a nicer copy of exactly this printing
     end
     resource :want, only: [ :create, :destroy ]
+    resource :review, only: [ :update ] # the book's rating and review, one per book
     # "Not this edition" (docs/CATALOG.md, build step 7)
     resources :edition_changes, path: "editions", only: [ :edit, :update ]
   end

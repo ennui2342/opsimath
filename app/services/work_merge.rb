@@ -7,8 +7,8 @@
 # ISFDB printings are refetched for `keep` by the nightly refresh (its
 # ISBNs have changed).
 class WorkMerge
-  # Rows that simply move.
-  MOVE = [ Reading, Review, CatalogueEvent ].freeze
+  # Rows that simply move. The review is combined (Review.combine): one per book.
+  MOVE = [ Reading, CatalogueEvent ].freeze
   # Rows that move unless `keep` has one with the same key.
   JOIN = { EditionContent => %w[edition_id], WorkContributor => %w[contributor_id role], WorkSeries => %w[series_id],
            WorkGenre => %w[genre_id], WorkSubject => %w[subject_id], WorkTag => %w[tag_id], WorkAward => %w[award_id],
@@ -44,6 +44,7 @@ class WorkMerge
 
   def merge!
     Work.transaction do
+      Review.combine(from: @drop, into: @keep)
       MOVE.each { |model| model.where(work_id: @drop.id).update_all(work_id: @keep.id) }
       JOIN.each { |model, key| join(model, key) }
       Work.connection.exec_update("UPDATE wishlist_items SET work_id = $1 WHERE work_id = $2", "WorkMerge", [ @keep.id, @drop.id ]) # legacy table

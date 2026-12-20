@@ -19,7 +19,7 @@ class WorkRemovalTest < ActiveSupport::TestCase
   test "the book and its editions go; its readings and reviews move to the book kept" do
     edition = @dupe.editions.first
     reading = Reading.create!(work: @dupe, edition:, copy: edition.copies.first, status: "completed")
-    review = Review.create!(work: @dupe, reading:, text: "Visceral.")
+    review = Review.create!(work: @dupe, text: "Visceral.")
 
     WorkRemoval.run(@dupe, move_to: @kept)
 
@@ -38,8 +38,9 @@ class WorkRemovalTest < ActiveSupport::TestCase
 
     assert_raises(WorkRemoval::Refused) { WorkRemoval.run(@dupe) }
 
-    @dupe.reviews.destroy_all
+    @dupe.review.update!(text: nil, rating: 4) # a rating alone goes with the book
     WorkRemoval.run(@dupe)
+    assert_not Review.exists?(work_id: @dupe.id)
     assert Edition.exists?(omnibus.id)
     assert_equal [ @kept ], omnibus.reload.works.to_a
   end

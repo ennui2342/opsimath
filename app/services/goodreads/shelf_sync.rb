@@ -178,12 +178,11 @@ module Goodreads
     end
 
     def attach_review(reading)
-      return false if reading.reviews.exists?
+      review = reading.work.review || reading.work.build_review
+      return false if review.written?
 
-      Review.create!(
-        work: reading.work, reading: reading, text: Reviews::Markdown.from_html(@item.user_review),
-        rating: @item.user_rating, status: "published", channels: [ { "channel" => "goodreads" } ]
-      )
+      review.update!(text: Reviews::Markdown.from_html(@item.user_review), rating: review.rating || @item.user_rating.presence,
+                     status: "published", channels: [ { "channel" => "goodreads" } ])
       true
     end
 

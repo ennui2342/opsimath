@@ -133,10 +133,10 @@ class Recommendations
   def finished_ids = @finished_ids ||= Reading.where(status: "completed").distinct.pluck(:work_id).to_set
   def open_ids = @open_ids ||= Reading.where(status: %w[reading paused]).distinct.pluck(:work_id).to_set
 
-  # {work_id => his latest rating}
+  # {work_id => his rating of the book} — the review's, not any one read's
+  # (a poor audiobook narrator isn't the author's fault, 2026-12-20).
   def ratings
-    @ratings ||= Reading.where(status: "completed").where.not(rating: nil).order(:date_finished)
-                        .pluck(:work_id, :rating).to_h.transform_values(&:to_f)
+    @ratings ||= Review.where(work_id: finished_ids.to_a).where.not(rating: nil).pluck(:work_id, :rating).to_h.transform_values(&:to_f)
   end
 
   def mean = @mean ||= ratings.any? ? ratings.values.sum / ratings.size : 3.5
@@ -189,11 +189,11 @@ class Recommendations
     end
   end
 
-  # His 4–5★ finishes of the last two years: series and subjects, weighted
-  # by how rare each subject is.
+  # Books he rates 4–5★ and finished in the last two years: series and
+  # subjects, weighted by how rare each subject is.
   def loves
-    @loves ||= Reading.where(status: "completed").where("rating >= 4").where("date_finished > ?", @today - (2 * 365))
-                      .distinct.pluck(:work_id)
+    @loves ||= Reading.where(status: "completed").where("date_finished > ?", @today - (2 * 365))
+                      .where(work_id: Review.where("rating >= 4").select(:work_id)).distinct.pluck(:work_id)
   end
 
   def subject_weights

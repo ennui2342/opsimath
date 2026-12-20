@@ -55,7 +55,7 @@ class Want < ApplicationRecord
     placeholder = work
     destroy!
     placeholder.destroy! if placeholder != keep && placeholder.editions.empty? &&
-                            placeholder.readings.empty? && placeholder.reviews.empty?
+                            placeholder.readings.empty? && placeholder.review.nil?
   end
 
   # The work's ISFDB printings that bargain hunting reasons about: physical

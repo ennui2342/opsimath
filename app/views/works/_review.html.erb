@@ -1,0 +1,27 @@
+<%# The book's rating and review — one per book, revised over rereads; the
+    definitive view of it (docs/DATA_MODEL.md, "Review"). Each reading in
+    the history keeps its own rating and notes. The first rated read sets
+    the rating; it's changed here. %>
+<% review = work.review %>
+<% field = "rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:ring-2 focus:ring-green-600 dark:border-gray-700 dark:bg-gray-900" %>
+<% label = "mb-1 block text-xs font-medium uppercase text-gray-500 dark:text-gray-400" %>
+
+<h2 class="mt-8 mb-3 text-xl font-semibold text-gray-900 dark:text-gray-100">Your review</h2>
+<div class="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+  <p class="text-sm text-gray-500 dark:text-gray-400">
+    <% if review&.rating %><span class="font-medium text-gray-900 dark:text-gray-100"><%= "#{review.rating.to_i}★" %></span><% else %>Not rated — the first read you rate sets it<% end %>
+  </p>
+  <% if review&.written? %>
+    <div class="mt-2 text-gray-700 dark:text-gray-300"><%= render(Ui::MarkdownComponent.new(text: review.text)) %></div>
+  <% end %>
+  <details class="mt-3">
+    <summary class="cursor-pointer text-sm text-gray-500 hover:underline dark:text-gray-400"><%= review&.written? ? "Edit the review" : "Write a review" %></summary>
+    <%= form_with url: work_review_path(work), method: :patch, scope: :review, class: "mt-3 space-y-3" do |f| %>
+      <label class="block text-sm"><span class="<%= label %>">Rating of the book</span>
+        <%= f.select :rating, [ [ "–", "" ] ] + (1..5).map { |n| [ "#{n}★", n ] }, { selected: review&.rating&.to_i }, class: field %></label>
+      <label class="block text-sm"><span class="<%= label %>">Review (Markdown, optional)</span>
+        <%= f.text_area :text, value: review&.text, rows: 8, class: "w-full #{field}" %></label>
+      <%= f.submit "Save review", class: primary %>
+    <% end %>
+  </details>
+</div>

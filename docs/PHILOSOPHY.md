@@ -137,13 +137,21 @@ tracker has an open issue for exactly this), not invented complexity.
 
 So: every read-through is its own row, forever. "Have I read this" is a
 derived query (does at least one reading exist), not a stored field.
+Each reading's rating is of that read — a reread, or a poor audiobook
+narrator, rates the experience. What Mark thinks of the *book* is its
+review's rating (principle 5).
 
 ### 5. A published review is not the same thing as a private reading note
 
 Reviews published as scifipraxis are curated, dated, cross-posted content
 — a different thing from private notes jotted while reading. They're
-modeled as their own entity, linked to (but independent of) a specific
-reading. **Scope for now**: text, rating, and a publish date live as real
+modeled as their own entity. **A review is of the book, not of a
+reading** (Mark, 2026-12-20): one per work, revised over rereads, holding
+the book's definitive rating, with or without text. The readings keep
+their own ratings and private notes — "2★, the narrator was terrible"
+belongs to that read, and doesn't move the book's rating or, through it,
+the recommendations. A review was first linked to the reading that
+prompted it; nothing used the link, so it went. **Scope for now**: text, rating, and a publish date live as real
 columns; *which channels it went out to and when* (Instagram post, Goodreads
 review, website) is deliberately left as a flexible field rather than a
 fully normalized per-channel table until real usage shows the actual
@@ -862,6 +870,22 @@ rather than new ones:
   "only commit when explicitly requested." Still every commit is visible
   and reviewable after the fact; this just removes the per-commit
   approval step now that there's code, not just docs, being produced.
+
+### 22. The data is true: store the decision, don't derive it when read
+
+When a rule decides a fact — the book's rating is its first rated
+read's; a work's title follows its edition's ISFDB title record — apply
+the rule once, when the event happens, and store the result. Don't leave
+the stored data incomplete and have every reader carry a fallback
+("the review's rating, else the latest read's"). Then the database
+answers questions on its own: a query, another screen, the phone app or
+a later session can trust a column without knowing the algorithm behind
+it, and Mark's override is just an edit to that column. When a rule is
+added or changed, the existing rows are brought into line as part of the
+same change (`rake reviews:rate_books`, the relink cascade backfills),
+never left for a fallback or a "fix it later" queue (Mark, 2026-12-20).
+"Have I read this" (principle 4) stays a query: it's a count of facts
+already stored, not a decision.
 
 ## Considered and explicitly not adopted
 

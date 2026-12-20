@@ -11,20 +11,52 @@ class CatalogueActionsTest < ActionDispatch::IntegrationTest
     sign_in_as users(:one)
   end
 
-  test "start reading, then finish with a rating and a draft review" do
+  test "start reading, then finish with a rating and notes: the first rated read rates the book" do
     post work_readings_url(@work), params: { reading: { edition_id: @edition.id, date_started: "2026-11-01", source: "owned_copy" } }
     reading = @work.readings.sole
     assert_equal [ "reading", Date.new(2026, 11, 1) ], [ reading.status, reading.date_started ]
 
-    patch work_reading_url(@work, reading), params: { reading: { status: "completed", date_finished: "2026-11-03", rating: "4" },
-                                                      review: { text: "Still **sharp**." } }
+    get work_url(@work)
+    assert_select "p", text: /As your first rating, it becomes the book's too/
+    patch work_reading_url(@work, reading), params: { reading: { status: "completed", date_finished: "2026-11-03", rating: "4", private_notes: "Still sharp." } }
 
     assert_redirected_to work_path(@work)
     assert_equal "Finished.", flash[:notice]
     reading.reload
-    assert_equal [ "completed", Date.new(2026, 11, 3), 4 ], [ reading.status, reading.date_finished, reading.rating.to_i ]
-    review = @work.reviews.sole
-    assert_equal [ "Still **sharp**.", "draft", reading, 4 ], [ review.text, review.status, review.reading, review.rating.to_i ]
+    assert_equal [ "completed", Date.new(2026, 11, 3), 4, "Still sharp." ], [ reading.status, reading.date_finished, reading.rating.to_i, reading.private_notes ]
+    review = @work.reload.review
+    assert_equal [ 4, nil ], [ review.rating.to_i, review.text ]
+  end
+
+  test "a reread's rating is that read's: the book keeps its rating until the review is changed (Jade City, 2026-12-20)" do
+    first = @work.readings.create!(edition: @edition, status: "completed", date_finished: Date.new(2025, 5, 27), rating: 3)
+    assert_equal 3, @work.reload.review.rating.to_i
+    reread = @work.readings.create!(edition: @edition, status: "reading", date_started: Date.new(2026, 9, 30))
+
+    get work_url(@work)
+    assert_select "p", text: /The book stays 3★/
+    patch work_reading_url(@work, reread), params: { reading: { status: "completed", date_finished: "2026-11-13", rating: "2", private_notes: "The narrator." } }
+    assert_equal [ 3, 2 ], [ first.reload.rating.to_i, reread.reload.rating.to_i ]
+    assert_equal 3, @work.reload.review.rating.to_i
+
+    patch work_review_url(@work), params: { review: { rating: "2", text: "  Less than I remembered.  " } }
+    assert_redirected_to work_path(@work)
+    review = @work.reload.review
+    assert_equal [ 2, "Less than I remembered." ], [ review.rating.to_i, review.text ]
+    assert_equal 1, Review.where(work: @work).count
+    follow_redirect!
+    assert_select "h2", text: "Your review"
+    assert_select "p", text: "Less than I remembered."
+
+    patch work_review_url(@work), params: { review: { rating: "2", text: "" } }
+    assert_nil @work.reload.review.text # back to a rating alone
+  end
+
+  test "a review can be written for a book with no rated read" do
+    get work_url(@work)
+    assert_select "p", text: /Not rated/
+    patch work_review_url(@work), params: { review: { rating: "", text: "Cyberspace." } }
+    assert_equal [ nil, "Cyberspace." ], [ @work.reload.review.rating, @work.review.text ]
   end
 
   test "remove takes a book off currently reading, back to read if it had been read before" do
@@ -55,9 +87,9 @@ class CatalogueActionsTest < ActionDispatch::IntegrationTest
     assert_match(/before the start date/, flash[:alert])
   end
 
-  test "a past reading can be corrected, or deleted — its review stays" do
+  test "a past reading can be corrected, or deleted — the book's review stays" do
     reading = @work.readings.create!(edition: @edition, status: "completed", date_finished: Date.new(2020, 1, 1), rating: 3)
-    review = Review.create!(work: @work, reading:, text: "Hm.", status: "published")
+    review = @work.reload.review
 
     patch work_reading_url(@work, reading), params: { reading: { rating: "5", date_finished: "2021-02-02" } }
     assert_equal [ 5, Date.new(2021, 2, 2) ], [ reading.reload.rating.to_i, reading.date_finished ]
@@ -65,7 +97,7 @@ class CatalogueActionsTest < ActionDispatch::IntegrationTest
 
     delete work_reading_url(@work, reading)
     assert_not Reading.exists?(reading.id)
-    assert_nil review.reload.reading_id
+    assert_equal 3, review.reload.rating.to_i # correcting the read didn't change the book's rating
   end
 
   test "an edition's status and purchase details: sold, then not mine (read elsewhere), then owned again" do
@@ -165,12 +197,12 @@ class CatalogueActionsTest < ActionDispatch::IntegrationTest
     dupe = Edition.create!(publisher: "Ace")
     EditionContent.create!(work: @work, edition: dupe)
     reading = Reading.create!(work: @work, edition: dupe, status: "completed", source: "library", date_finished: Date.new(2025, 1, 1))
-    review = Review.create!(work: @work, reading:, text: "Fine.", status: "draft")
+    review = Review.create!(work: @work, text: "Fine.", status: "draft")
 
     delete work_edition_url(@work, dupe), params: { move_to: "delete" }
 
     assert_not Reading.exists?(reading.id)
-    assert_equal [ @work, nil ], [ review.reload.work, review.reading ]
+    assert_equal @work, review.reload.work
   end
 
   test "editions list owned first, then newest to the catalogue first" do

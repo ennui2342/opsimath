@@ -17,11 +17,15 @@
       <%= f.hidden_field :status, value: "completed" %>
       <div class="flex flex-wrap items-end gap-3">
         <label class="text-sm"><span class="<%= label %>">Finished</span><%= f.date_field :date_finished, value: Date.current, class: field %></label>
-        <label class="text-sm"><span class="<%= label %>">Rating</span>
+        <label class="text-sm"><span class="<%= label %>">Rating of this read</span>
           <%= f.select :rating, [ [ "–", "" ] ] + (1..5).map { |n| [ "#{n}★", n ] }, {}, class: field %></label>
       </div>
-      <label class="block text-sm"><span class="<%= label %>">Review (Markdown, optional — saved as a draft)</span>
-        <textarea name="review[text]" rows="4" class="w-full <%= field %>"></textarea></label>
+      <label class="block text-sm"><span class="<%= label %>">Notes on this read (private, optional)</span>
+        <%= f.text_area :private_notes, rows: 3, class: "w-full #{field}" %></label>
+      <p class="text-xs text-gray-500 dark:text-gray-400">
+        The rating is of this read.
+        <%= work.review&.rating ? "The book stays #{work.review.rating.to_i}★ — change that under Your review." : "As your first rating, it becomes the book's too." %>
+      </p>
       <%= f.submit "Finished", class: primary %>
     <% end %>
 

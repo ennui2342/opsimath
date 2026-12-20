@@ -351,8 +351,10 @@ module Goodreads
       review_text = row["My Review"].presence
       return unless review_text
 
-      Review.create!(
-        work: reading.work, reading: reading, text: Reviews::Markdown.from_html(review_text), rating: rating,
+      # One review per book: the rated read above may already have made
+      # it, rating only (Reading#rate_the_book).
+      (reading.work.review || reading.work.build_review).update!(
+        text: Reviews::Markdown.from_html(review_text), rating: rating || reading.work.review&.rating,
         status: "published", channels: [ { "channel" => "goodreads" } ]
       )
     end

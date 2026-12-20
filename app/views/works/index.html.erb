@@ -36,7 +36,8 @@
     </p>
   <% end %>
 
-  <%# In the Reading and Read views, when each was started and finished. %>
+  <%# In the Reading and Read views, when each was started and finished;
+      in Read, the book's rating (its review's, not the last read's). %>
   <% detail = case @filter
               when "reading"
                 lambda do |w|
@@ -46,7 +47,7 @@
               when "read"
                 lambda do |w|
                   r = w.readings.select(&:completed?).max_by { |x| x.date_finished || Date.new(1) }
-                  r&.date_finished && [ "Finished #{r.date_finished.to_fs(:long)}", ("#{r.rating.to_i}★" if r.rating) ].compact.join(" · ")
+                  r&.date_finished && [ "Finished #{r.date_finished.to_fs(:long)}", ("#{w.review.rating.to_i}★" if w.review&.rating) ].compact.join(" · ")
                 end
               end %>
   <%# In the Reading view, only the edition being read: Black Man's
