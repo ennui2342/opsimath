@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_20_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -278,6 +278,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_140000) do
     t.bigint "variant_of_edition_id"
     t.string "publish_date"
     t.string "cover_artist"
+    t.string "narrator"
     t.index ["variant_of_edition_id"], name: "index_editions_on_variant_of_edition_id"
   end
 

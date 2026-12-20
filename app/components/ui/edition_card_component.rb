@@ -100,9 +100,12 @@ module Ui
 
     def artist = @edition.cover_artist.presence
 
+    # An audiobook's reader, beside the cover artist (pocket.js twin).
+    def narrator = @edition.narrator.presence&.then { |n| "read by #{n}" }
+
     # The muted line under the lozenges — format, plus the cover artist
     # when ISFDB credits one (edition-level data; Goodreads never has it).
-    def detail_line = [ format_line, artist ].compact_blank.join(" · ")
+    def detail_line = [ format_line, artist, narrator ].compact_blank.join(" · ")
 
     # The lozenge row: ownership (Owned/Replaced/…) and reading status
     # (Reading/Read/DNF/TBR), independent of each other — a library read

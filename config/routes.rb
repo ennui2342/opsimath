@@ -97,6 +97,7 @@ Rails.application.routes.draw do
   resources :editions, only: [] do
     resource :metadata, only: [ :show, :update ], controller: "edition_metadata" do
       patch :title # the book's title, Mark's choice (the cog's Title section)
+      patch :narrator # an audiobook's reader, set by hand
     end
   end
 

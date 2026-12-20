@@ -27,6 +27,11 @@ module Ui
       assert_equal "Hardcover", card(Edition.new(format: "hardcover")).detail_line
     end
 
+    test "an audiobook's narrator joins the detail line: read by …" do
+      edition = Edition.new(format: "audiobook", cover_artist: "Sasha Vinogradova", narrator: "Andrew Kishino")
+      assert_equal "Audiobook · Sasha Vinogradova · read by Andrew Kishino", card(edition).detail_line
+    end
+
     test "renders the identifier footer in canonical order, linking only ISFDB and Goodreads" do
       edition = Edition.create!(format: "paperback")
       EditionIdentifier.create!(edition:, id_type: "goodreads", value: "678")

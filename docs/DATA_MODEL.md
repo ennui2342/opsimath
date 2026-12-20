@@ -134,6 +134,7 @@ A specific printing/format, containing one or more works.
 | `language` | |
 | `cover_image` | an Active Storage attachment, not a bare URL — the image is downloaded and kept, not hotlinked. Consistent with `EnrichmentRecord`'s "keep what was fetched" ethos (principle 10): an ISFDB/OpenLibrary/Wikidata cover URL can and does go stale or disappear over time, and re-fetching later isn't guaranteed to find the same image again |
 | `cover_artist` | free text, `"First, Second"` joined when ISFDB credits more than one. ISFDB-only — genuinely edition-level data (cover art is credited per publication, via ISFDB's own `pub_content`/`COVERART`-title/`canonical_author` chain, confirmed live against the mirror 2026-09-04), unlike everything else `Enrichment::IsfdbEditionEnricher` derives from the title record. Goodreads never proposes it. The `variant_of_edition_id` note above anticipated this column before it existed |
+| `narrator` | free text, an audiobook's reader (Jade City's audiobook, 2026-12-20). Like `cover_artist` a plain column, not an `EDITION_CONTRIBUTOR` row: one path to the fact. No source supplies it — ISFDB and Open Library rarely credit readers — so Mark types it in the edition's cog. Shown on the edition card's detail line ("read by …") and its pocket twin |
 | `description` | edition-specific blurb/jacket copy, if it differs from the work's |
 | `field_sources` | optional map, same pattern as `Work.field_sources` |
 
@@ -265,7 +266,9 @@ Credited via **two** join tables rather than one, on purpose:
   cover artist (differs by printing — this is *the* thing to get right for
   SF paperback collecting, where cover art is often the reason a specific
   printing is wanted), narrator (audiobook editions only),
-  introduction/foreword author.
+  introduction/foreword author. In practice the cover artist and the
+  narrator became plain columns on `Edition` (`cover_artist`,
+  `narrator`), each still the one path to its fact.
 
 Librarium put all of these on the work-level `book_contributors` table
 *and separately* carried a redundant `narrator`/`narrator_contributor_id`

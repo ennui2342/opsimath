@@ -79,7 +79,7 @@ entries      id ("work:<id>" | "wishlist:<id>"), kind, title, subtitle,
                                         --   nothing's been matched yet)
 editions     entry_id, format, format_detail, publisher, year,
              page_count, disposition, cover_artist, reading_status,
-             isbn10, isbn13, isfdb, goodreads, thumb, sale
+             isbn10, isbn13, isfdb, goodreads, thumb, sale, narrator
                                      -- kind='work' only; every edition of the work a Copy has
                                      -- passed through (owned + retired: replaced/sold/…); 1..n
                                      -- disposition: drives the ownership lozenge (owned first)
@@ -89,6 +89,8 @@ editions     entry_id, format, format_detail, publisher, year,
                                      -- sale: "On eBay £7.99" / "Sold £7.99" / "Spare …", the web card's
                                      --   words (SaleItem.edition_label); null when none (2026-12-15).
                                      --   A snapshot from before it has no column: read without it
+                                     -- narrator: an audiobook's reader, "read by …" on the card's
+                                     --   detail line (2026-12-20); older snapshots lack it, as with sale
 isbn_index   isbn13, entry_id, edition_id   -- every ISBN form folded to 13
 meta         version, generated_at
 ```

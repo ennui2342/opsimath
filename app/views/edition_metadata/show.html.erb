@@ -23,6 +23,15 @@
     <h1 class="mb-4 text-2xl font-bold text-gray-900 dark:text-gray-100">Edition #<%= @edition.id %></h1>
   <% end %>
 
+  <%# An audiobook's reader — typed in, as no source supplies it. %>
+  <% if @edition.format == "audiobook" || @edition.narrator.present? %>
+    <%= form_with url: narrator_edition_metadata_path(@edition), method: :patch, class: "mb-6 rounded-lg border border-gray-200 p-4 text-sm dark:border-gray-700" do %>
+      <label class="block"><span class="mb-2 block font-medium text-gray-900 dark:text-gray-100">Narrator</span>
+        <input type="text" name="narrator" value="<%= @edition.narrator %>" placeholder="Who reads it" class="w-full rounded-md border border-gray-300 px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"></label>
+      <button type="submit" class="mt-3 rounded-md bg-gray-200 px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">Set narrator</button>
+    <% end %>
+  <% end %>
+
   <% if @cards[:sources].empty? %>
     <p class="mb-6 rounded-lg border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400">
       No other sources on file for this edition yet.
