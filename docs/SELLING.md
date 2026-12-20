@@ -182,6 +182,14 @@ he knows what his wrap adds). Drafts, to publish from the app instead,
 need eBay's Listing API, a limited release for approved developers
 (2026-12-18).
 
+Above a price, eBay switches an API listing to Simple Delivery by
+itself, so only the cheaper ones need switching by hand. Neuromancer
+(£20.99, 2026-12-18), The Pastel City (£23.99) and A Storm of Wings
+(£27.99, both 2026-12-20) all came up on Simple Delivery untouched;
+The Burning Dark (£7.99) and the books under it needed switching. The
+threshold is somewhere between £7.99 and £20.99, probably £20; a book
+listed in that range will show where.
+
 ### 6. Review and list
 
 A review screen, a batch at a time: photos, printing, grade, description,
