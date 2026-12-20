@@ -66,7 +66,11 @@ book at once. Everything after this runs in the background.
 ### 3. Grade and describe (Claude)
 
 Claude looks at the photos and returns:
-- eBay's condition: Like New, Very Good, Good or Acceptable;
+- eBay's condition: Like New, Very Good, Good or Acceptable — and where
+  the copy sits within it: worse than most at that grade (Good−), typical,
+  or better (Good+), with a few words of why. The four grades are too
+  coarse to price a faded spine or a sunned strip of cover (Mark,
+  2026-12-20); a fault bad enough for more than a minus drops the grade;
 - what each photo shows, first, so the rest is read from the right
   photo: an inside cover is placed by which way it opens (an American
   paperback's barcode is often inside the *front* cover — Fearless,
@@ -84,6 +88,23 @@ Claude looks at the photos and returns:
 Mark edits either if he disagrees. His corrections are kept, to tune
 what Claude is told.
 
+Claude won't see everything: The Pastel City's sunned strip across the
+back and A Storm of Wings' faded spine were missed (2026-12-20), and
+chasing every such case in the prompt never ends. So on the review page,
+before listing, **saving a changed fault list reassesses the book**: in
+the background, Claude looks at the photos again with his list as
+complete and correct (taken as given, not added to or reworded), grades
+and places it within the grade again, and rewrites the description with
+every fault in it; then it's priced again from the comparables already
+found. Whatever he changed himself in the same save (the grade, the
+description, the price) stands. While it runs, the book page says so and
+refreshes itself, the list says "being reassessed…", and it can't be
+listed. The first reading stays in `reading`, the reassessment beside it
+(`reading["reassessed"]`). A grade changed alone is priced again at
+once, with no second look. Tried on those two books before building
+it: The Pastel City went from Good (£26.99) to Acceptable (£19.99), A
+Storm of Wings from Good (£31.49) to Good− (£27.99).
+
 ### 4. Price (the slow part, made quick)
 
 eBay doesn't give ordinary developers sold prices (its sold-price API is
@@ -92,7 +113,9 @@ shown beside it so Mark can judge:
 
 - **Comparable listings of the same printing**, found the way bargain
   hunting finds them (ISBN, title and author, then the printing matcher
-  and cover comparison), adjusted for condition.
+  and cover comparison), adjusted for condition: by grade, then 10% under
+  for a minus within it, 5% over for a plus, as the evidence shows ("Priced
+  as Good− (10% under a typical copy: faded spine)").
 - **Listings that went early:** the sweep records when each listing is
   first and last seen; a Buy It Now listing gone well before its end has
   usually sold. Every sale book is swept nightly, so this grows into

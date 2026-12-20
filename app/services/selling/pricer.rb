@@ -9,6 +9,9 @@ module Selling
   # when there are at least SAME_ENOUGH of them; otherwise any copy of the
   # book does.
   #
+  # Condition is the grade and the step within it (Good−, Good+): a copy
+  # worse than most at its grade is priced 10% under, better 5% over.
+  #
   # Mark's own sales of the same printing within OWN_WITHIN — what a buyer
   # actually paid him, adjusted for condition as the listings are — lift
   # the start towards them, as far as the listings' median (one lucky
@@ -24,6 +27,9 @@ module Selling
     CONDITION_FACTORS = { "Brand New" => 1.2, "New" => 1.2, "Like New" => 1.05, "Very Good" => 1.0, "Good" => 0.85,
                           "Acceptable" => 0.65, "Used" => 0.9, "Pre-owned" => 0.9 }.freeze
     OURS = { "like_new" => 1.05, "very_good" => 1.0, "good" => 0.85, "acceptable" => 0.65 }.freeze
+    # Within the grade: a copy worse or better than most at it (Good−, Good+;
+    # Mark, 2026-12-20). A fault bad enough for more drops it a grade instead.
+    STEPS = { "minus" => 0.9, "plus" => 1.05 }.freeze
 
     Price = Struct.new(:start, :floor, :evidence, keyword_init: true)
 
@@ -51,7 +57,8 @@ module Selling
       floor = [ charm(start * @settings.floor_percent / 100), @settings.minimum_pence ].max
       Price.new(start:, floor: [ floor, start ].min, evidence: {
         "basis" => basis, "asking" => asking, "quick" => quick, "same_printing" => same.size, "copies" => listings.size,
-        "target_total" => total, "own" => own, "computed_at" => Time.current.iso8601
+        "target_total" => total, "own" => own, "grade" => item.grade, "step" => item.condition_step,
+        "step_reason" => item.condition_reason.presence, "computed_at" => Time.current.iso8601
       })
     end
 
@@ -63,7 +70,7 @@ module Selling
       SaleItem.where(status: %w[sold posted], provider: item.provider, provider_id: item.provider_id.to_s)
               .where.not(id: item.id).where(sold_at: OWN_WITHIN.ago..).where.not(sold_price: nil).order(sold_at: :desc).map do |s|
         theirs = sold_condition(s)
-        { "price" => (s.sold_price * OURS.fetch(item.condition.to_s, 0.9) / OURS.fetch(theirs)).round, "paid" => s.sold_price,
+        { "price" => (s.sold_price * ours(item) / OURS.fetch(theirs)).round, "paid" => s.sold_price,
           "sold_at" => s.sold_at.to_date.iso8601, "condition" => theirs, "quick" => !!(s.listed_at && s.sold_at - s.listed_at <= QUICK) }
       end
     end
@@ -91,8 +98,11 @@ module Selling
     def adjusted(listing, item)
       total = listing.total or return
       theirs = CONDITION_FACTORS.fetch(listing.condition.to_s, 0.9)
-      (total * OURS.fetch(item.condition.to_s, 0.9) / theirs).round
+      (total * ours(item) / theirs).round
     end
+
+    # This copy against a Very Good one: its grade, and the step within it.
+    def ours(item) = OURS.fetch(item.condition.to_s, 0.9) * STEPS.fetch(item.condition_step.to_s, 1.0)
 
     def quartile(sorted) = sorted[(sorted.size - 1) / 4]
 
