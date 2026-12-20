@@ -1,0 +1,17 @@
+<% content_for :title, @name %>
+
+<div class="w-full max-w-5xl">
+  <p class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Narrator</p>
+  <h1 class="text-3xl font-bold text-gray-900 dark:text-gray-100"><%= @name %></h1>
+  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400"><%= pluralize(@editions.size, "audiobook") %> in your catalogue</p>
+
+  <% if @editions.empty? %>
+    <p class="mt-6 text-sm text-gray-500 dark:text-gray-400">None in your catalogue.</p>
+  <% else %>
+    <div class="mt-6 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+      <% @editions.each do |edition| %>
+        <%= render Ui::EditionCardComponent.new(edition:, size: :tile) %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

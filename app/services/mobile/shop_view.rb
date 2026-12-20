@@ -36,7 +36,7 @@ module Mobile
                             :isbns, keyword_init: true)
     Edition = Struct.new(
       :id, :format, :format_detail, :publisher, :year, :page_count, :disposition,
-      :cover_artist, :reading_status, :sale,
+      :cover_artist, :reading_status, :sale, :narrator,
       :isbn10, :isbn13, :isfdb, :goodreads, :has_cover,
       keyword_init: true
     )
@@ -165,6 +165,7 @@ module Mobile
         cover_artist: edition.cover_artist.presence,
         reading_status: reading_status_of(edition, work),
         sale: SaleItem.edition_label(edition),
+        narrator: edition.narrator.presence,
         isbn10: ids["isbn10"],
         isbn13: ids["isbn13"],
         isfdb: ids["isfdb"],

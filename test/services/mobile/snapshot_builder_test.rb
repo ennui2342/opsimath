@@ -63,6 +63,11 @@ module Mobile
       assert_nil editions.first["goodreads"]
     end
 
+    test "an audiobook's narrator is in its edition row, for the pocket card's detail line" do
+      @edition.update!(format: "audiobook", narrator: "Andrew Kishino")
+      assert_equal "Andrew Kishino", build_and_open.execute("SELECT narrator FROM editions").first["narrator"]
+    end
+
     test "a retired edition is exported as a card and indexed against its own edition_id" do
       retired = Edition.create!(publisher: "Grafton UK")
       EditionContent.create!(work: @work, edition: retired)

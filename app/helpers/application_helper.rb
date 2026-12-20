@@ -29,6 +29,9 @@ module ApplicationHelper
     safe_join(names.map { |n| link_to(n, artist_path(name: n), class: "hover:underline", **link_options) }, ", ")
   end
 
+  # An audiobook's narrator, linked to the editions they read (NarratorsController).
+  def narrator_link(name, **link_options) = link_to(name, narrator_path(name:), class: "hover:underline", **link_options)
+
   # Where the review screen's actions go: the queue (optionally one kind),
   # or back to the book page it was opened from.
   def decision_params(kind_filter) = { kind: kind_filter, work_id: params[:work_id] }.compact

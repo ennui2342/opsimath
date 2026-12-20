@@ -25,6 +25,16 @@ class EditionMetadataController < ApplicationController
     redirect_to work_path(work), notice: "Title set: “#{chosen}”."
   end
 
+  # An audiobook's narrator, typed in: no source supplies it (2026-12-20).
+  # Blank clears it.
+  def narrator
+    name = params[:narrator].to_s.squish.presence
+    @edition.update!(narrator: name)
+    work = @edition.works.first
+    CatalogueEvent.record(kind: "edited", work:, summary: "#{work&.title || "Edition ##{@edition.id}"}: narrator #{name ? "set to #{name}" : 'cleared'}")
+    redirect_to (work ? work_path(work) : edition_metadata_path(@edition)), notice: name ? "Narrator: #{name}." : "Narrator cleared."
+  end
+
   def update
     applied = Enrichment::EditionMetadataResolver.apply(@edition, picks: params[:field_picks])
     redirect_to (@edition.works.first ? work_path(@edition.works.first) : root_path), notice: update_notice(applied)

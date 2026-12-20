@@ -147,12 +147,15 @@
   }
 
   // --- queries -------------------------------------------------------
-  // `sale` (on eBay / sold, 2026-12-15) isn't in a snapshot built before it:
-  // read without it from one of those until the next sync.
+  // `sale` (on eBay / sold, 2026-12-15) and `narrator` (2026-12-20) aren't
+  // in a snapshot built before them: read without them from one of those
+  // until the next sync.
   function editionsOf(entryId) {
     const cols = "id, format, format_detail, publisher, year, page_count, disposition, cover_artist, reading_status, isbn10, isbn13, isfdb, goodreads, thumb";
     let es;
-    try { es = db.prepare(`SELECT ${cols}, sale FROM editions WHERE entry_id = ?`); } catch (e) { es = db.prepare(`SELECT ${cols} FROM editions WHERE entry_id = ?`); }
+    for (const extra of [", sale, narrator", ", sale", ""]) {
+      try { es = db.prepare(`SELECT ${cols}${extra} FROM editions WHERE entry_id = ?`); break; } catch (e) { es = null; }
+    }
     es.bind([entryId]);
     const out = [];
     while (es.step()) out.push(es.getAsObject());
@@ -342,7 +345,7 @@
     const publisherLine = [e.publisher, e.year, e.page_count ? e.page_count + " pages" : null].filter(Boolean).join(" · ");
     const formatText = humanize(e.format_detail || e.format) || "Edition";
     const headline = publisherLine || formatText;
-    const detail = [formatText, e.cover_artist].filter(Boolean).join(" · ");
+    const detail = [formatText, e.cover_artist, e.narrator ? "read by " + e.narrator : null].filter(Boolean).join(" · ");
     // A copy on eBay or sold there: SaleItem.edition_label's words, as on
     // the web card — whose "Sold £7.99" says what a SOLD pill would.
     const salePill = e.sale ? ["other", e.sale.toUpperCase()] : null;
