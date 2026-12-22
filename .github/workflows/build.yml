@@ -7,7 +7,7 @@ name: Build and push image
 # Also started by hand (workflow_dispatch) by the Dependabot merge sweep, after
 # it has watched CI pass on master: a CI run the sweep starts with GITHUB_TOKEN
 # never fires workflow_run, so the sweep has to start the build itself.
-# Also follows CI's weekly scheduled run (ci.yml): that build ignores the layer
+# Also follows CI's weekly patch rebuild run (ci.yml's patch_rebuild input): that build ignores the layer
 # cache (no-cache), so the image gets current OS and Python security packages
 # even when nothing in the repo changed. cache-to still writes, refreshing it.
 on:
@@ -30,7 +30,7 @@ jobs:
   tag:
     # CI passed for a push (or a by-hand CI run), or the build was started by hand on master
     # (a by-hand build from another branch would push a higher tag that Flux would deploy).
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event.workflow_run.conclusion == 'success' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event.workflow_run.event))
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event.workflow_run.conclusion == 'success' && contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -98,7 +98,7 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ needs.tag.outputs.tag }}
-          no-cache: ${{ github.event.workflow_run.event == 'schedule' }}
+          no-cache: ${{ github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.display_title == 'Weekly patch rebuild' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -144,7 +144,7 @@ jobs:
           tags: |
             ${{ env.COVER_COMPARE_IMAGE }}:latest
             ${{ env.COVER_COMPARE_IMAGE }}:${{ needs.tag.outputs.tag }}
-          no-cache: ${{ github.event.workflow_run.event == 'schedule' }}
+          no-cache: ${{ github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.display_title == 'Weekly patch rebuild' }}
           cache-from: type=gha,scope=cover-compare
           cache-to: type=gha,mode=max,scope=cover-compare
 
@@ -154,7 +154,7 @@ jobs:
   # outcome and reports success only if all build jobs succeeded.
   notify:
     needs: [tag, build, build-cover-compare]
-    if: always() && needs.tag.outputs.superseded != 'true' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event.workflow_run.event))
+    if: always() && needs.tag.outputs.superseded != 'true' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -172,7 +172,7 @@ jobs:
           CI_URL: ${{ github.event.workflow_run.html_url }}
           CI_PASSED: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
-          SCHEDULED: ${{ github.event.workflow_run.event == 'schedule' }}
+          REBUILD: ${{ github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.display_title == 'Weekly patch rebuild' }}
         run: |
           if [ -z "$DISCORD_WEBHOOK" ]; then
             echo "DISCORD_WEBHOOK not set — skipping notification"
@@ -184,7 +184,7 @@ jobs:
           # 'Deploy-Note:' (global Claude Code instructions). Best effort: if the
           # lookups fail, the notice is sent without it.
           ABOUT=""
-          if [ "$SCHEDULED" = "true" ]; then
+          if [ "$REBUILD" = "true" ]; then
             # Same code as last week; the latest commit isn't what this deploy is about.
             ABOUT=$(printf '🗓️ Weekly patch rebuild: same code, current security fixes\n📝 opsimath is rebuilt every Wednesday with current security fixes')
           elif [ -n "$GH_TOKEN" ] && [ -n "$SHA" ]; then
