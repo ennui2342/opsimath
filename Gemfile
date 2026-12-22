@@ -5,7 +5,7 @@ gem "rails", "~> 8.1.3"
 # The modern asset pipeline for Rails [https://github.com/rails/propshaft]
 gem "propshaft"
 # Use postgresql as the database for Active Record
-gem "pg", "~> 1.1"
+gem "pg", "~> 1.7"
 # Use the Puma web server [https://github.com/puma/puma]
 gem "puma", ">= 5.0"
 # Use JavaScript with ESM import maps [https://github.com/rails/importmap-rails]
@@ -40,7 +40,7 @@ gem "bootsnap", require: false
 gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 2.0", ">= 2.0.3"
+gem "image_processing", "~> 2.3"
 # image_processing 2.x no longer pulls in its backend; Active Storage variants use vips.
 # Loaded on demand (as 1.x did), so booting the app needs no libvips (CI's scan_js runner has none).
 gem "ruby-vips", "~> 2.2", require: false
