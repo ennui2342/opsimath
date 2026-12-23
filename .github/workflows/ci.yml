@@ -1,21 +1,26 @@
 name: CI
 
+# build.yml recognises the weekly patch rebuild by this name; empty means GitHub's default.
+run-name: ${{ inputs.patch_rebuild && 'Weekly patch rebuild' || '' }}
+
 on:
   pull_request:
   push:
     branches: [ master ]
   # The Dependabot merge sweep (dependabot.yml) starts this on master after merging,
   # since a merge by GITHUB_TOKEN triggers no workflows; success then builds.
+  # `patch_rebuild` is the weekly patch rebuild (k8s SECURITY.md "Who updates what",
+  # SCHEDULE.md): the same code, built by build.yml after this passes, with
+  # no layer cache, so the image picks up current OS
+  # security fixes. The Mac's github-schedule pipeline (ennui2342/agents) starts it on
+  # Wednesdays at 12:35 UK. It isn't a `schedule:` here because GitHub ran those
+  # hours late, which could deploy at night (k8s tm 86ee76bc).
   workflow_dispatch:
-  # Weekly patch rebuild (k8s SECURITY.md "Who updates what", tm 8b90f956):
-  # Wednesdays 11:00 UTC, inside the weekday 10:00-15:00 UK deploy window and
-  # the day after Dependabot's Tuesday run. CI runs the tests on master, then
-  # build.yml rebuilds both images without the layer cache, so the apt/pip
-  # layers pick up the week's Debian and Python security fixes with the same
-  # code. GitHub disables schedules after 60 days without a commit; the
-  # cluster's cve-scanner would then show the image going stale.
-  schedule:
-    - cron: "0 11 * * 3"
+    inputs:
+      patch_rebuild:
+        description: "Weekly patch rebuild: same code, no layer cache"
+        type: boolean
+        default: false
 
 jobs:
   scan_ruby:
