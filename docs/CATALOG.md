@@ -889,7 +889,7 @@ new one, with ISFDB's number (0 = unnumbered). It adds memberships and
 fills empty positions, never changes or removes either. Not matched by the
 series a book's siblings are in — ISFDB's sub-series (Rincewind within
 Discworld) would mis-tie a Goodreads series. Runs for a book just added
-(BookAddedJob), and nightly over the whole catalogue after the 02:40
+(BookAddedJob) or just wanted (WantPrintingsJob, since 2026-12-25), and nightly over the whole catalogue after the 02:40
 printing refresh (Mark approved the dry run, 2026-11-09: 443 books, 96
 into existing series, 347 into 242 new ones). A series also matches by a
 near name — one holding the other word for word ("Confluence" / "The
@@ -913,7 +913,8 @@ or wants — never in bulk: ISFDB is volunteer-run.
 of first publication, as a book added from ISFDB gets — library practice's
 preferred title of the work; an edition printed under another title says
 so on its card ("as Voyage to Venus"), and a replaced title stays as an
-alternate title, which search covers. Each linked book's main title and
+alternate title, which search covers and the book page lists with ISFDB's
+variants ("Also titled …", 2026-12-25), so a match on one explains itself. Each linked book's main title and
 variants come from isfdb-adapter `/titles/:id` (Isfdb::MainTitles,
 nightly, monthly per book). TitleCleanup sorts differences into brackets,
 cosmetic, variant (one of its variant titles), reworded (shares words)
