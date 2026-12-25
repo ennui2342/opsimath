@@ -215,6 +215,20 @@ class CatalogueActionsTest < ActionDispatch::IntegrationTest
     assert_equal [ newer, @edition, sold ], @work.reload.editions_in_order
   end
 
+  test "the book page lists the other titles search finds it by, all but a few folded" do
+    get work_url(@work)
+    assert_select "[data-other-titles]", 0
+
+    @work.work_alternate_titles.create!(title: "Neuromancer (Sprawl)")
+    get work_url(@work)
+    assert_select "[data-other-titles]", text: "Also titled “Neuromancer (Sprawl)”"
+    assert_select "[data-other-titles] details", 0
+
+    @work.update!(isfdb_variant_titles: %w[One Two Three Four])
+    get work_url(@work)
+    assert_select "[data-other-titles] summary", text: "and 2 more"
+  end
+
   test "wanting a book looks up its printings straight away" do
     assert_enqueued_with(job: WantPrintingsJob) { post work_want_url(@work) }
   end

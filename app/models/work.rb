@@ -79,14 +79,27 @@ class Work < ApplicationRecord
   # The book's own ISFDB printings — not an omnibus's or collection's that
   # contains it: those whose own title (provider_work_id) is one of the
   # book's ISFDB titles. A printing stored before its title was kept
-  # (until the 2026-11-14 refetch reaches it) is judged by its title.
+  # (until the 2026-11-14 refetch reaches it) is judged by its title — and
+  # so are they all when none is of a linked title: a wanted book is linked
+  # to ISFDB's main title, but one published under a pen name has every
+  # printing on a variant of it (The Quiet War: linked to Paul J. McAuley's,
+  # printed as by Paul McAuley, 2026-12-25).
   def own_isfdb_printings
     titles = work_identifiers.select { |i| i.id_type == "isfdb_title" }.map(&:value)
     key = WorkMatcher.key(WorkMatcher.short(title))
-    provider_editions.select do |p|
-      next false unless p.provider == "isfdb"
+    printings = provider_editions.select { |p| p.provider == "isfdb" }
+    same_title = ->(p) { WorkMatcher.key(WorkMatcher.short(p.title.to_s)) == key }
+    own = printings.select { |p| p.provider_work_id ? titles.include?(p.provider_work_id) : same_title.(p) }
+    own.presence || printings.select(&same_title)
+  end
 
-      p.provider_work_id ? titles.include?(p.provider_work_id) : WorkMatcher.key(WorkMatcher.short(p.title.to_s)) == key
-    end
+  # The other titles search finds the book by (CatalogueSearch) — those it
+  # had before a rename and ISFDB's variants — for the book page to show,
+  # so a match on one explains itself (Evening's Empires, found by "quiet
+  # war", 2026-12-25). Not one that's the title again in other case or
+  # punctuation.
+  def other_titles
+    (work_alternate_titles.map(&:title) + isfdb_variant_titles)
+      .uniq { |t| TitleWords.fold(t) }.reject { |t| TitleWords.fold(t) == TitleWords.fold(title) }
   end
 end
