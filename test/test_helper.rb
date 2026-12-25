@@ -3,6 +3,7 @@ require_relative "../config/environment"
 require "rails/test_help"
 require_relative "test_helpers/session_test_helper"
 require_relative "test_helpers/wishlist_test_helper"
+require_relative "test_helpers/job_test_helper"
 require "webmock/minitest"
 
 WebMock.disable_net_connect!(allow_localhost: true)

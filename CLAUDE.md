@@ -32,6 +32,11 @@ docker compose run --rm web bin/rubocop             # must be clean: CI fails on
 docker compose run --rm web bin/brakeman --no-pager
 ```
 
+Every job needs a test that runs it (`TheJob.perform_now`, through its real
+services; `JobTestHelper` stubs eBay and ISFDB): CI fails without one
+(`every_job_is_run_test.rb`). WantPrintingsJob crashed on all 169 runs
+before 2026-12-25 with only a test that it was queued.
+
 Tests use WebMock: real HTTP is disabled, so stub ISFDB
 (`ENV["ISFDB_ADAPTER_URL"]`), Open Library, eBay and Discord.
 
