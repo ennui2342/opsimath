@@ -260,11 +260,13 @@ module Ebay
     # eBay answers 10007 to a revision now and then — three of the first
     # eight listings brought in line got it, passing on the second to
     # fourth try (2026-12-14) — so those are retried, waiting a little
-    # longer each time.
+    # longer each time. So is a connection that never opened, as eBay
+    # can't have acted on it; a reply that never came isn't, as it may have.
     def trading(call, inner, attempt: 1)
       trading_once(call, inner)
-    rescue TransientError
-      raise Error, "eBay #{call} failed: system error, #{RETRIES + 1} tries" if attempt > RETRIES
+    rescue TransientError, Net::OpenTimeout => e
+      reason = e.is_a?(TransientError) ? "system error" : "couldn't connect"
+      raise Error, "eBay #{call} failed: #{reason}, #{RETRIES + 1} tries" if attempt > RETRIES
 
       sleep(5 * attempt)
       trading(call, inner, attempt: attempt + 1)

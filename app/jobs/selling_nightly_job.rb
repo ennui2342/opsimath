@@ -4,6 +4,10 @@
 class SellingNightlyJob < ApplicationJob
   queue_as :default
 
+  # As EbaySweepJob. Running it again is safe: a book whose price was
+  # already cut tonight isn't due another cut.
+  retry_on(*Ebay::Client::TIMEOUTS, wait: 5.minutes, attempts: 3, jitter: 0)
+
   def perform
     comparables = Selling::Comparables.new
     SaleItem.where(status: %w[identified listed]).find_each do |item|
