@@ -635,6 +635,11 @@ against a production mirror with the real Browse API:
   20 by title text (7%), 101 unknown (34%). Scheduled nightly at 1,000
   a run, so a first sweep's backlog clears in about three nights;
   after that it's the day's new listings.
+- **Timeouts:** a timed-out connection to eBay is tried again a few
+  times within the call; if it still times out, `EbaySweepJob` runs
+  again after 5 minutes, three runs in all, done by 05:00. The last
+  failure alerts. (One timeout used to lose the night: six sweeps from
+  2026-11-18 to 2026-12-14.)
 - **Cross-check:** of 28 cover-identified listings whose title quotes a
   year, 20 matched a printing of that year. The other 8 are mostly the
   right cover from a neighbouring printing with the same art (a 1971

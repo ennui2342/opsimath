@@ -13,6 +13,8 @@ module Ebay
     API = "https://api.ebay.com".freeze
     SCOPE = "https://api.ebay.com/oauth/api_scope".freeze
     MARKETPLACE = "EBAY_GB".freeze
+    TIMEOUTS = [ Net::OpenTimeout, Net::ReadTimeout ].freeze
+    RETRIES = 3
 
     def initialize(client_id: Rails.application.credentials.dig(:ebay, :client_id),
                    client_secret: Rails.application.credentials.dig(:ebay, :client_secret))
@@ -68,8 +70,20 @@ module Ebay
       @token = body["access_token"]
     end
 
-    def http(uri, &)
-      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 20, &)
+    # One connection to eBay timing out, among the sweep's hundreds, used
+    # to end the job until the next night: six sweeps from 2026-11-18 to
+    # 2026-12-14, and the selling job on 2026-12-21. Every call here only
+    # reads, so it's safe to repeat. Still timing out, the timeout is
+    # raised as itself, not as an Ebay::Error: the sweep skips a book on
+    # one of those, and with eBay unreachable it would skip them all and
+    # call the night a success.
+    def http(uri, attempt: 1, &block)
+      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 20, &block)
+    rescue *TIMEOUTS
+      raise if attempt > RETRIES
+
+      sleep(5 * attempt)
+      http(uri, attempt: attempt + 1, &block)
     end
   end
 end

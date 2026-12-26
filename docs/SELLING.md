@@ -295,6 +295,9 @@ panel links to the sale instead.
 - `Selling::Setup` (policies, location), `Selling::Import` (the app's
   listings), `Selling::Repricer` and fresh comparables (SellingNightlyJob,
   03:10), `Selling::Orders` (SellingOrdersJob, every 15 minutes).
+- A timed-out connection to eBay is tried again a few times within the
+  call; if a search still times out, SellingNightlyJob runs again after 5
+  minutes, three runs in all, and the last failure alerts.
 - Seller sign-in: `Ebay::UserAuth`, authorization code with a RuName;
   `Ebay::Environment` picks production or the sandbox (EBAY_ENVIRONMENT).
 - Pages: Selling (`/sales`, with the camera at `/sales/new`), Settings →

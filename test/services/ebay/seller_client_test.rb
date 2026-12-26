@@ -23,6 +23,17 @@ module Ebay
       assert_requested :post, "https://api.ebay.com/ws/api.dll", times: 3
     end
 
+    test "a connection that never opened is retried; a reply that never came isn't, as eBay may have acted" do
+      stub_request(:post, "https://api.ebay.com/ws/api.dll").to_raise(Net::OpenTimeout).then.to_return(body: SUCCESS)
+      @client.revise_legacy_price("123", 249)
+      assert_requested :post, "https://api.ebay.com/ws/api.dll", times: 2
+
+      WebMock.reset!
+      stub_request(:post, "https://api.ebay.com/ws/api.dll").to_raise(Net::ReadTimeout)
+      assert_raises(Net::ReadTimeout) { @client.revise_legacy_price("123", 249) }
+      assert_requested :post, "https://api.ebay.com/ws/api.dll", times: 1
+    end
+
     test "a listing goes up through the Trading API, the same UUID on a retry so it can't list twice" do
       added = %(<?xml version="1.0"?><AddFixedPriceItemResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>Warning</Ack>) +
               %(<ItemID>168999</ItemID></AddFixedPriceItemResponse>)
