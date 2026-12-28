@@ -12,6 +12,9 @@ artists) and 2 (eBay search + printing identification) built
 2026-10-25, then `/finds` and the Discord digest of new finds**; the
 ending-soon auction alerts and tm tasks wait on target prices being set.
 
+Magazines are hunted by the same nightly job but by rules of their own:
+MAGAZINES.md, "Bargain hunting".
+
 The key requirement is the *printing*, not just the book (Mark: *"for
 older books, I'm basically collecting A-format paperbacks. So I want
 something specific rather than modern reprints. I'm not interested in,

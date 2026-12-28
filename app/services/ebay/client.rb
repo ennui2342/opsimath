@@ -39,6 +39,16 @@ module Ebay
       nil
     end
 
+    # Every variation of a "choose your issue" listing, each priced and in
+    # stock or not. [] when the listing has ended.
+    def item_group(group_id)
+      get("/buy/browse/v1/item/get_items_by_item_group", item_group_id: group_id)["items"] || []
+    rescue Error => e
+      raise unless e.message.start_with?("404")
+
+      []
+    end
+
     private
 
     def get(path, params = {})

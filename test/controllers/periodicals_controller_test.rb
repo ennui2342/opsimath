@@ -202,4 +202,37 @@ class PeriodicalsControllerTest < ActionDispatch::IntegrationTest
     get periodicals_path
     assert_redirected_to new_session_path
   end
+
+  test "what's for sale of the issues wanted: bargains, all, by seller; a price to pay; a dismissal" do
+    issue(94).update!(wish: "wanted")
+    listing = @interzone.ebay_listings.create!(ebay_item_id: "v1|1|0", title: "INTERZONE #94", url: "https://www.ebay.co.uk/itm/1", image_url: "https://i.ebayimg.com/images/g/x/s-l1600.jpg",
+                                               price: 500, shipping: 100, found_by: "keyword", identified_by: "title", periodical_issue_ids: [ issue(94).id ], seller: "rai0987",
+                                               first_seen_at: Time.current, last_seen_at: Time.current)
+    get periodical_path(@interzone)
+    assert_select "a[href=?]", ebay_periodical_path(@interzone), "1 issue you want on eBay"
+
+    get ebay_periodical_path(@interzone)
+    assert_select "[data-offer]", 0
+    assert_match "No bargains just now", response.body
+    get ebay_periodical_path(@interzone, show: "all")
+    assert_select "[data-offer]", /Interzone #94 \(April 1995\).*£5\.00 \+ £1\.00 postage/m
+    assert_select "[data-offer] img[src*=?]", "s-l300"
+    get ebay_periodical_path(@interzone, by: "seller")
+    assert_select "[data-seller-group] summary", /rai0987\s+· 1 issue/
+
+    patch ebay_periodical_path(@interzone), params: { target_price: "£6" }
+    assert_equal 600, @interzone.reload.target_price
+    get finds_path
+    assert_select "[data-magazines] a[href=?]", ebay_periodical_path(@interzone), /1 issue you want/
+    patch ebay_periodical_path(@interzone), params: { target_price: "lots" }
+    assert_equal "That isn't a price.", flash[:alert]
+
+    post dismiss_ebay_listing_path(listing)
+    get finds_path
+    assert_select "[data-magazines]", 0
+    post restore_ebay_listing_path(listing)
+    assert_redirected_to ebay_periodical_path(@interzone)
+    patch ebay_periodical_path(@interzone), params: { target_price: "" }
+    assert_nil @interzone.reload.target_price
+  end
 end

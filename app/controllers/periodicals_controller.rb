@@ -38,6 +38,7 @@ class PeriodicalsController < ApplicationController
     @run = Periodicals::Run.new(@periodical, show: params[:show], from: params[:from], to: params[:to],
                                              includes: { work: WorksController::CARD_INCLUDES })
     @report = Periodicals::Report.new(@periodical)
+    @on_ebay = Periodicals::Offers.new(@periodical).then { |o| (o.issue_offers + o.lots).flat_map(&:issues).uniq.size }
   end
 
   MARKS = %w[own disown want not_wanted clear].freeze
@@ -71,6 +72,22 @@ class PeriodicalsController < ApplicationController
     key = params[:barcode].to_s[/\A(?:977\d{7}|\d{12})\z/]
     Periodicals::Barcode.learn(@periodical, key) if key
     redirect_to add_book_path(magazine: @periodical.slug)
+  end
+
+  # The wanted issues on eBay: bargains, or all of them; or by seller.
+  def ebay
+    @offers = Periodicals::Offers.new(@periodical)
+    @by_seller = params[:by] == "seller"
+    @all = params[:show] == "all" || @by_seller
+  end
+
+  def target
+    amount = params[:target_price].to_s.delete("£, ")
+    pence = (BigDecimal(amount) * 100).round if amount.match?(/\A\d+(\.\d+)?\z/)
+    return redirect_to(ebay_periodical_path(@periodical), alert: "That isn't a price.") if amount.present? && pence.nil?
+
+    @periodical.update!(target_price: pence.presence)
+    redirect_to ebay_periodical_path(@periodical), notice: "Saved."
   end
 
   private

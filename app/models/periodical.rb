@@ -2,6 +2,7 @@
 # Series, which is a story's; its issues come from ISFDB (Periodicals::Sync).
 class Periodical < ApplicationRecord
   has_many :issues, class_name: "PeriodicalIssue", dependent: :destroy
+  has_many :ebay_listings, dependent: :destroy
   has_one :want, class_name: "PeriodicalWant", dependent: :destroy
   belongs_to :related_periodical, class_name: "Periodical", optional: true
 

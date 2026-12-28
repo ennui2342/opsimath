@@ -8,6 +8,10 @@
   <h1 class="text-3xl font-bold text-gray-900 dark:text-gray-100"><%= @periodical.name %></h1>
   <p class="mt-1 text-sm text-gray-500 dark:text-gray-400" data-progress><%= render "progress", run: @run %></p>
 
+  <% if @on_ebay&.positive? %>
+    <p class="mt-1 text-sm"><%= link_to "#{pluralize(@on_ebay, "issue")} you want on eBay", ebay_periodical_path(@periodical), class: "text-green-700 hover:underline dark:text-green-400" %></p>
+  <% end %>
+
   <% want = @periodical.want %>
   <% shown = PeriodicalWant.scope_name(@run.from, @run.to) %>
   <div class="mt-3 flex flex-wrap items-center gap-3 text-sm" data-collect>

@@ -1,13 +1,15 @@
 # One eBay listing seen for a hunted wishlist book (docs/BARGAIN_HUNTING.md),
 # or a comparable for a book Mark is selling (docs/SELLING.md — a
-# `sale_item` in place of the `work`). Written by Ebay::Sweep and
-# Selling::Comparables, identified by Ebay::PrintingIdentifier. Kept after
+# `sale_item` in place of the `work`), or issues of a magazine he wants some
+# of (docs/MAGAZINES.md — a `periodical`, written by Ebay::PeriodicalSweep).
+# The others are written by Ebay::Sweep and Selling::Comparables, identified by Ebay::PrintingIdentifier. Kept after
 # the listing ends: these rows are the per-printing price history.
 class EbayListing < ApplicationRecord
   belongs_to :work, optional: true
   belongs_to :sale_item, optional: true
+  belongs_to :periodical, optional: true
 
-  validate { errors.add(:base, "needs a work or a sale item") unless work_id || sale_item_id }
+  validate { errors.add(:base, "needs a work, a sale item or a magazine") unless work_id || sale_item_id || periodical_id }
 
   scope :live, -> { where(ended_at: nil) }
   scope :for_wants, -> { where.not(work_id: nil) }

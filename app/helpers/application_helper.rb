@@ -40,6 +40,8 @@ module ApplicationHelper
   # can remove them all at once.
   def find_cover_class(want, cover_id) = "find-cover-#{want.id}-#{cover_id}"
 
+  def gbp(pence) = pence ? format("£%.2f", pence / 100.0) : "?"
+
   # The small action on a book card — Want it, Add, Want this cover — one
   # box for a link and a button alike, so they line up
   # (docs/DESIGN_SYSTEM.md, "Book cards").
