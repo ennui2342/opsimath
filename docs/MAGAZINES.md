@@ -149,12 +149,20 @@ The book rules don't fit, so a wanted issue gets its own:
 2. **Add a book → search** "Interzone 94" or "Analog April 1975": magazines
    appear beside books, and lead to the issue.
 3. **Scanning.** A magazine's barcode is its ISSN with 977 in front, so it's
-   the same on every issue; the small extra number (two or five digits)
-   identifies the issue. 977 + ISSN finds the Periodical. If the extra number
-   matches an issue number, that issue is offered; otherwise the magazine's
-   page opens. Publishers use the extra number differently (issue number,
-   month, week), so **the rule for each magazine needs testing with real
-   copies**. The scanner reads a five-digit extra now, not a two-digit one.
+   the same on every issue, plus a small extra number (two or five digits).
+   977 + ISSN finds the Periodical. **The extra number narrows the issue down;
+   it can't be trusted to name it.** Two of Mark's Interzones, same ISSN:
+
+   | Issue | Extra | Reads as |
+   |---|---|---|
+   | #244, January-February 2013 | 01 | first issue of the year, or January |
+   | #267, November-December 2016 | 67 | the last two digits of the number |
+
+   So the publisher changed its meaning between 2013 and 2016, and either way
+   it repeats (67 is also #67 and #167; 01 comes round every year). A scan
+   therefore shows the covers of the issues the number could mean, missing
+   ones first, and Mark taps the one in his hand. It never files an issue by
+   itself. The scanner reads a five-digit extra now, not a two-digit one.
    Early issues have no barcode.
 4. **Some magazines have ISBNs** (Shoreline of Infinity, Clarkesworld in
    print). Those scan as books do, and must file themselves as issues.
@@ -228,12 +236,13 @@ Each is usable by itself.
 The nightly sync joins the 02:00–05:00 window, with a test that runs it and a
 place in the digest's overdue check, as for ISFDB's image backups.
 
-## To settle with Mark
+## Settled with Mark (2026-12-28)
 
-1. **Ebook issues**: does an ebook fill a gap? Proposed: no, the run is print,
-   and an ebook owned shows as such. Clarkesworld is mostly online, so its
-   print issues are the run.
-2. **Special issues** without a number (Shoreline's festival editions):
-   proposed: shown and countable, but not part of the numbered run's total.
-3. **What does the small extra number on an Interzone barcode say?** A photo of
-   two or three from different years settles the scanning rule.
+1. **An ebook doesn't fill a gap.** The run is print, and an ebook owned shows
+   as such. Clarkesworld is mostly online, so its print issues are the run.
+2. **Special issues count towards the run**, numbered or not (Shoreline's
+   festival editions): a missing one is a gap. Variants of one issue (another
+   cover, a second printing) don't: they're printings, and owning any print
+   one fills the gap.
+3. **The barcode's extra number** changed meaning over the years, so scanning
+   offers issues to choose from (see Adding).
