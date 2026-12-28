@@ -29,7 +29,7 @@ module Isfdb
     def self.run_all(apply: true, client: Client.new)
       runner = new(client:)
       Work.where(id: EditionContent.select(:work_id))
-          .includes(:work_identifiers, :provider_editions, editions: :edition_identifiers)
+          .includes(:work_identifiers, :provider_editions, :periodical_issue, editions: :edition_identifiers)
           .find_each.filter_map { |work| runner.sync(work, apply:) }
     end
 
@@ -40,6 +40,8 @@ module Isfdb
     # -> the Change, or nil when the work's title records are already its
     # editions' (or there's nothing to go on — see #title_records)
     def sync(work, apply: true)
+      return if work.periodical_issue # its title record isn't its own
+
       unnumber_omnibus(work) if apply
       wanted = title_records(work) or return
       links = work.work_identifiers.select { |i| i.id_type == ID_TYPE }

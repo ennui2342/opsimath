@@ -18,6 +18,14 @@ class Work < ApplicationRecord
     periodical: "periodical"
   }
 
+  # The magazine issue this is, if it is one (docs/MAGAZINES.md).
+  has_one :periodical_issue, dependent: :nullify
+
+  # Not a magazine's issue. What takes a work's title, links, authors or
+  # series from its ISFDB title record works on these: an issue's record is
+  # a year of its editor's work ("Interzone - 1985"), shared by the others.
+  scope :books, -> { where.not(id: PeriodicalIssue.where.not(work_id: nil).select(:work_id)) }
+
   has_many :work_alternate_titles, dependent: :destroy
   has_many :work_identifiers, dependent: :destroy
   # The editions providers know for this work — candidates, not the

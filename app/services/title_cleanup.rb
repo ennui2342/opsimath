@@ -37,7 +37,7 @@ class TitleCleanup
 
   # -> every difference, each with its kind
   def plan(works)
-    works.includes(:provider_editions, :work_identifiers).find_each.filter_map { |w| fix_for(w) }
+    works.books.includes(:provider_editions, :work_identifiers).find_each.filter_map { |w| fix_for(w) }
   end
 
   # -> number of books retitled

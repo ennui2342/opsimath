@@ -1,6 +1,7 @@
 # Magazines
 
-**Status: design, 2026-12-28. Nothing here is built.** Mark has a run of
+**Status: agreed with Mark 2026-12-28. Built: build steps 1 and 2 (the records
+and their nightly sync); no screens yet.** Mark has a run of
 Interzone to add, some Analogs, and eight issues already on file as books.
 He wants to see the gaps in a run and put them on the wanted list, as he can
 with a book series.
@@ -44,12 +45,12 @@ magazines included (88,636 issues); only isfdb-adapter leaves them out.
 
 | ISFDB series | Records | Ebooks | With a cover | With a number in the note |
 |---|---|---|---|---|
-| Interzone (25495) | 295 | 13 | 295 | 294 |
-| Shoreline of Infinity (40411) | 69 | 34 | 69 | 64 |
+| Interzone (25495) | 306 | 13 | 306 | 306 |
+| Shoreline of Infinity (40411) | 70 | 34 | 70 | 68 |
 | Astounding Stories (20465) | 82 | 0 | 82 | 82 |
-| Astounding / Analog 1937–1971 (15031) | 329 | 0 | 329 | 329 |
+| Astounding / Analog 1937–1971 (15031) | 411 | 0 | 411 | 411 |
 | Analog (9094) | 582 | 3 | 581 | 578 |
-| Astounding/Analog, UK (28873) | 191 | 0 | 191 | 185 |
+| Astounding/Analog, UK (28873) | 222 | 0 | 222 | 207 |
 | Clarkesworld Magazine (26273) | 216 | 146 | 191 | 184 |
 | Clarkesworld, print issues (35233) | 109 | 0 | 109 | 104 |
 
@@ -64,6 +65,9 @@ magazines included (88,636 issues); only isfdb-adapter leaves them out.
   so it's an upper limit on what will parse.
 - **The issue's name is a date**: "Interzone, April 1995", "Summer 2015".
 - **One magazine can be several ISFDB series** (Astounding to Analog).
+- **Some issues are only reached through a variant title record**: a year
+  credited to a variant of the editor's name names no series, only its main
+  title does (82 Astoundings, 11 Interzones). isfdb-adapter follows it.
 
 ## Data model
 
@@ -77,17 +81,25 @@ makes gaps a query, not a comparison done while the page loads.
 | Field | Notes |
 |---|---|
 | `periodical_id`, `work_id` | `work_id` is empty until the issue is owned or wanted |
-| `number`, `volume` | text: "282", "250-251"; empty when ISFDB gives none |
+| `number`, `volume`, `volume_number` | text: "282", "250-251"; empty when ISFDB gives none. Analog has only the last two |
 | `label` | the date as printed: "Summer 2015", "July-August 2019" |
 | `title` | the magazine's title on that issue ("Astounding Science-Fiction") |
 | `date` | EDTF, for order and year |
-| `isfdb_pub_ids` | its printings |
+| `printings` | its ISFDB publications (id, date, binding, cover…), found by id with `with_publication` |
+| `paper` | whether it was ever on paper: if not, it's no gap |
 | `field_sources` | a number Mark corrects stays corrected |
 
-Printings are gathered into an issue by number, else by date and name. So
-Shoreline's November 2021 ebook and December 2021 print copy are one issue if
-both notes give the same number, and two if they don't; the page lets Mark
-join or split them.
+Printings are gathered into an issue by the date as printed ("Summer 2025"),
+and by number, but not when more than six months apart (`Periodicals::Issues`).
+The paper copy's number and date win over an ebook's. On the mirror's records
+(2026-12-28) that gives Interzone 303 issues, 293 of them on paper, each with a
+number and none missing from 1 to 305. `bin/rails magazines:report` lists what
+needs a look: Shoreline's paper Summer 2024 and Summer 2025 both say 38, for
+one. The page will let Mark correct a number, join or split.
+
+The nightly `PeriodicalSyncJob` (02:20) keeps the issues up to date
+(`Periodicals::Sync`). A magazine that fails fails the job, and the morning
+digest says so when one hasn't been brought up to date for three days.
 
 A Work's title is built from its issue: "Interzone #94 (April 1995)".
 
@@ -192,7 +204,7 @@ All read-only, on tables it already has. Books' endpoints don't change.
 |---|---|
 | `GET /magazines/search?q=` | magazines by name: series id, years, issue count, parent series |
 | `GET /magazines/:series_id/issues` | every publication: id, title, date, format, publisher, price, cover, cover artist, note |
-| `GET /isbn/:isbn` | for a magazine, says so and gives its series, where today it's a 404 |
+| `GET /isbn/:isbn` | for a magazine, says so and gives its series, null for a book |
 
 The adapter hands over the note; opsimath reads the number out of it, where a
 correction can be kept.

@@ -23,11 +23,11 @@ class WorkSeriesSync
 
   # -> number of books filed (or positions filled)
   def run(works)
-    works.includes(:work_series, :provider_editions, :work_identifiers).find_each.count { |work| sync(work) }
+    works.books.includes(:work_series, :provider_editions, :work_identifiers).find_each.count { |work| sync(work) }
   end
 
   def plan(works)
-    works.includes(:work_series, :provider_editions, :work_identifiers).find_each.filter_map { |work| change_for(work) }
+    works.books.includes(:work_series, :provider_editions, :work_identifiers).find_each.filter_map { |work| change_for(work) }
   end
 
   private

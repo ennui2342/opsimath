@@ -29,7 +29,7 @@ module Isfdb
     def run(works = nil)
       works ||= Work.where(id: WorkIdentifier.where(id_type: "isfdb_title").select(:work_id))
                     .where("isfdb_titles_checked_at IS NULL OR isfdb_titles_checked_at < ?", [ STALE_AFTER.ago, REFETCH_BEFORE ].max)
-      ids = WorkIdentifier.where(id_type: "isfdb_title", work_id: works.select(:id)).order(:id).pluck(:work_id, :value).group_by(&:first)
+      ids = WorkIdentifier.where(id_type: "isfdb_title", work_id: works.books.select(:id)).order(:id).pluck(:work_id, :value).group_by(&:first)
       found = Concurrent::Hash.new
       started = Time.current
       pool = Concurrent::FixedThreadPool.new(POOL_SIZE)
