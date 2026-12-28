@@ -37,7 +37,6 @@ class PeriodicalsController < ApplicationController
   def show
     @run = Periodicals::Run.new(@periodical, show: params[:show], from: params[:from], to: params[:to],
                                              includes: { work: WorksController::CARD_INCLUDES })
-    @on_file = Periodicals::OnFile.find(@periodical)
     @report = Periodicals::Report.new(@periodical)
   end
 
@@ -49,12 +48,6 @@ class PeriodicalsController < ApplicationController
     return redirect_to(back, alert: "Tick some issues first.") if issues.empty? || mark.nil?
 
     redirect_to back, notice: send(:"mark_#{mark}", issues)
-  end
-
-  def file
-    ids = Array(params[:work_ids]).map(&:to_i)
-    filed = Periodicals::OnFile.find(@periodical).select { |m| ids.include?(m.work.id) }.each { |m| Periodicals::Filing.file!(m.issue, m.work) }
-    redirect_to periodical_path(@periodical), notice: "#{helpers.pluralize(filed.size, 'issue')} filed under #{@periodical.name}."
   end
 
   private

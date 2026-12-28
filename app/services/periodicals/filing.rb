@@ -41,24 +41,6 @@ module Periodicals
         end
       end
 
-      # A work already on file is this issue: it keeps its editions, copies,
-      # readings and review, and leaves its ISFDB title record, its authors
-      # and the printings found for it as a book.
-      def file!(issue, work)
-        Work.transaction do
-          work.work_identifiers.where(id_type: %w[isfdb_title openlibrary_work]).destroy_all
-          work.work_contributors.destroy_all
-          work.provider_editions.destroy_all
-          work.provider_edition_refreshes.destroy_all
-          work.update!(literary_form: FORM, original_publication_year: issue.year, isfdb_main_title: nil, isfdb_variant_titles: [],
-                       field_sources: work.field_sources.except("original_publication_year", "literary_form"))
-          issue.update!(work:, wish: nil)
-          anchor(issue, work)
-          refresh(issue)
-          CatalogueEvent.record(kind: "periodical", work:, summary: "#{work.title}: filed as an issue of #{issue.periodical.name}")
-        end
-      end
-
       # Its name and known printings, after the issue's record changes.
       def refresh(issue)
         work = issue.work
@@ -107,17 +89,6 @@ module Periodicals
                                binding: printing["binding"].presence, publish_date: printing["date"].presence, page_count: printing["page_count"],
                                cover_url: printing["cover_url"].to_s.split("|").first.presence,
                                cover_artist: Array(printing["cover_artists"]).join(", ").presence)
-      end
-
-      # An edition with no ISFDB link takes the issue's printing, when there's
-      # only the one it could be.
-      def anchor(issue, work)
-        loose = work.editions.reload.reject { |e| e.edition_identifiers.any? { |i| i.id_type == "isfdb" } }
-        return unless loose.one?
-
-        ebook = %w[ebook audiobook].include?(loose.first.format)
-        printing = (ebook ? issue.printings - issue.paper_printings : issue.paper_printings)
-        loose.first.edition_identifiers.create!(id_type: "isfdb", value: printing.sole["id"].to_s) if printing.one?
       end
     end
   end

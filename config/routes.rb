@@ -47,7 +47,6 @@ Rails.application.routes.draw do
   resources :periodicals, path: "magazines", only: [ :index, :show, :create ] do
     member do
       post :mark # the ticked issues: owned, wanted, not interested…
-      post :file # works already on file that are its issues
     end
     resources :issues, controller: "periodical_issues", only: [ :edit, :update ]
   end

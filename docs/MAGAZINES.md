@@ -2,7 +2,7 @@
 
 **Status: agreed with Mark 2026-12-28. Built: build steps 1 to 3: the records,
 their nightly sync, and the magazine's page.** Mark has a run of
-Interzone to add, some Analogs, and eight issues already on file as books.
+Interzone to add, and some Analogs.
 He wants to see the gaps in a run and put them on the wanted list, as he can
 with a book series.
 
@@ -127,9 +127,6 @@ The British reprint edition is its own Periodical, related to it.
   the nightly sync then keeps.
 - Numbers in the run that ISFDB has no record of are listed above the covers, so
   a hole in ISFDB isn't mistaken for a full run.
-- **Works already on file as books** that are its issues are offered for filing
-  (`Periodicals::OnFile`: by ISFDB publication, else by name and number). Filing
-  keeps the copies, readings and review (`Periodicals::Filing.file!`).
 
 The parts are the standard ones (DESIGN_SYSTEM.md): `Ui::EditionCardComponent`
 `:tile` for issues on file, `Ui::BookCandidateCardComponent` for the rest.
@@ -221,20 +218,13 @@ All read-only, on tables it already has. Books' endpoints don't change.
 The adapter hands over the note; opsimath reads the number out of it, where a
 correction can be kept.
 
-## What's on file already
+## The eight that were books
 
-Eight issues, none tied to a magazine, one typed `periodical`:
-
-| Work | Typed as | ISFDB publication |
-|---|---|---|
-| 2024, 2025, 2026, 2027: Shoreline of Infinity 29, 19, 17, 31 | novel | linked |
-| 2028: Clarkesworld 129 | periodical | linked |
-| 2569: Clarkesworld 137 | novel | linked |
-| 2018: Clarkesworld 238 | anthology | none |
-| 1282: Interzone #282 | anthology | none |
-
-Converted by a one-off task, dry run to Mark first, after a backup. Readings,
-reviews and copies stay on the same Work.
+Shoreline of Infinity 17, 19, 29 and 31, Clarkesworld 129, 137 and 238, and
+Interzone #282 were in the catalogue as books. They're converted once, by a
+script that isn't part of the app (Mark, 2026-12-28): a magazine is added as
+one from now on, so nothing here turns a book into an issue. Interzone #282 is
+the paper copy; the Goodreads import had it as an ebook.
 
 ## Build steps
 
@@ -243,7 +233,7 @@ Each is usable by itself.
 1. **isfdb-adapter** endpoints (its own repo: a PR and a task for its deploy).
 2. **Magazines and issues**: the two tables, the sync, the number parser with
    its report, and the guards above. Interzone, Shoreline and Analog as tests.
-3. **The page**: covers, gaps, ticking to own or want. Convert the eight.
+3. **The page**: covers, gaps, ticking to own or want.
    *Mark can add his Interzones here.*
 4. **Statistics** apart from books; search and Add a book.
 5. **Collecting** a run, and one row on the wishlist.

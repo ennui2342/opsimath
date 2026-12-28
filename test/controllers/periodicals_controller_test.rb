@@ -78,16 +78,6 @@ class PeriodicalsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/wasn.t added/, flash[:alert])
   end
 
-  test "works on file as books, filed as issues from the page" do
-    work = Work.create!(title: "Interzone #95", literary_form: "anthology")
-    get periodical_path(@interzone)
-    assert_select "[data-on-file] a", "Interzone #95"
-    post file_periodical_path(@interzone), params: { work_ids: [ work.id ] }
-    assert_equal work, issue(95).work
-    follow_redirect!
-    assert_select "[data-on-file]", 0
-  end
-
   test "correcting an issue, and its page as a book" do
     Periodicals::Filing.own!([ issue(94) ])
     target = issue(94)

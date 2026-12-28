@@ -61,36 +61,6 @@ module Periodicals
       assert_not Work.exists?(title: "Interzone #94 (April 1995)")
     end
 
-    test "a work on file becomes the issue: its copy, reading and review stay; its links, author and title as a book go" do
-      edition = Edition.create!(format: "paperback", publisher: "TTA")
-      work = Work.create!(title: "Interzone #262", literary_form: "anthology", isfdb_main_title: "Interzone - 2016")
-      EditionContent.create!(work:, edition:)
-      copy = Copy.create!(edition:, disposition: "owned")
-      reading = Reading.create!(work:, edition:, copy:, status: "completed", source: "owned_copy", date_finished: Date.new(2026, 3, 1))
-      work.work_identifiers.create!(id_type: "isfdb_title", value: "77", source: "editions")
-      work.work_contributors.create!(contributor: Contributor.create!(name: "Andy Cox"), role: "author")
-
-      match = OnFile.find(@interzone).sole
-      assert_equal [ issue(262), work ], [ match.issue, match.work ]
-      Filing.file!(match.issue, work)
-
-      work.reload
-      assert_equal [ "Interzone #262 (January-February 2016)", "periodical" ], [ work.title, work.literary_form ]
-      assert_equal [ [ copy ], [ reading ] ], [ edition.copies.to_a, work.readings.to_a ]
-      assert_empty work.work_identifiers + work.work_contributors
-      assert_equal "3", edition.edition_identifiers.find_by(id_type: "isfdb").value # the only paper printing it could be
-      assert_equal :owned, issue(262).status
-      assert_empty OnFile.find(@interzone)
-    end
-
-    test "a work on file is known by its edition's ISFDB publication, whatever its title" do
-      edition = Edition.create!
-      EditionContent.create!(work: (work = Work.create!(title: "Interzone - April 1995", literary_form: "novel")), edition:)
-      edition.edition_identifiers.create!(id_type: "isfdb", value: "1")
-      Work.create!(title: "The Interzone Anthology 2", literary_form: "anthology") # a book
-      assert_equal [ [ issue(94), work ] ], OnFile.find(@interzone).map(&:to_a)
-    end
-
     test "a number corrected renames the work, and the nightly sync keeps it" do
       Filing.own!([ issue(94) ])
       target = issue(94)
