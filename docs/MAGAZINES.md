@@ -1,0 +1,239 @@
+# Magazines
+
+**Status: design, 2026-12-28. Nothing here is built.** Mark has a run of
+Interzone to add, some Analogs, and eight issues already on file as books.
+He wants to see the gaps in a run and put them on the wanted list, as he can
+with a book series.
+
+## The shape
+
+Library practice, which this follows: a magazine is catalogued once, as a
+*serial*, and its issues are recorded beneath it by number and date (MARC 21
+holdings: "enumeration and chronology").
+
+| Level | Record | Example |
+|---|---|---|
+| Magazine | `Periodical` (new) | Interzone, ISSN 0264-3596 |
+| Issue | `PeriodicalIssue` (new) → `Work`, form `periodical` | #94, April 1995 |
+| Printing | `Edition` | the A4 print copy; the ebook of the same issue |
+| Mark's copy | `Copy` (internal, as for books) | owned, sold, replaced |
+
+An issue is its own Work, so reading, reviewing, rating, wanting, selling and
+the pocket app work on it as they do on a book.
+
+### Not a Series
+
+A story series and a magazine look alike (a name, numbered members, gaps) but:
+
+- a magazine has an ISSN, dates as well as numbers, volumes, special issues
+  and changes of title;
+- "Series to finish", series wants and recommendations would treat 300 issues
+  as unread books;
+- series membership comes from ISFDB's title records, and for magazines those
+  are the wrong unit (next section).
+
+**Years are not sub-series.** An issue has a date; the page groups by year.
+**Publisher is not the link either**: it belongs to the edition. ISFDB has
+Interzone under David Pringle, TTA Press, then MYY Press.
+
+### What ISFDB has
+
+Looked up in the mirror, 2026-12-28. The whole of ISFDB is already imported,
+magazines included (88,636 issues); only isfdb-adapter leaves them out.
+**No extra storage is needed.**
+
+| ISFDB series | Records | Ebooks | With a cover | With a number in the note |
+|---|---|---|---|---|
+| Interzone (25495) | 295 | 13 | 295 | 294 |
+| Shoreline of Infinity (40411) | 69 | 34 | 69 | 64 |
+| Astounding Stories (20465) | 82 | 0 | 82 | 82 |
+| Astounding / Analog 1937–1971 (15031) | 329 | 0 | 329 | 329 |
+| Analog (9094) | 582 | 3 | 581 | 578 |
+| Astounding/Analog, UK (28873) | 191 | 0 | 191 | 185 |
+| Clarkesworld Magazine (26273) | 216 | 146 | 191 | 184 |
+| Clarkesworld, print issues (35233) | 109 | 0 | 109 | 104 |
+
+- **An ISFDB publication is one printing of one issue.** That's the unit to
+  link to. Shoreline of Infinity, Summer 2015 has three: two print, one ebook.
+- **Its title record is a year of an editor's work** ("Interzone - 1985",
+  type EDITOR), shared by several issues. An issue must therefore never take
+  its links, title, year or type from its title record, as books do.
+- **Issue numbers are only in the notes, as free text**: "#94 …", "<li>#8",
+  "Volume 29, Number 5". Reading them is a parser with a report of what it
+  couldn't read, not a guess. The "with a number" column is a rough search,
+  so it's an upper limit on what will parse.
+- **The issue's name is a date**: "Interzone, April 1995", "Summer 2015".
+- **One magazine can be several ISFDB series** (Astounding to Analog).
+
+## Data model
+
+**`Periodical`**: `name` ("Astounding / Analog"), `issns` (a list: Analog has
+had at least two), `isfdb_series_ids` (a list), `related_periodical_id`
+(a UK edition → the original), `synced_at`.
+
+**`PeriodicalIssue`**: every issue ISFDB knows, on file or not. This is what
+makes gaps a query, not a comparison done while the page loads.
+
+| Field | Notes |
+|---|---|
+| `periodical_id`, `work_id` | `work_id` is empty until the issue is owned or wanted |
+| `number`, `volume` | text: "282", "250-251"; empty when ISFDB gives none |
+| `label` | the date as printed: "Summer 2015", "July-August 2019" |
+| `title` | the magazine's title on that issue ("Astounding Science-Fiction") |
+| `date` | EDTF, for order and year |
+| `isfdb_pub_ids` | its printings |
+| `field_sources` | a number Mark corrects stays corrected |
+
+Printings are gathered into an issue by number, else by date and name. So
+Shoreline's November 2021 ebook and December 2021 print copy are one issue if
+both notes give the same number, and two if they don't; the page lets Mark
+join or split them.
+
+A Work's title is built from its issue: "Interzone #94 (April 1995)".
+
+**One magazine across title changes.** Astounding Stories, Astounding Science
+Fiction and Analog are one Periodical, each issue keeping its printed title.
+The British reprint edition is its own Periodical, related to it.
+
+## The magazine's page
+
+`/magazines/interzone`, and `/magazines` for all of them.
+
+- Covers by year, in issue order. Owned in colour; wanted marked; a **gap**
+  faded with its number and date. ISFDB's covers are already held
+  (CATALOG.md), so a 300-issue page needs no outside requests.
+- Progress at the top: "you own 143 of 292 · 12 wanted · 137 missing"
+  (made-up figures).
+- Filters: **All / Missing / Owned**, and a from–to range.
+- **Tick several, then "I own these", "Want these" or "Not interested".**
+  For print issues it takes the print printing; if there are two, it asks.
+- A number in a run that ISFDB has no record for (…101, 103…) shows as an
+  unknown issue, so a hole in ISFDB isn't mistaken for a full run.
+
+The parts are the standard ones (DESIGN_SYSTEM.md): `Ui::EditionCardComponent`
+`:tile` for issues on file, `Ui::BookCandidateCardComponent` for the rest.
+
+## Collecting: gaps onto the wanted list
+
+As a series or a list is collected (SeriesWant, BookListWant), a
+**`PeriodicalWant`** is the wish for the run:
+
+- **Scope**: the whole run, or a range of years or numbers ("Interzone
+  #1–#193"). Print only, unless told otherwise.
+- Every missing issue in scope becomes a Want, nightly, so a new issue joins
+  by itself if the range is open-ended.
+- "Not this one" excludes an issue for good. Stopping removes the wants it made.
+- Single gaps can be wanted without collecting the run.
+- **On the wishlist a magazine is one row** ("Interzone: 137 issues wanted"),
+  opening its page: 137 rows would bury the books.
+
+### Bargain hunting
+
+The book rules don't fit, so a wanted issue gets its own:
+
+- **Always hunted.** The collecting profile says "buy new" for living authors
+  and recent books, which would leave most issues never searched for. A back
+  issue isn't on sale new. An issue from the last year can say "buy new".
+- **No format rule.** An issue is wanted in print; A- or B-format is for books.
+- **One search per magazine, not per issue.** 137 wants searched as
+  books are would be ~270 calls a day, mostly returning the same listings. Search
+  "Interzone magazine", then match each listing by the number or date in its
+  title, and confirm by cover. Which eBay category to search needs checking.
+- **Lots are wanted here.** Books drop "job lot"; magazines are often sold as
+  "Interzone x 12". A lot is reported with how many gaps it fills. Which issues
+  it holds comes from the listing text where given, else it says "unknown".
+
+## Adding
+
+1. **From the magazine's page**, by ticking covers. The main way, for a run.
+2. **Add a book → search** "Interzone 94" or "Analog April 1975": magazines
+   appear beside books, and lead to the issue.
+3. **Scanning.** A magazine's barcode is its ISSN with 977 in front, so it's
+   the same on every issue; the small extra number (two or five digits)
+   identifies the issue. 977 + ISSN finds the Periodical. If the extra number
+   matches an issue number, that issue is offered; otherwise the magazine's
+   page opens. Publishers use the extra number differently (issue number,
+   month, week), so **the rule for each magazine needs testing with real
+   copies**. The scanner reads a five-digit extra now, not a two-digit one.
+   Early issues have no barcode.
+4. **Some magazines have ISBNs** (Shoreline of Infinity, Clarkesworld in
+   print). Those scan as books do, and must file themselves as issues.
+
+## Reading and statistics
+
+- Magazines are kept out of the book counts: the yearly goal, pace, "books
+  owned", author and series figures. They get their own line ("12 magazine
+  issues"). (Mark, 2026-12-28.)
+- This lowers past years by the issues already counted as books. At least two
+  have readings (Interzone #282, Clarkesworld 238).
+- An issue's authors aren't its Work's authors: a hundred issues would
+  otherwise appear on the editor's author page.
+- **Not now:** an issue's contents. ISFDB lists every story, so "which issue
+  has this story?" and "first published in Interzone #45" are possible later.
+  Nothing here gets in the way of it.
+
+## What must leave issues alone
+
+Each needs a test with an issue in it:
+
+- `Isfdb::WorkLinks#cascade` and `LinkReconcile`: no title record link.
+- `Isfdb::MainTitles`, `TitleCleanup`: would rename to "Interzone - 1985".
+- Series sync, "Series to finish", recommendations, author bibliographies.
+- `KnownEditionsRefresh`: an issue's printings come from its Periodical.
+- The Open Library matcher, which has already linked issues to its own works.
+
+## isfdb-adapter
+
+All read-only, on tables it already has. Books' endpoints don't change.
+
+| Endpoint | Gives |
+|---|---|
+| `GET /magazines/search?q=` | magazines by name: series id, years, issue count, parent series |
+| `GET /magazines/:series_id/issues` | every publication: id, title, date, format, publisher, price, cover, cover artist, note |
+| `GET /isbn/:isbn` | for a magazine, says so and gives its series, where today it's a 404 |
+
+The adapter hands over the note; opsimath reads the number out of it, where a
+correction can be kept.
+
+## What's on file already
+
+Eight issues, none tied to a magazine, one typed `periodical`:
+
+| Work | Typed as | ISFDB publication |
+|---|---|---|
+| 2024, 2025, 2026, 2027: Shoreline of Infinity 29, 19, 17, 31 | novel | linked |
+| 2028: Clarkesworld 129 | periodical | linked |
+| 2569: Clarkesworld 137 | novel | linked |
+| 2018: Clarkesworld 238 | anthology | none |
+| 1282: Interzone #282 | anthology | none |
+
+Converted by a one-off task, dry run to Mark first, after a backup. Readings,
+reviews and copies stay on the same Work.
+
+## Build steps
+
+Each is usable by itself.
+
+1. **isfdb-adapter** endpoints (its own repo: a PR and a task for its deploy).
+2. **Magazines and issues**: the two tables, the sync, the number parser with
+   its report, and the guards above. Interzone, Shoreline and Analog as tests.
+3. **The page**: covers, gaps, ticking to own or want. Convert the eight.
+   *Mark can add his Interzones here.*
+4. **Statistics** apart from books; search and Add a book.
+5. **Collecting** a run, and one row on the wishlist.
+6. **Scanning**, tested on Mark's copies; the pocket app shows gaps offline
+   ("do I have #94?" in a shop).
+7. **eBay**: one search a magazine, and lots.
+
+The nightly sync joins the 02:00–05:00 window, with a test that runs it and a
+place in the digest's overdue check, as for ISFDB's image backups.
+
+## To settle with Mark
+
+1. **Ebook issues**: does an ebook fill a gap? Proposed: no, the run is print,
+   and an ebook owned shows as such. Clarkesworld is mostly online, so its
+   print issues are the run.
+2. **Special issues** without a number (Shoreline's festival editions):
+   proposed: shown and countable, but not part of the numbered run's total.
+3. **What does the small extra number on an Interzone barcode say?** A photo of
+   two or three from different years settles the scanning rule.

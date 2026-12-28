@@ -17,6 +17,7 @@ changing an area, and update it in the same change:
 | `MOBILE.md` | The offline "pocket" PWA |
 | `LISTS.md`, `BARGAIN_HUNTING.md`, `AUTHORITY_CONTROL.md`, `HOME.md` | Those features |
 | `SELLING.md` | Selling duplicates and replaced copies on eBay |
+| `MAGAZINES.md` | Magazines, their issues and gaps (design, not built) |
 | `INTEGRATIONS.md` | Goodreads (historical — its RSS is gone; opsimath is now the catalogue) |
 | `STAGING.md` | The UAT stack |
 | `PHILOSOPHY.md` | Why things are the way they are |
