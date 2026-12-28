@@ -60,6 +60,13 @@ docker compose -f docker-compose.uat.yml down -v            # stop + wipe data
 
 ## Notes
 
+- **ISFDB covers.** Production keeps ISFDB's image backups in
+  `storage/isfdb_images` (16 tars, ~19 GB; `docs/CATALOG.md`). The pull
+  leaves them out, so in UAT an ISFDB cover that isn't in the copied cover
+  cache or attached to the edition reads "Cover pending". That's expected,
+  not a bug in the change you're checking. To test covers read from the
+  backups, copy one part's `.tar` and `.index` into the UAT volume's
+  `isfdb_images`.
 - **Master key.** `bin/uat` reads `config/master.key` and passes it as
   `RAILS_MASTER_KEY` (the key is git-ignored and not baked into the
   image). Running `docker compose -f docker-compose.uat.yml …` directly

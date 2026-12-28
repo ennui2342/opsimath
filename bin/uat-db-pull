@@ -13,7 +13,7 @@
 # list, so we ask it which keys were created since the last run and copy
 # exactly those (Active Storage keys are content-addressed and immutable —
 # an existing file never changes). First run / --full falls back to taring
-# the whole prod storage tree. See docs/STAGING.md.
+# the whole prod storage tree, bar ISFDB's image backups. See docs/STAGING.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -64,8 +64,10 @@ if ! web_running; then
   echo "    web container not running — run 'bin/uat' first, then re-run (the DB is already loaded)"
 elif [[ -z "$since" ]]; then
   # Full: tar the whole prod tree. Slow (walks the NFS mount) but only
-  # needed once — every later run is incremental.
-  kubectl -n "$NS" exec "$WEB" -- tar -C /rails/storage --warning=no-file-changed -cf - . \
+  # needed once — every later run is incremental. Not isfdb_images: 19 GB
+  # of ISFDB's cover backups (docs/CATALOG.md), which UAT does without —
+  # a cover that isn't in the cover cache reads "Cover pending" there.
+  kubectl -n "$NS" exec "$WEB" -- tar -C /rails/storage --warning=no-file-changed --exclude=./isfdb_images -cf - . \
     | compose exec -T web tar -C /rails/storage -xf - || [ $? -le 1 ]
   echo "    full copy done"
   echo "$run_started_at" > "$STAMP"
