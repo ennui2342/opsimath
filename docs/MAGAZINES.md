@@ -148,22 +148,16 @@ The book rules don't fit, so a wanted issue gets its own:
 1. **From the magazine's page**, by ticking covers. The main way, for a run.
 2. **Add a book → search** "Interzone 94" or "Analog April 1975": magazines
    appear beside books, and lead to the issue.
-3. **Scanning.** A magazine's barcode is its ISSN with 977 in front, so it's
-   the same on every issue, plus a small extra number (two or five digits).
-   977 + ISSN finds the Periodical. **The extra number narrows the issue down;
-   it can't be trusted to name it.** Two of Mark's Interzones, same ISSN:
+3. **Scanning finds the magazine; Mark enters the issue number.** A magazine's
+   barcode is its ISSN with 977 in front, the same on every issue. A scan
+   opens that magazine with the number box ready; typing 257 shows that
+   issue's cover, whether it's owned, and "I own this" / "Want this". An issue
+   without a number is picked by its date.
 
-   | Issue | Extra | Reads as |
-   |---|---|---|
-   | #244, January-February 2013 | 01 | first issue of the year, or January |
-   | #267, November-December 2016 | 67 | the last two digits of the number |
-
-   So the publisher changed its meaning between 2013 and 2016, and either way
-   it repeats (67 is also #67 and #167; 01 comes round every year). A scan
-   therefore shows the covers of the issues the number could mean, missing
-   ones first, and Mark taps the one in his hand. It never files an issue by
-   itself. The scanner reads a five-digit extra now, not a two-digit one.
-   Early issues have no barcode.
+   The small extra number beside the barcode is ignored. On Mark's Interzones
+   #245 (March-April 2013) and #257 (March-April 2015) both have 02, #244 has
+   01 and #267 has 67: the second issue of any year, then later the end of the
+   issue number. Other magazines differ again. Early issues have no barcode.
 4. **Some magazines have ISBNs** (Shoreline of Infinity, Clarkesworld in
    print). Those scan as books do, and must file themselves as issues.
 
@@ -229,8 +223,8 @@ Each is usable by itself.
    *Mark can add his Interzones here.*
 4. **Statistics** apart from books; search and Add a book.
 5. **Collecting** a run, and one row on the wishlist.
-6. **Scanning**, tested on Mark's copies; the pocket app shows gaps offline
-   ("do I have #94?" in a shop).
+6. **Scanning** to the magazine, then the number; the pocket app shows gaps
+   offline ("do I have #94?" in a shop).
 7. **eBay**: one search a magazine, and lots.
 
 The nightly sync joins the 02:00–05:00 window, with a test that runs it and a
@@ -244,5 +238,5 @@ place in the digest's overdue check, as for ISFDB's image backups.
    festival editions): a missing one is a gap. Variants of one issue (another
    cover, a second printing) don't: they're printings, and owning any print
    one fills the gap.
-3. **The barcode's extra number** changed meaning over the years, so scanning
-   offers issues to choose from (see Adding).
+3. **A barcode identifies the magazine only**; the issue number is typed (see
+   Adding).
