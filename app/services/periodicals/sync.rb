@@ -66,7 +66,7 @@ module Periodicals
         end
         # Gone from ISFDB, or joined to another. One on file stays.
         left.each { |issue| issue.destroy! unless issue.work_id || issue.field_sources.any? }
-        periodical.update!(synced_at: Time.current)
+        periodical.update!(synced_at: Time.current, barcodes: periodical.barcodes | Barcode.in_notes(publications))
         Collect.run(periodical)
         added
       end

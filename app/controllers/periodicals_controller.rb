@@ -66,6 +66,13 @@ class PeriodicalsController < ApplicationController
     redirect_to periodical_path(@periodical), notice: "Stopped collecting #{@periodical.name}. Issues you wanted yourself are still wanted."
   end
 
+  # "Which magazine is this?" answered, for a barcode just scanned.
+  def barcode
+    key = params[:barcode].to_s[/\A(?:977\d{7}|\d{12})\z/]
+    Periodicals::Barcode.learn(@periodical, key) if key
+    redirect_to add_book_path(magazine: @periodical.slug)
+  end
+
   private
 
   def set_periodical = @periodical = Periodical.find_by!(slug: params[:id])

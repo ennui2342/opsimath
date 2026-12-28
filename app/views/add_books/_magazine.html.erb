@@ -1,0 +1,28 @@
+<%# A magazine's barcode scanned (Periodicals::Barcode): which magazine, when
+    it isn't known yet, then which issue, typed. The number box stays for
+    the next in a pile. %>
+<% input = "w-32 rounded-md border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-green-600 dark:border-gray-700 dark:bg-gray-900" %>
+<% if @periodical %>
+  <%= form_with url: add_book_path, method: :get, class: "mb-4 flex flex-wrap items-center gap-2", data: { which_issue: true } do %>
+    <input type="hidden" name="magazine" value="<%= @periodical.slug %>">
+    <label for="issue" class="w-full text-sm"><%= link_to @periodical.name, periodical_path(@periodical), class: "font-medium hover:underline" %>: which issue?</label>
+    <input id="issue" type="text" name="issue" placeholder="257" class="<%= input %>" <%= "autofocus" if params[:issue].blank? %>>
+    <button type="submit" class="<%= card_button_class %>">Find it</button>
+    <span class="text-xs text-gray-500 dark:text-gray-400">Its number, or its date: April 1975.</span>
+  <% end %>
+  <% if params[:issue].present? && @magazines.issues.empty? %>
+    <p class="mb-3 text-sm text-gray-700 dark:text-gray-300">ISFDB has no “<%= params[:issue] %>” of <%= @periodical.name %>.</p>
+  <% end %>
+<% elsif @choices %>
+  <div class="mb-6 text-sm" data-which-magazine>
+    <p class="mb-2 text-gray-700 dark:text-gray-300">
+      A magazine's barcode<%= ", or a US paperback's (below)" if @barcode.length == 12 %>. Which magazine is it? You'll only be asked once.
+    </p>
+    <div class="flex flex-wrap gap-2">
+      <% @choices.each do |periodical| %>
+        <%= button_to periodical.name, barcode_periodical_path(periodical), params: { barcode: @barcode }, class: card_button_class %>
+      <% end %>
+      <%= link_to "Another: add it first", periodicals_path, class: "px-2 py-1 text-green-700 hover:underline dark:text-green-400" %>
+    </div>
+  </div>
+<% end %>

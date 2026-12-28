@@ -20,6 +20,9 @@ module Periodicals
 
     def self.run(query) = new(query)
 
+    # An issue of one magazine, by what's typed beside its scanned barcode.
+    def self.in(periodical, asked) = new(asked, periodical:)
+
     # The magazine's name out of a search for one of its issues, to look
     # ISFDB's magazines up by: "analog april 1975" -> "analog".
     def self.name_in(query)
@@ -28,11 +31,10 @@ module Periodicals
 
     def self.date_word?(word) = word.length >= 3 && (MONTHS + SEASONS).any? { |d| d.start_with?(word.delete(".,")) }
 
-    def initialize(query)
+    def initialize(query, periodical: nil)
       @query = query.to_s.strip
       @periodicals = []
-      isbn = Isbn.normalize(@query)
-      found = isbn ? with_isbn(isbn) : by_name
+      found = periodical ? of_one(periodical) : look
       @issues = found.first(MOST)
       @more = found.size - @issues.size
     end
@@ -49,6 +51,18 @@ module Periodicals
     end
 
     private
+
+    def look
+      if (barcode = Barcode.key(@query)) then (@periodicals = Barcode.magazines(barcode)) && []
+      elsif (isbn = Isbn.normalize(@query)) then with_isbn(isbn)
+      else by_name
+      end
+    end
+
+    def of_one(periodical)
+      words = TitleWords.fold(@query).split - FILLER
+      words.any? ? issues_of(periodical, words) : []
+    end
 
     # An issue on file under an ISBN ISFDB doesn't have is found by its edition's.
     def with_isbn(isbn)

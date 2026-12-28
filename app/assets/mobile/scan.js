@@ -53,26 +53,29 @@
   function addOnOf(result) {
     try {
       const addOn = JSON.parse(result.extra || "{}").EanAddOn;
-      return /^\d{5}$/.test(addOn || "") ? addOn : null;
+      return /^(\d{2}|\d{5})$/.test(addOn || "") ? addOn : null;
     } catch (_) {
       return null;
     }
   }
 
-  // zxing results -> { kind: "isbn", isbn } | { kind: "upc", upc, addOn } | null.
-  // An ISBN wins; a UPC read with its add-on beats one without.
+  // zxing results -> { kind: "isbn", isbn } | { kind: "magazine", code } |
+  // { kind: "upc", upc, addOn } | null. An ISBN wins; a UPC read with its
+  // add-on beats one without. A magazine's is a 977 (its ISSN), or a UPC with
+  // a two-digit add-on; a US paperback's add-on has five.
   function interpret(results) {
     let upc = null;
     for (const r of results || []) {
       const code = (r.text || "").slice(0, 13);
       if (/^97[89]\d{10}$/.test(code)) return { kind: "isbn", isbn: code };
+      if (/^977\d{10}$/.test(code)) return { kind: "magazine", code };
       const digits = /^0\d{12}$/.test(code) ? code.slice(1) : (/^\d{12}$/.test(r.text || "") ? r.text : null);
       if (digits) {
         const addOn = addOnOf(r);
         if (!upc || (addOn && !upc.addOn)) upc = { kind: "upc", upc: digits, addOn };
       }
     }
-    return upc;
+    return upc && upc.addOn && upc.addOn.length === 2 ? { kind: "magazine", code: upc.upc, addOn: upc.addOn } : upc;
   }
 
   // Add-ons misread now and then (25011 for 55010, 2026-11-08), so one is
@@ -81,8 +84,9 @@
   function confirmer() {
     const seen = {};
     return function (code) {
-      if (!code || code.kind === "isbn" || !code.addOn) return code && code.kind === "isbn" ? code : null;
-      const key = code.upc + " " + code.addOn;
+      if (!code) return null;
+      if (!code.addOn) return code.kind === "upc" ? null : code;
+      const key = (code.upc || code.code) + " " + code.addOn;
       seen[key] = (seen[key] || 0) + 1;
       return seen[key] >= 2 ? code : null;
     };

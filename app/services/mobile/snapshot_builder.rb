@@ -78,6 +78,23 @@ module Mobile
         cover_id TEXT NOT NULL
       );
       CREATE INDEX idx_cover_isbns ON cover_isbns (isbn13);
+      CREATE TABLE magazines (
+        id       INTEGER PRIMARY KEY,
+        name     TEXT NOT NULL,
+        names    TEXT NOT NULL,
+        barcodes TEXT
+      );
+      CREATE TABLE magazine_issues (
+        id          INTEGER PRIMARY KEY,
+        magazine_id INTEGER NOT NULL,
+        name        TEXT NOT NULL,
+        number      TEXT,
+        label       TEXT,
+        year        INTEGER,
+        status      TEXT NOT NULL,
+        entry_id    TEXT,
+        isbns       TEXT
+      );
       CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE upc_prefixes (manufacturer TEXT NOT NULL, prefix TEXT NOT NULL);
     SQL
@@ -101,6 +118,7 @@ module Mobile
         db.execute_batch(SCHEMA)
         db.transaction do
           view.entries.each { |entry| write_entry(db, entry, thumbs) }
+          view.magazines.each { |magazine| write_magazine(db, magazine) }
           # The learnt US mass-market UPC publisher codes (UpcLookup), so a
           # scanned UPC + add-on narrows to that publisher offline too.
           UpcPrefix.pluck(:manufacturer, :known_prefixes).each do |manufacturer, prefixes|
@@ -147,6 +165,15 @@ module Mobile
 
       isbn_rows(entry).each { |row| db.execute("INSERT INTO isbn_index VALUES (?,?,?)", row) }
       write_want(db, entry) if entry.want
+    end
+
+    # Lists are kept newline- (names) or space-separated, to be split.
+    def write_magazine(db, magazine)
+      db.execute("INSERT INTO magazines VALUES (?,?,?,?)", [ magazine.id, magazine.name, magazine.names.join("\n"), magazine.barcodes.join(" ") ])
+      magazine.issues.each_with_index do |issue, i|
+        db.execute("INSERT INTO magazine_issues VALUES (?,?,?,?,?,?,?,?,?)",
+                   [ (magazine.id * 100_000) + i, magazine.id, issue.name, issue.number, issue.label, issue.year, issue.status, issue.entry_id, issue.isbns.join(" ").presence ])
+      end
     end
 
     # Prices (docs/MOBILE.md, "Prices"): the want's target and rule, each

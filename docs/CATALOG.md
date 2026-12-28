@@ -986,6 +986,8 @@ Both scanners (web `barcode_scan_controller`, pocket `pocket.js`) read
 through `app/assets/mobile/scan.js` — zxing-cpp in WebAssembly (zxing-wasm
 3.1.6, served from our assets and cached for offline), because the
 browser's BarcodeDetector can't read add-ons (nor exists in Safari). A
+magazine's barcode (977, or a UPC whose add-on has two digits) goes to its
+magazine instead: MAGAZINES.md, "Adding". A US paperback's
 UPC + add-on is searched as "UPC add-on" (`UpcLookup`): isfdb-adapter's
 `/isbn/middle/:digits` gives the printings with that middle, English and
 physical ones kept; there's no published table of UPC publisher codes, so
