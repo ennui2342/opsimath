@@ -35,6 +35,11 @@ production:
     class: IsfdbImageBackupJob
     queue: default
     schedule: every day at 2:05am Europe/London
+  # Magazines' issues (docs/MAGAZINES.md): a few seconds each.
+  periodical_sync:
+    class: PeriodicalSyncJob
+    queue: default
+    schedule: every day at 2:20am Europe/London
   line_wants:
     class: LineWantsJob
     queue: default

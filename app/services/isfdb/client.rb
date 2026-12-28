@@ -114,6 +114,28 @@ module Isfdb
       JSON.parse(response.body)
     end
 
+    # Magazines by name: [{ "id", "name", "parent" => { "id", "name" },
+    # "publication_count", "first_year", "last_year" }]. ISFDB files one that
+    # changed its name as several, under one parent.
+    def search_magazines(name, limit: 20)
+      response = get("/magazines/search?#{URI.encode_www_form(q: name, limit:)}", read_timeout: 30)
+      raise ServiceError, "isfdb-adapter returned #{response.code} for magazine search" unless response.is_a?(Net::HTTPSuccess)
+
+      JSON.parse(response.body)
+    end
+
+    # Every publication of a magazine's every issue: { "id", "name",
+    # "publications" => [{ "id", "title", "date", "binding", "note", … }] }.
+    # nil when ISFDB has no such magazine.
+    def magazine_issues(id)
+      response = get("/magazines/#{Integer(id)}/issues", read_timeout: 60)
+      return nil if response.is_a?(Net::HTTPNotFound)
+
+      raise ServiceError, "isfdb-adapter returned #{response.code} for magazine #{id}" unless response.is_a?(Net::HTTPSuccess)
+
+      JSON.parse(response.body)
+    end
+
     def lookup_editions(isbn)
       response = get("/isbn/#{isbn}/editions", read_timeout: 30)
       return [] if response.is_a?(Net::HTTPNotFound)

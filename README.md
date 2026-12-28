@@ -70,7 +70,7 @@ into it. Use it for a hands-on pass on a change before pushing to
 - [`docs/SELLING.md`](docs/SELLING.md) — selling duplicates and replaced
   copies on eBay: photograph, check, approve.
 - [`docs/MAGAZINES.md`](docs/MAGAZINES.md) — magazines, their issues and
-  gaps (design, not built)
+  gaps (being built)
 - [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) — the Goodreads import
   and sync, as built (historical: Goodreads' RSS is gone).
 - [`docs/MOBILE.md`](docs/MOBILE.md) — the offline shop-lookup PWA

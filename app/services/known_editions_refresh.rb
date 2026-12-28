@@ -59,6 +59,8 @@ class KnownEditionsRefresh
   end
 
   def refresh_one(work)
+    return if work.periodical_issue # its printings come from its magazine (Periodicals::Sync)
+
     isbns = source_isbns(work)
     ids = WorkIdentifier.where(work:, id_type: @id_type).pluck(:value)
     known = fetch(work, isbns, ids)
@@ -73,7 +75,7 @@ class KnownEditionsRefresh
   end
 
   def run
-    works = Work.includes(:want, :provider_editions, { work_contributors: :contributor }, editions: :edition_identifiers).to_a
+    works = Work.books.includes(:want, :provider_editions, { work_contributors: :contributor }, editions: :edition_identifiers).to_a
     isbns_by_id = works.to_h { |w| [ w.id, source_isbns(w) ] }
     refreshes = ProviderEditionRefresh.where(provider: @provider.name).index_by(&:work_id)
     ids_by_work = WorkIdentifier.where(id_type: @id_type).pluck(:work_id, :value).group_by(&:first).transform_values { |v| v.map(&:last) }

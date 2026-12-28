@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_20_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -360,6 +360,39 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_160000) do
     t.string "status", default: "pending", null: false
     t.datetime "updated_at", null: false
     t.index ["status"], name: "index_pending_decisions_on_status"
+  end
+
+  create_table "periodical_issues", force: :cascade do |t|
+    t.bigint "periodical_id", null: false
+    t.bigint "work_id"
+    t.string "number"
+    t.string "volume"
+    t.string "volume_number"
+    t.string "label"
+    t.string "title", null: false
+    t.string "date"
+    t.boolean "paper", default: true, null: false
+    t.jsonb "printings", default: [], null: false
+    t.jsonb "field_sources", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["periodical_id", "date"], name: "index_periodical_issues_on_periodical_id_and_date"
+    t.index ["periodical_id"], name: "index_periodical_issues_on_periodical_id"
+    t.index ["printings"], name: "index_periodical_issues_on_printings", opclass: :jsonb_path_ops, using: :gin
+    t.index ["work_id"], name: "index_periodical_issues_on_work_id", unique: true
+  end
+
+  create_table "periodicals", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "slug", null: false
+    t.string "issns", default: [], null: false, array: true
+    t.integer "isfdb_series_ids", default: [], null: false, array: true
+    t.bigint "related_periodical_id"
+    t.datetime "synced_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["related_periodical_id"], name: "index_periodicals_on_related_periodical_id"
+    t.index ["slug"], name: "index_periodicals_on_slug", unique: true
   end
 
   create_table "provider_edition_refreshes", force: :cascade do |t|
@@ -802,6 +835,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_160000) do
   add_foreign_key "edition_contributors", "editions"
   add_foreign_key "edition_identifiers", "editions"
   add_foreign_key "editions", "editions", column: "variant_of_edition_id"
+  add_foreign_key "periodical_issues", "periodicals"
+  add_foreign_key "periodical_issues", "works", on_delete: :nullify
+  add_foreign_key "periodicals", "periodicals", column: "related_periodical_id", on_delete: :nullify
   add_foreign_key "provider_edition_refreshes", "works", on_delete: :cascade
   add_foreign_key "provider_editions", "works", on_delete: :cascade
   add_foreign_key "readings", "copies"

@@ -5,6 +5,7 @@ class CatalogueDigestJob < ApplicationJob
 
   def perform
     Isfdb::ImageBackupSync.warn_if_overdue
+    Periodicals::Sync.warn_if_overdue
     CatalogueReport.post_digest
   end
 end

@@ -171,7 +171,7 @@ class AuthorCleanup
   end
 
   def fetch(works)
-    ids = WorkIdentifier.where(id_type: "isfdb_title", work_id: works.select(:id)).order(:id).pluck(:work_id, :value).group_by(&:first)
+    ids = WorkIdentifier.where(id_type: "isfdb_title", work_id: works.books.select(:id)).order(:id).pluck(:work_id, :value).group_by(&:first)
     found = Concurrent::Hash.new
     pool = Concurrent::FixedThreadPool.new(POOL_SIZE)
     ids.each do |work_id, rows|

@@ -49,6 +49,7 @@ class WorkMerge
       JOIN.each { |model, key| join(model, key) }
       Work.connection.exec_update("UPDATE wishlist_items SET work_id = $1 WHERE work_id = $2", "WorkMerge", [ @keep.id, @drop.id ]) # legacy table
       want
+      PeriodicalIssue.where(work_id: @drop.id).update_all(work_id: @keep.id) unless @keep.periodical_issue
       EnrichmentRecord.where(entity: @drop).update_all(entity_id: @keep.id)
       @drop.provider_editions.delete_all
       @drop.provider_edition_refreshes.delete_all
