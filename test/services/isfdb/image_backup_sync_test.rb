@@ -29,12 +29,14 @@ module Isfdb
       end
     end
 
-    test "a folder of images linked from ISFDB's blog takes over from the listed files, newest first" do
+    test "folders of images linked from ISFDB's blog take over from the listed files, the newest of each" do
       with_image_backups do
-        stub_backups_page("databasefolder", "imagesfolder1")
+        stub_backups_page("databasefolder", "imagesfolder1", "imagesfolder2")
         stub_drive_folder("databasefolder", "db" => "backup-MySQL-55-2026-12-26.zip")
-        stub_drive_folder("imagesfolder1", "old5" => "images-5-2026-11-01.tar", "new5" => "images-5-2027-01-03.tar")
-        stub_drive_file("new5", "images-5-2027-01-03.tar", image_tar("5/50/DMDG1995.jpg" => ImageBackupTestHelper::JPEG))
+        stub_drive_folder("imagesfolder1", "old5" => "images-5.tar", "tmp" => "images-tmp.tar")
+        stub_drive_folder("imagesfolder2", "new5" => "images-5.tar")
+        stub_drive_file("old5", "images-5.tar", image_tar("5/50/OLD.jpg" => ImageBackupTestHelper::JPEG))
+        stub_drive_file("new5", "images-5.tar", image_tar("5/50/DMDG1995.jpg" => ImageBackupTestHelper::JPEG), modified: Time.utc(2027, 1, 3))
 
         assert_equal [ "5" ], ImageBackupSync.run(files: { "5" => "listed5" })
         assert_equal "new5", ImageBackups.part("5").id
