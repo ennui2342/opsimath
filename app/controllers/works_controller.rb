@@ -29,12 +29,13 @@ class WorksController < ApplicationController
   def index
     @filter = params[:filter].presence_in(FILTERS)
     @query = params[:q].to_s.strip
-    # Magazines have pages of their own; a search finds their issues too.
-    @works = (@query.present? ? Work.all : Work.books).includes(:want, :series, :work_alternate_titles, { work_contributors: :contributor }, :readings,
+    # Magazines have pages of their own; a search lists theirs above the books.
+    @magazines = Periodicals::Search.run(@query) if @query.present? && !@filter
+    @works = Work.books.includes(:want, :series, :work_alternate_titles, { work_contributors: :contributor }, :readings,
                            editions: [ { copies: :sale_item }, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } } ])
                  .order(:title).to_a
     @works = CatalogueSearch.filter(@works, @query) if @query.present?
-    return redirect_to(work_path(@works.first)) if @query.present? && !@filter && @works.one?
+    return redirect_to(@works.first || @magazines.sole) if goes_straight?
 
     @statuses = @works.to_h { |w| [ w.id, w.statuses ] }
     @counts = FILTERS.to_h { |f| [ f, @statuses.count { |_, s| s.include?(f.to_sym) } ] }
@@ -69,6 +70,9 @@ class WorksController < ApplicationController
   rescue WorkRemoval::Refused, Review::Clash => e
     redirect_to work_path(work), alert: e.message
   end
+
+  # A search that found one thing, a book or a magazine's, opens it.
+  private def goes_straight? = @magazines && (@magazines.any? ? @works.empty? && @magazines.sole : @works.one?)
 
   # The list in `sort` order; books without the date sort last.
   def sorted(works, sort)

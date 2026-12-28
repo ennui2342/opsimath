@@ -32,6 +32,8 @@ currently-reading list himself (Books → Reading).
   (every year with dated finishes; 2024 and 2025 were 53 each).
 - **Days per book**: his median days from start to finish, from readings
   with both dates (all-time median 11 days).
+- **Magazine issues** are never in the goal or the pace; when he's read any
+  this year they have a line of their own (MAGAZINES.md).
 
 ## Dragging and slumps
 

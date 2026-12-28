@@ -1,7 +1,7 @@
 # Magazines
 
-**Status: agreed with Mark 2026-12-28. Built: build steps 1 to 3: the records,
-their nightly sync, and the magazine's page.** Mark has a run of
+**Status: agreed with Mark 2026-12-28. Built: build steps 1 to 4: the records,
+their nightly sync, the magazine's page, statistics and search.** Mark has a run of
 Interzone to add, and some Analogs.
 He wants to see the gaps in a run and put them on the wanted list, as he can
 with a book series.
@@ -167,8 +167,12 @@ The book rules don't fit, so a wanted issue gets its own:
 ## Adding
 
 1. **From the magazine's page**, by ticking covers. The main way, for a run.
-2. **Add a book → search** "Interzone 94" or "Analog April 1975": magazines
-   appear beside books, and lead to the issue.
+2. **Add a book, or the header search**, "Interzone 94" or "Analog April 1975"
+   (`Periodicals::Search`): his magazines and their issues appear above the
+   books, and a gap is owned or wanted from there. Every word has to be the
+   magazine's name, a number or a date, so "Analog 3" (a Panther anthology)
+   isn't an issue. A magazine he hasn't added isn't looked for among the
+   books: Add a book links to the search of ISFDB's magazines.
 3. **Scanning finds the magazine; Mark enters the issue number.** A magazine's
    barcode is its ISSN with 977 in front, the same on every issue. A scan
    opens that magazine with the number box ready; typing 257 shows that
@@ -180,13 +184,14 @@ The book rules don't fit, so a wanted issue gets its own:
    01 and #267 has 67: the second issue of any year, then later the end of the
    issue number. Other magazines differ again. Early issues have no barcode.
 4. **Some magazines have ISBNs** (Shoreline of Infinity, Clarkesworld in
-   print). Those scan as books do, and must file themselves as issues.
+   print). Typed or scanned, one is found among his magazines' issues; one of
+   a magazine he hasn't is said to be a magazine's, never offered as a book.
 
 ## Reading and statistics
 
 - Magazines are kept out of the book counts: the yearly goal, pace, "books
-  owned", author and series figures. They get their own line ("12 magazine
-  issues"). (Mark, 2026-12-28.)
+  owned", author and series figures. They get their own line on the home page
+  ("Also 12 magazine issues read"). (Mark, 2026-12-28.)
 - This lowers past years by the issues already counted as books. At least two
   have readings (Interzone #282, Clarkesworld 238).
 - An issue's authors aren't its Work's authors: a hundred issues would

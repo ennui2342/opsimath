@@ -74,6 +74,7 @@ module Periodicals
       work = issue(94).work
       Reading.create!(work:, edition: work.editions.sole, status: "completed", source: "owned_copy", date_finished: Date.current)
       assert_no_difference(-> { ReadingStats.new.finished_in(Date.current.year) }) { PeriodicalIssue.where(work:).touch_all }
+      assert_equal 1, ReadingStats.new.issues_finished_in(Date.current.year)
       assert_not_includes ReadingStats.new.finishes.map(&:last), 64
       assert_nil CollectingProfile.current.owned_artist_counts["Jim Burns"]
     end

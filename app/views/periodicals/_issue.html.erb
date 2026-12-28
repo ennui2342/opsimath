@@ -1,10 +1,11 @@
+<%# Outlined when ticked: input:checked, as a printing menu's chosen option is :checked too. %>
 <% status = run.status(issue) %>
 <% number = ("##{issue.number}" if issue.number) %>
 <% label = issue.label || issue.title %>
 <% held = issue.work&.editions&.select { |e| e.copies.any?(&:owned?) }&.min_by { |e| %w[ebook audiobook].include?(e.format) ? 1 : 0 } %>
 <% box = tag.input(type: "checkbox", name: "issue_ids[]", value: issue.id, "aria-label": "Tick #{issue.name}", class: "absolute right-1 top-1 z-10 h-5 w-5 accent-green-600",
                    data: { issue_ticks_target: "box", action: "click->issue-ticks#click change->issue-ticks#tick" }) %>
-<div id="<%= dom_id(issue) %>" class="relative min-w-0 rounded has-[:checked]:ring-2 has-[:checked]:ring-green-600" data-issue="<%= status %>">
+<div id="<%= dom_id(issue) %>" class="relative min-w-0 rounded has-[input:checked]:ring-2 has-[input:checked]:ring-green-600" data-issue="<%= status %>">
   <% if held %>
     <%= box %>
     <%= render Ui::EditionCardComponent.new(edition: held, size: :tile, work: issue.work, number:) %>

@@ -12,8 +12,11 @@ class AddBooksController < ApplicationController
   def new
     @query = params[:q].to_s.strip
     search = AddBook::Search.new
-    @results = @query.present? ? search.run(@query) : []
+    @magazines = Periodicals::Search.run(@query) if @query.present?
+    # An issue of his magazines, by its number, date or ISBN: no book to look for.
+    @results = @query.present? && @magazines.issues.empty? ? search.run(@query) : []
     @missed = search.missed
+    @magazine = search.magazine
   end
 
   def editions

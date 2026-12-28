@@ -92,12 +92,48 @@ class PeriodicalsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/Add to wishlist/, response.body)
   end
 
-  test "the Books list is books; a search finds issues too" do
-    Periodicals::Filing.own!([ issue(94), issue(95) ])
+  test "the Books list is books; a search shows the magazine and its issues above them" do
+    Periodicals::Filing.own!([ issue(94) ])
+    book = Work.create!(title: "Interzone: The 1st Anthology", literary_form: "anthology")
     get works_path
     assert_no_match(/Interzone #94/, response.body)
+
     get works_path(q: "interzone")
-    assert_match(/Interzone #94/, response.body)
+    assert_select "[data-magazines] [data-periodical] a[href=?]", periodical_path(@interzone)
+    assert_match "you own 1 of 3", response.body
+    assert_match book.title, response.body
+
+    get works_path(q: "interzone 95") # a gap: owned from here, and back to the search, which opens it
+    assert_select "[data-issue=missing] a", "Interzone #95 (May 1995)"
+    post mark_periodical_path(@interzone), params: { mark: "own", issue_ids: [ issue(95).id ], return_to: works_path(q: "interzone 95") }
+    assert_redirected_to works_path(q: "interzone 95")
+    follow_redirect!
+    assert_redirected_to work_path(issue(95).work)
+
+    post mark_periodical_path(@interzone), params: { mark: "want", issue_ids: [ issue(262).id ], return_to: "//elsewhere.example" }
+    assert_redirected_to periodical_path(@interzone)
+  end
+
+  test "a search for only a magazine's name opens it" do
+    get works_path(q: "interzone")
+    assert_redirected_to periodical_path(@interzone)
+  end
+
+  test "Add a book: an issue of a magazine he has, without asking the providers; one he hasn't, looked up as a magazine" do
+    get add_book_path(q: "interzone 95") # an unstubbed request would fail
+    assert_select "[data-issue=missing] form button", "I own this"
+
+    stub_isfdb("/search", [])
+    stub_request(:get, /openlibrary\.org/).to_return(status: 200, body: { docs: [] }.to_json)
+    get add_book_path(q: "analog april 1975")
+    assert_select "a[href=?]", periodicals_path(q: "analog")
+  end
+
+  test "Add a book: a magazine's ISBN isn't offered as a book" do
+    stub_isfdb("/isbn/9780993441370", [ { "_isfdb_pub_id" => 9, "_isfdb_title_id" => 7, "title" => "Shoreline", "magazine" => { "id" => 40411, "name" => "Shoreline of Infinity" } } ])
+    get add_book_path(q: "9780993441370")
+    assert_select "[data-isbn-magazine] a[href=?]", periodicals_path(q: "Shoreline of Infinity")
+    assert_select "a", text: "Choose edition", count: 0
   end
 
   test "signed out: nothing" do

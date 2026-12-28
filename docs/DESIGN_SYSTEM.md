@@ -479,8 +479,10 @@ that GETs `/works?q=` — the catalogue, not the providers (that's "Add a
 book"). `CatalogueSearch`: every typed word must start a word in the
 title, subtitle, authors or series, accents and apostrophes folded; an
 ISBN, ISFDB or Goodreads id matches the edition. One match goes straight
-to the book page; several show the Books list headed "Books matching
+to the book page; several show the Books list headed "Matching
 “…”" with the status filters kept; none offers "Look it up to add it".
+Mark's magazines and their issues are listed above the books
+(`Periodicals::Search`, `periodicals/_found`), and one alone opens too.
 
 ## Flash messages
 

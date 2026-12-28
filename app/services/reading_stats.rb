@@ -27,6 +27,12 @@ class ReadingStats
 
   def finished_in(year) = finishes.count { |finished, _, _| finished.year == year }
 
+  # Magazine issues finished in a year, said beside the books and never in
+  # their goal or pace.
+  def issues_finished_in(year)
+    Reading.where(status: "completed", date_finished: Date.new(year).all_year, work_id: PeriodicalIssue.select(:work_id)).count
+  end
+
   # {year => books finished}, every year with a dated finish.
   def by_year = finishes.map { |finished, _, _| finished.year }.tally.sort.to_h
 

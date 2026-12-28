@@ -32,6 +32,13 @@
   <% end %>
 
   <%= render "add_books/missed", missed: @missed %>
+  <%= render "periodicals/found", found: @magazines if @magazines %>
+  <% if @magazine %>
+    <p class="mb-3 text-sm text-gray-700 dark:text-gray-300" data-isbn-magazine>
+      That's an issue of a magazine, <%= @magazine %>, not a book.
+      <%= link_to "Add the magazine", periodicals_path(q: @magazine), class: "text-green-700 hover:underline dark:text-green-400" %> to have its issues.
+    </p>
+  <% end %>
 
   <% if @query.match?(/\A\d{12}\z/) %>
     <p class="mb-3 text-sm text-gray-700 dark:text-gray-300">
@@ -43,7 +50,7 @@
       No printing has <span class="font-mono"><%= upc.last %></span> in the middle of its ISBN. Check it against the five digits
       printed over the small barcode beside the UPC — a scan can misread them — and search again with the right ones.
     </p>
-  <% elsif @query.present? && @results.empty? %>
+  <% elsif @query.present? && @results.empty? && !@magazines.any? && !@magazine %>
     <p class="text-sm text-gray-500 dark:text-gray-400">Nothing found<%= " in ISFDB or Open Library" if @missed.empty? %> for “<%= @query %>”. Try fewer words, or the author's surname with a title word.</p>
   <% end %>
 
@@ -75,4 +82,11 @@
       </li>
     <% end %>
   </ul>
+
+  <%# A magazine he hasn't added isn't looked for among the books. %>
+  <% if @query.present? && !searched_isbn && @magazines.periodicals.empty? && (name = Periodicals::Search.name_in(@query)).present? %>
+    <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">
+      A magazine? <%= link_to "Look for “#{name}” in ISFDB's magazines", periodicals_path(q: name), class: "text-green-700 hover:underline dark:text-green-400" %>
+    </p>
+  <% end %>
 </div>
