@@ -1,10 +1,10 @@
 <% if row? %>
 <div class="flex gap-3 px-4 py-3" data-card="edition">
   <%= link_to work_url || "#", class: "flex-none", tabindex: -1 do %>
-    <% if (variant = cover_variant) %>
+    <% if (variant = cover) %>
       <%= image_tag variant, class: "h-16 w-11 rounded object-cover", alt: "", loading: "lazy" %>
     <% else %>
-      <span class="flex h-16 w-11 items-center justify-center rounded border border-dashed border-gray-300 text-center text-[9px] leading-tight text-gray-400 dark:border-gray-600 dark:text-gray-500"><%= no_cover_text %></span>
+      <span class="flex h-16 w-11 items-center justify-center rounded border border-dashed border-gray-300 text-center text-[9px] leading-tight text-gray-400 dark:border-gray-600 dark:text-gray-500">No cover</span>
     <% end %>
   <% end %>
   <div class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
@@ -27,10 +27,10 @@
 <div class="text-xs" data-card="edition">
   <%= link_to work_url || "#", class: "group block" do %>
     <div class="relative flex aspect-[2/3] items-center justify-center overflow-hidden rounded border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900">
-      <% if (variant = cover_variant) %>
+      <% if (variant = cover) %>
         <%= image_tag variant, alt: "", loading: "lazy", class: "h-full w-full object-cover" %>
       <% else %>
-        <span class="px-1 text-center text-gray-400"><%= no_cover_text %></span>
+        <span class="px-1 text-center text-gray-400">No cover</span>
       <% end %>
       <% if @number.present? %><span data-card-number class="absolute left-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white"><%= @number %></span><% end %>
     </div>
@@ -46,12 +46,12 @@
 <div class="relative flex gap-4 rounded-lg border border-gray-200 p-4 dark:border-gray-700">
   <div class="relative flex-none" data-controller="cover-picker">
     <% cover_action = cover_choices.any? ? { action: "contextmenu->cover-picker#open" } : {} %>
-    <% if (variant = cover_variant) %>
+    <% if (variant = cover) %>
       <%= image_tag variant, class: "h-32 w-auto rounded object-cover", alt: "", data: cover_action %>
     <% else %>
       <div class="flex h-32 w-[5.5rem] items-center justify-center rounded border border-dashed border-gray-300 text-center text-xs text-gray-400 dark:border-gray-600 dark:text-gray-500"
            data-action="<%= cover_action[:action] %>">
-        <%= no_cover_text %>
+        No cover
       </div>
     <% end %>
 

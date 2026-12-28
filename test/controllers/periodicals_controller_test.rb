@@ -92,6 +92,14 @@ class PeriodicalsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/Add to wishlist/, response.body)
   end
 
+  test "an issue just ticked keeps its picture until its own cover is attached" do
+    url = "https://www.isfdb.org/wiki/images/c/c8/NTRZNJNRFB2013.jpg"
+    issue(94).update!(printings: [ issue(94).printings.first.merge("cover_url" => url) ])
+    post mark_periodical_path(@interzone), params: { mark: "own", issue_ids: [ issue(94).id ] }
+    follow_redirect! # PeriodicalCoversJob is queued, not run
+    assert_select "[data-issue=owned] img[src=?]", cover_path(u: url)
+  end
+
   test "the Books list is books; a search shows the magazine and its issues above them" do
     Periodicals::Filing.own!([ issue(94) ])
     book = Work.create!(title: "Interzone: The 1st Anthology", literary_form: "anthology")
