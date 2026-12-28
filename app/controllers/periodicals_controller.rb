@@ -47,7 +47,23 @@ class PeriodicalsController < ApplicationController
     mark = params[:mark].presence_in(MARKS)
     return redirect_to(back, alert: "Tick some issues first.") if issues.empty? || mark.nil?
 
-    redirect_to back, notice: send(:"mark_#{mark}", issues)
+    notice = send(:"mark_#{mark}", issues)
+    Periodicals::Collect.run(@periodical) # an issue cleared, or no longer owned, is a gap in a run he collects
+    redirect_to back, notice:
+  end
+
+  # The whole run, or the range shown; again with another range, that one.
+  def collect
+    want = @periodical.want || @periodical.build_want
+    want.update!(from_value: params[:from].to_s[/\d+/], to_value: params[:to].to_s[/\d+/])
+    added = Periodicals::Collect.run(@periodical)
+    CatalogueEvent.record(kind: "wanted", summary: "Collecting #{@periodical.name}, #{want.scope_name}: #{helpers.pluralize(added, 'issue')} wanted")
+    redirect_to periodical_path(@periodical), notice: "Collecting #{want.scope_name}: #{helpers.pluralize(added, 'issue')} added to those wanted#{', and new ones as they come out' unless want.to_value}."
+  end
+
+  def stop
+    @periodical.want&.stop!
+    redirect_to periodical_path(@periodical), notice: "Stopped collecting #{@periodical.name}. Issues you wanted yourself are still wanted."
   end
 
   private
@@ -79,11 +95,15 @@ class PeriodicalsController < ApplicationController
   # he sold it.
   def mark_want(issues) = wish(issues, "wanted", "wanted")
   def mark_not_wanted(issues) = wish(issues, "not_wanted", "marked not interested")
-  def mark_clear(issues) = wish(issues, nil, "cleared")
+
+  def mark_clear(issues)
+    said = wish(issues, nil, "cleared")
+    @periodical.want ? "#{said} Any in the run you're collecting are wanted: “Not interested” leaves one out." : said
+  end
 
   def wish(issues, value, said)
     changed = issues.reject { |i| i.status == :owned }
-    PeriodicalIssue.where(id: changed.map(&:id)).update_all(wish: value, updated_at: Time.current)
+    PeriodicalIssue.where(id: changed.map(&:id)).update_all(wish: value, periodical_want_id: nil, updated_at: Time.current)
     record("wanted", "Wanted", changed) if value == "wanted"
     "#{count(changed)} #{said}."
   end

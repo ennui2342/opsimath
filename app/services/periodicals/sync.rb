@@ -67,6 +67,7 @@ module Periodicals
         # Gone from ISFDB, or joined to another. One on file stays.
         left.each { |issue| issue.destroy! unless issue.work_id || issue.field_sources.any? }
         periodical.update!(synced_at: Time.current)
+        Collect.run(periodical)
         added
       end
     end

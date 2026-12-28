@@ -9,6 +9,7 @@
   <% if held %>
     <%= box %>
     <%= render Ui::EditionCardComponent.new(edition: held, size: :tile, work: issue.work, number:) %>
+    <% if status == :wanted %><%= render Ui::BadgeComponent.new(text: "Paper wanted", variant: :default) %><% end %>
   <% else %>
     <label class="block cursor-pointer">
       <%= box %>

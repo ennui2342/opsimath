@@ -100,6 +100,29 @@ class PeriodicalsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-issue=owned] img[src=?]", cover_path(u: url)
   end
 
+  test "collecting the range shown, one row on the wishlist, and stopping" do
+    get periodical_path(@interzone, from: 95)
+    assert_select "[data-collect] button", "Collect from #95"
+    post collect_periodical_path(@interzone), params: { from: 95 }
+    follow_redirect!
+    assert_match "Collecting from #95", response.body
+    assert_select "[data-collect] button", "Collect the whole run instead"
+    assert_match "you own 0 of 3 · 2 wanted · 1 missing", response.body
+
+    get wishlist_items_path
+    assert_select "[data-magazines] a[href=?]", periodical_path(@interzone, show: "wanted"), text: /Interzone.*collecting from #95.*2 wanted/m
+
+    # Owned, then not after all: a gap again, so wanted again.
+    post mark_periodical_path(@interzone), params: { mark: "own", issue_ids: [ issue(95).id ] }
+    assert_equal [ :owned, nil ], [ issue(95).status, issue(95).wish ]
+    post mark_periodical_path(@interzone), params: { mark: "disown", issue_ids: [ issue(95).id ] }
+    assert_equal :wanted, issue(95).status
+
+    post mark_periodical_path(@interzone), params: { mark: "want", issue_ids: [ issue(95).id ] } # now his own
+    delete collect_periodical_path(@interzone)
+    assert_equal [ :wanted, :missing ], [ issue(95).status, issue(262).status ]
+  end
+
   test "the Books list is books; a search shows the magazine and its issues above them" do
     Periodicals::Filing.own!([ issue(94) ])
     book = Work.create!(title: "Interzone: The 1st Anthology", literary_form: "anthology")

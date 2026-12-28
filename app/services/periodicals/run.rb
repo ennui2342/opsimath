@@ -15,6 +15,9 @@ module Periodicals
       @includes = includes
     end
 
+    # 1995 is a year; an issue's number is never so high.
+    def self.year?(bound) = bound.between?(1800, 2100)
+
     def issues = @issues ||= @periodical.issues.in_order.includes(@includes).to_a
 
     def status(issue) = (@statuses ||= issues.to_h { |i| [ i.id, i.status ] })[issue.id]
@@ -43,6 +46,6 @@ module Periodicals
 
     def at_most?(issue, bound) = value(issue, bound, :first)&.<=(bound)
 
-    def value(issue, bound, which) = bound.between?(1800, 2100) ? issue.year : issue.number&.scan(/\d+/)&.public_send(which)&.to_i
+    def value(issue, bound, which) = self.class.year?(bound) ? issue.year : issue.number&.scan(/\d+/)&.public_send(which)&.to_i
   end
 end

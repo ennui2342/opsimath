@@ -8,6 +8,9 @@ class WishlistItemsController < ApplicationController
     # Newest first (Mark, 2026-12-07) — was hunted-then-buy-new, by title.
     wants = Want.includes(work: [ :provider_editions, :ebay_listings, { work_contributors: :contributor } ])
                 .order(created_at: :desc, id: :desc)
+    # A magazine is one row, however many issues (docs/MAGAZINES.md).
+    wanted = PeriodicalIssue.wanted.group(:periodical_id).count
+    @magazines = Periodical.where(id: wanted.keys).includes(:want).order(:name).map { |p| [ p, wanted[p.id] ] }
     @views = wants.map { |want| WishlistItemView.new(want, profile:) }
   end
 

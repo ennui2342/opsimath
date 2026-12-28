@@ -6,6 +6,7 @@ class PeriodicalIssue < ApplicationRecord
 
   belongs_to :periodical
   belongs_to :work, optional: true
+  belongs_to :periodical_want, optional: true # wanted by collecting the run, not by itself
 
   enum :wish, { wanted: "wanted", not_wanted: "not_wanted" }
 
@@ -36,14 +37,14 @@ class PeriodicalIssue < ApplicationRecord
 
   def year = date.to_s[/\A\d{4}/]&.to_i
 
-  # Where it stands: :owned on paper; :ebook when that's all he has, which
-  # fills no gap (Mark, 2026-12-28); :wanted, :not_wanted; :missing; or
+  # Where it stands: :owned on paper; :wanted, :not_wanted; :ebook when
+  # that's all he has, which fills no gap (Mark, 2026-12-28); :missing; or
   # :not_paper, never sold on paper, so nothing to have.
   def status
     held = work ? work.editions.select { |e| e.copies.any?(&:owned?) } : []
     return :owned if held.any? { |e| !%w[ebook audiobook].include?(e.format) }
-    return :ebook if held.any?
     return wish.to_sym if wish
+    return :ebook if held.any?
 
     paper ? :missing : :not_paper
   end

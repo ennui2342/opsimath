@@ -1,7 +1,7 @@
 # Magazines
 
-**Status: agreed with Mark 2026-12-28. Built: build steps 1 to 4: the records,
-their nightly sync, the magazine's page, statistics and search.** Mark has a run of
+**Status: agreed with Mark 2026-12-28. Built: build steps 1 to 5: the records,
+their nightly sync, the magazine's page, statistics, search and collecting.** Mark has a run of
 Interzone to add, and some Analogs.
 He wants to see the gaps in a run and put them on the wanted list, as he can
 with a book series.
@@ -136,11 +136,13 @@ The parts are the standard ones (DESIGN_SYSTEM.md): `Ui::EditionCardComponent`
 As a series or a list is collected (SeriesWant, BookListWant), a
 **`PeriodicalWant`** is the wish for the run:
 
-- **Scope**: the whole run, or a range of years or numbers ("Interzone
-  #1–#193"). Print only, unless told otherwise.
-- Every missing issue in scope is wanted (its `wish`), nightly, so a new issue joins
-  by itself if the range is open-ended.
-- "Not this one" excludes an issue for good. Stopping removes the wants it made.
+- **Scope**: the whole run, or the range shown on the magazine's page, by
+  number or year ("#1 to #193", "from #194"). Paper only.
+- `Periodicals::Collect` wants every missing issue in scope (its `wish`),
+  nightly after the sync, so a new issue joins by itself if the range is
+  open-ended. The issue points back to the PeriodicalWant.
+- "Not interested" leaves an issue out for good. Stopping, or narrowing the
+  range, removes the wishes it made and leaves Mark's own.
 - Single gaps can be wanted without collecting the run.
 - **The wish is on the issue, not a `Want`** (2026-12-28, changed from the first
   design): a gap needs no Work, and the wishlist and eBay sweep, which go by
