@@ -53,7 +53,7 @@ module Periodicals
         found = @client.magazine_issues(id) or raise Failed, "ISFDB has no magazine #{id}"
         found["publications"]
       end.uniq { |p| p["id"] }
-      issues = periodical.issues.to_a
+      issues = periodical.issues.includes(:work).to_a
       known = issues.sum { |i| i.printings.size }
       raise Failed, "only #{publications.size} publications, #{known} last time" if publications.size < known * PLAUSIBLE
 
@@ -83,6 +83,7 @@ module Periodicals
       FIELDS.each { |field| issue[field] = group[field] unless issue.manual?(field) }
       issue.update!(printings: group.printings.map { |p| p.except("note") },
                     paper: group.printings.any? { |p| PeriodicalIssue.print?(p["binding"]) })
+      Filing.refresh(issue) if issue.work
     end
   end
 end

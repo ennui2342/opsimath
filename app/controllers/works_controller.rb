@@ -29,7 +29,8 @@ class WorksController < ApplicationController
   def index
     @filter = params[:filter].presence_in(FILTERS)
     @query = params[:q].to_s.strip
-    @works = Work.includes(:want, :series, :work_alternate_titles, { work_contributors: :contributor }, :readings,
+    # Magazines have pages of their own; a search finds their issues too.
+    @works = (@query.present? ? Work.all : Work.books).includes(:want, :series, :work_alternate_titles, { work_contributors: :contributor }, :readings,
                            editions: [ { copies: :sale_item }, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } } ])
                  .order(:title).to_a
     @works = CatalogueSearch.filter(@works, @query) if @query.present?
@@ -44,7 +45,7 @@ class WorksController < ApplicationController
 
   def show
     @work = Work.includes(
-      :want, { work_contributors: :contributor }, { readings: { edition: { cover_image_attachment: :blob } } }, :review,
+      :want, { periodical_issue: :periodical }, { work_contributors: :contributor }, { readings: { edition: { cover_image_attachment: :blob } } }, :review,
       :provider_editions,
       editions: [ :edition_identifiers, { copies: :sale_item }, { cover_image_attachment: :blob }, { enrichment_records: { cover_image_attachment: :blob } } ]
     ).find(params[:id])

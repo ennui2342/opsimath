@@ -5,6 +5,7 @@ require_relative "test_helpers/session_test_helper"
 require_relative "test_helpers/wishlist_test_helper"
 require_relative "test_helpers/job_test_helper"
 require_relative "test_helpers/image_backup_test_helper"
+require_relative "test_helpers/periodical_test_helper"
 require "webmock/minitest"
 
 WebMock.disable_net_connect!(allow_localhost: true)

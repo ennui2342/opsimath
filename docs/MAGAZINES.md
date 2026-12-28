@@ -1,8 +1,8 @@
 # Magazines
 
-**Status: agreed with Mark 2026-12-28. Built: build steps 1 and 2 (the records
-and their nightly sync); no screens yet.** Mark has a run of
-Interzone to add, some Analogs, and eight issues already on file as books.
+**Status: agreed with Mark 2026-12-28. Built: build steps 1 to 3: the records,
+their nightly sync, and the magazine's page.** Mark has a run of
+Interzone to add, and some Analogs.
 He wants to see the gaps in a run and put them on the wanted list, as he can
 with a book series.
 
@@ -87,6 +87,7 @@ makes gaps a query, not a comparison done while the page loads.
 | `date` | EDTF, for order and year |
 | `printings` | its ISFDB publications (id, date, binding, cover…), found by id with `with_publication` |
 | `paper` | whether it was ever on paper: if not, it's no gap |
+| `wish` | "wanted", "not_wanted" (not interested) or nothing |
 | `field_sources` | a number Mark corrects stays corrected |
 
 Printings are gathered into an issue by the date as printed ("Summer 2025"),
@@ -117,10 +118,15 @@ The British reprint edition is its own Periodical, related to it.
 - Progress at the top: "you own 143 of 292 · 12 wanted · 137 missing"
   (made-up figures).
 - Filters: **All / Missing / Owned**, and a from–to range.
-- **Tick several, then "I own these", "Want these" or "Not interested".**
-  For print issues it takes the print printing; if there are two, it asks.
-- A number in a run that ISFDB has no record for (…101, 103…) shows as an
-  unknown issue, so a hole in ISFDB isn't mistaken for a full run.
+- **Tick several, then "I own these", "Want these" or "Not interested"**
+  ("Neither" clears a wish; "I don't own these" undoes a mistake, but not for
+  an issue read, reviewed or sold). Shift ticks a run; on a phone, set a range
+  and tick all shown. It takes the paper printing; where there are two, a menu
+  under the cover says which.
+- **Details** shows an issue's printings and corrects its number or date, which
+  the nightly sync then keeps.
+- Numbers in the run that ISFDB has no record of are listed above the covers, so
+  a hole in ISFDB isn't mistaken for a full run.
 
 The parts are the standard ones (DESIGN_SYSTEM.md): `Ui::EditionCardComponent`
 `:tile` for issues on file, `Ui::BookCandidateCardComponent` for the rest.
@@ -132,10 +138,13 @@ As a series or a list is collected (SeriesWant, BookListWant), a
 
 - **Scope**: the whole run, or a range of years or numbers ("Interzone
   #1–#193"). Print only, unless told otherwise.
-- Every missing issue in scope becomes a Want, nightly, so a new issue joins
+- Every missing issue in scope is wanted (its `wish`), nightly, so a new issue joins
   by itself if the range is open-ended.
 - "Not this one" excludes an issue for good. Stopping removes the wants it made.
 - Single gaps can be wanted without collecting the run.
+- **The wish is on the issue, not a `Want`** (2026-12-28, changed from the first
+  design): a gap needs no Work, and the wishlist and eBay sweep, which go by
+  Wants, aren't given a hundred each.
 - **On the wishlist a magazine is one row** ("Interzone: 137 issues wanted"),
   opening its page: 137 rows would bury the books.
 
@@ -209,20 +218,13 @@ All read-only, on tables it already has. Books' endpoints don't change.
 The adapter hands over the note; opsimath reads the number out of it, where a
 correction can be kept.
 
-## What's on file already
+## The eight that were books
 
-Eight issues, none tied to a magazine, one typed `periodical`:
-
-| Work | Typed as | ISFDB publication |
-|---|---|---|
-| 2024, 2025, 2026, 2027: Shoreline of Infinity 29, 19, 17, 31 | novel | linked |
-| 2028: Clarkesworld 129 | periodical | linked |
-| 2569: Clarkesworld 137 | novel | linked |
-| 2018: Clarkesworld 238 | anthology | none |
-| 1282: Interzone #282 | anthology | none |
-
-Converted by a one-off task, dry run to Mark first, after a backup. Readings,
-reviews and copies stay on the same Work.
+Shoreline of Infinity 17, 19, 29 and 31, Clarkesworld 129, 137 and 238, and
+Interzone #282 were in the catalogue as books. They're converted once, by a
+script that isn't part of the app (Mark, 2026-12-28): a magazine is added as
+one from now on, so nothing here turns a book into an issue. Interzone #282 is
+the paper copy; the Goodreads import had it as an ebook.
 
 ## Build steps
 
@@ -231,7 +233,7 @@ Each is usable by itself.
 1. **isfdb-adapter** endpoints (its own repo: a PR and a task for its deploy).
 2. **Magazines and issues**: the two tables, the sync, the number parser with
    its report, and the guards above. Interzone, Shoreline and Analog as tests.
-3. **The page**: covers, gaps, ticking to own or want. Convert the eight.
+3. **The page**: covers, gaps, ticking to own or want.
    *Mark can add his Interzones here.*
 4. **Statistics** apart from books; search and Add a book.
 5. **Collecting** a run, and one row on the wishlist.

@@ -1,0 +1,69 @@
+<% content_for :title, @periodical.name %>
+<% small = card_button_class %>
+<% range = { from: @run.from, to: @run.to }.compact %>
+<% input = "w-20 rounded-md border border-gray-300 px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900" %>
+
+<div class="w-full">
+  <p class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Magazine</p>
+  <h1 class="text-3xl font-bold text-gray-900 dark:text-gray-100"><%= @periodical.name %></h1>
+  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400" data-progress><%= render "progress", run: @run %></p>
+
+  <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+    <nav class="flex gap-3" aria-label="Show">
+      <% Periodicals::Run::SHOWS.each do |key, label| %>
+        <%= link_to label, periodical_path(@periodical, show: (key unless key == "all"), **range),
+                    class: (@run.show == key ? "font-semibold text-gray-900 dark:text-gray-100" : "text-gray-500 hover:underline dark:text-gray-400"),
+                    aria: { current: ("true" if @run.show == key) } %>
+      <% end %>
+    </nav>
+    <%= form_with url: periodical_path(@periodical), method: :get, class: "flex flex-wrap items-center gap-2" do %>
+      <% if @run.show != "all" %><input type="hidden" name="show" value="<%= @run.show %>"><% end %>
+      <input type="text" inputmode="numeric" name="from" value="<%= @run.from %>" placeholder="from" aria-label="From issue or year" class="<%= input %>">
+      <span class="text-gray-500">to</span>
+      <input type="text" inputmode="numeric" name="to" value="<%= @run.to %>" placeholder="to" aria-label="To issue or year" class="<%= input %>">
+      <button type="submit" class="<%= small %>">Show</button>
+      <% if range.any? %><%= link_to "Whole run", periodical_path(@periodical, show: (@run.show unless @run.show == "all")), class: "text-xs text-gray-500 hover:underline dark:text-gray-400" %><% end %>
+    <% end %>
+  </div>
+  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">A range by issue number (90 to 120) or by year (1995 to 1999).</p>
+
+  <% if @report.absent.any? %>
+    <details class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+      <summary class="cursor-pointer hover:underline">ISFDB has no record of <%= pluralize(@report.absent.size, "number") %> in this run</summary>
+      <p class="mt-1 max-w-3xl"><%= @report.absent.map { |n| "##{n}" }.join(", ") %>. Either it lacks the issue, or the number is wrong on another one.</p>
+    </details>
+  <% end %>
+
+  <%= form_with url: mark_periodical_path(@periodical), data: { controller: "issue-ticks" } do %>
+    <% { show: params[:show], **range }.compact_blank.each do |name, value| %><input type="hidden" name="<%= name %>" value="<%= value %>"><% end %>
+    <% if @run.shown.any? %>
+      <p class="mt-4 flex gap-3 text-sm">
+        <button type="button" data-action="issue-ticks#all" class="<%= small %>">Tick all <%= @run.shown.size %> shown</button>
+        <button type="button" data-action="issue-ticks#none" class="<%= small %>">Clear</button>
+      </p>
+    <% else %>
+      <p class="mt-6 text-sm text-gray-500 dark:text-gray-400">No issues to show here.</p>
+    <% end %>
+
+    <% @run.by_year.each do |year, issues| %>
+      <h2 class="mt-6 mb-2 text-sm font-semibold text-gray-500 dark:text-gray-400"><%= year || "Undated" %></h2>
+      <div class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8">
+        <%= render partial: "issue", collection: issues, locals: { run: @run } %>
+      </div>
+    <% end %>
+
+    <div hidden data-issue-ticks-target="bar" class="sticky bottom-0 mt-6 border-t border-gray-200 bg-white/95 py-3 dark:border-gray-800 dark:bg-gray-950/95">
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <span class="mr-1 text-gray-700 dark:text-gray-300"><span data-issue-ticks-target="count">0</span> ticked</span>
+        <button name="mark" value="own" class="rounded-md bg-green-600 px-3 py-1.5 font-medium text-white hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600" data-turbo-submits-with="Adding…">I own these</button>
+        <% secondary = "rounded-md bg-gray-200 px-3 py-1.5 font-medium text-gray-800 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600" %>
+        <button name="mark" value="want" class="<%= secondary %>">Want these</button>
+        <button name="mark" value="not_wanted" class="<%= secondary %>">Not interested</button>
+        <button name="mark" value="clear" class="<%= secondary %>">Neither</button>
+        <button name="mark" value="disown" class="px-2 text-gray-500 hover:underline dark:text-gray-400" data-turbo-confirm="Take the ticked issues off your collection? Any you've read, reviewed or sold stay.">I don't own these</button>
+      </div>
+    </div>
+  <% end %>
+
+  <%= link_to "Back to magazines", periodicals_path, class: "mt-8 inline-block text-sm text-gray-500 hover:underline dark:text-gray-400" %>
+</div>

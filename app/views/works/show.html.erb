@@ -7,6 +7,12 @@
 <div class="w-full max-w-3xl">
   <%= render Ui::BookMastheadComponent.new(work: @work, link_title: false,
                                            badges: [ [ @work.literary_form, :default ] ] + @work.statuses.map { |s| badge[s] }) do %>
+    <% if (issue = @work.periodical_issue) %>
+      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        An issue of <%= link_to issue.periodical.name, periodical_path(issue.periodical), class: "text-gray-700 hover:underline dark:text-gray-300" %>
+        · <%= link_to "Correct its number or date", edit_periodical_issue_path(issue.periodical, issue), class: "hover:underline" %>
+      </p>
+    <% end %>
     <%# A few of them, the rest folded away: Do Androids Dream has 25. %>
     <% shown, folded = @work.other_titles.map { |t| "“#{t}”" }.then { |all| all.size > 4 ? [ all.first(3), all.drop(3) ] : [ all, [] ] } %>
     <% if shown.any? %>
@@ -37,7 +43,9 @@
     <p class="mt-4 text-gray-700 dark:text-gray-300"><%= @work.description %></p>
   <% end %>
 
-  <%# Wishlist: the catalogue side. Bargain hunting has its own page. %>
+  <%# Wishlist: the catalogue side. Bargain hunting has its own page. An
+      issue is wanted from its magazine's page. %>
+  <% unless @work.periodical_issue && @work.want.nil? %>
   <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
     <% if @work.want %>
       <span class="text-gray-600 dark:text-gray-400">On your wishlist.</span>
@@ -48,6 +56,7 @@
       <%= button_to "Add to wishlist", work_want_path(@work), method: :post, class: secondary %>
     <% end %>
   </div>
+  <% end %>
 
   <%= render "reading", work: @work, open_reading:, primary:, secondary: %>
 
