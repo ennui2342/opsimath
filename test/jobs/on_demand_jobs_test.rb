@@ -27,8 +27,8 @@ class OnDemandJobsTest < ActiveJob::TestCase
   test "wishlist cover backfill: with no Goodreads feed, the cover ISFDB has for the ISBN" do
     want = create_want(title: "Off The Feed", isbns: [ "9780765304674" ])
     stub_request(:get, /goodreads\.com/).to_return(status: 404)
-    stub_isfdb("/isbn/9780765304674", [ { title: "Off The Feed", cover_url: "https://www.isfdb.org/wiki/images/x/cover.jpg" } ])
-    stub_request(:get, "https://www.isfdb.org/wiki/images/x/cover.jpg")
+    stub_isfdb("/isbn/9780765304674", [ { title: "Off The Feed", cover_url: "https://m.media-amazon.com/images/I/cover.jpg" } ])
+    stub_request(:get, "https://m.media-amazon.com/images/I/cover.jpg")
       .to_return(status: 200, body: "isfdb-bytes", headers: { "Content-Type" => "image/jpeg" })
 
     assert_equal 1, MobileWishlistCoverBackfillJob.perform_now.attached

@@ -3,5 +3,8 @@
 class CatalogueDigestJob < ApplicationJob
   queue_as :default
 
-  def perform = CatalogueReport.post_digest
+  def perform
+    Isfdb::ImageBackupSync.warn_if_overdue
+    CatalogueReport.post_digest
+  end
 end

@@ -29,6 +29,12 @@ production:
     class: CoverCacheWarmJob
     queue: default
     schedule: every day at 4:40am Europe/London
+  # New ISFDB image backups: a look most nights; when there's a new set, a
+  # few files a night until 4:45 at the latest (Isfdb::ImageBackupSync).
+  isfdb_image_backups:
+    class: IsfdbImageBackupJob
+    queue: default
+    schedule: every day at 2:05am Europe/London
   line_wants:
     class: LineWantsJob
     queue: default

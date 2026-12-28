@@ -37,7 +37,7 @@ module Mobile
     Edition = Struct.new(
       :id, :format, :format_detail, :publisher, :year, :page_count, :disposition,
       :cover_artist, :reading_status, :sale, :narrator,
-      :isbn10, :isbn13, :isfdb, :goodreads, :has_cover,
+      :isbn10, :isbn13, :isfdb, :goodreads, :has_cover, :cover_pending,
       keyword_init: true
     )
     Result = Struct.new(:entries, keyword_init: true)
@@ -64,7 +64,7 @@ module Mobile
         { work_contributors: :contributor },
         { work_series: :series },
         { want: { work: [ :provider_editions, :ebay_listings, { work_contributors: :contributor } ] } },
-        :readings, { editions: [ :edition_identifiers, { copies: :sale_item }, :readings, { cover_image_attachment: :blob } ] }
+        :readings, :provider_editions, { editions: [ :edition_identifiers, { copies: :sale_item }, :readings, { cover_image_attachment: :blob } ] }
       )
     end
 
@@ -170,7 +170,8 @@ module Mobile
         isbn13: ids["isbn13"],
         isfdb: ids["isfdb"],
         goodreads: ids["goodreads"],
-        has_cover: edition.cover_image.attached?
+        has_cover: edition.cover_image.attached?,
+        cover_pending: edition.cover_pending?(work.provider_editions.find { |p| p.provider == "isfdb" && p.provider_id == ids["isfdb"] })
       )
     end
 

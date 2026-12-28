@@ -79,7 +79,7 @@ entries      id ("work:<id>" | "wishlist:<id>"), kind, title, subtitle,
                                         --   nothing's been matched yet)
 editions     entry_id, format, format_detail, publisher, year,
              page_count, disposition, cover_artist, reading_status,
-             isbn10, isbn13, isfdb, goodreads, thumb, sale, narrator
+             isbn10, isbn13, isfdb, goodreads, thumb, sale, narrator, cover_pending
                                      -- kind='work' only; every edition of the work a Copy has
                                      -- passed through (owned + retired: replaced/sold/…); 1..n
                                      -- disposition: drives the ownership lozenge (owned first)

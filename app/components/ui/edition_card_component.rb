@@ -98,6 +98,10 @@ module Ui
       (@edition.format_detail || @edition.format)&.humanize || "Edition"
     end
 
+    # Without a cover: "Cover pending" when ISFDB has one for this printing
+    # and we're waiting for its next image backup (pocket.js twin).
+    def no_cover_text = @edition.cover_pending?(printing) ? "Cover pending" : "No cover"
+
     def artist = @edition.cover_artist.presence
 
     # An audiobook's reader, beside the cover artist (pocket.js twin).

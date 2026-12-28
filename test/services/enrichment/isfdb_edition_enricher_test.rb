@@ -10,7 +10,7 @@ module Enrichment
       provider: "isfdb", provider_display: "ISFDB", title: "Dune", subtitle: "",
       authors: [ "Frank Herbert" ], publisher: "Ace Books", publish_date: "2010",
       isbn_10: "0441172717", isbn_13: "9780441172719", description: "",
-      cover_url: "https://isfdb.org/covers/dune.jpg", language: "eng", page_count: 883,
+      cover_url: "https://covers.example.test/dune.jpg", language: "eng", page_count: 883,
       categories: [], binding: "pb",
       _isfdb_pub_id: 426303, _isfdb_title_id: 2036, _isfdb_series_id: 869, _isfdb_series_num: 1
     }.freeze
@@ -49,7 +49,7 @@ module Enrichment
 
     test "records an EnrichmentRecord and fills blank fields on a real match" do
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "fake-jpeg-bytes", headers: { "Content-Type" => "image/jpeg" })
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "fake-jpeg-bytes", headers: { "Content-Type" => "image/jpeg" })
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
       @edition.reload
@@ -71,7 +71,7 @@ module Enrichment
       assert_equal "2010", record.fields["publish_date"]
       assert_equal "paperback", record.fields["format"]
       assert_equal "mass_market", record.fields["format_detail"]
-      assert_equal "https://isfdb.org/covers/dune.jpg", record.fields["cover_image"]
+      assert_equal "https://covers.example.test/dune.jpg", record.fields["cover_image"]
       # The EnrichmentRecord holds its own downloaded copy of the cover,
       # independent of whatever the Edition itself ends up with.
       assert record.cover_image.attached?
@@ -99,7 +99,7 @@ module Enrichment
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(
         status: 200, body: [ DUNE_RESPONSE.merge(cover_artists: [ "Sara Wood", "Jim Tierney" ]) ].to_json
       )
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -110,7 +110,7 @@ module Enrichment
 
     test "no cover_artists in the response leaves cover_artist blank, not an error" do
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -124,7 +124,7 @@ module Enrichment
       # isfdb-adapter orders most-recent-first — the newer printing leads
       # the array, same as its own single-result default would return.
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ newer_printing, older_printing ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -137,10 +137,10 @@ module Enrichment
       # True for every RSS-auto-created edition — book_published is
       # Work-level, never written to Edition.publish_date.
       assert_nil @edition.publish_date
-      newer_printing = DUNE_RESPONSE.merge(publisher: "Ace Books", publish_date: "2010", _isfdb_pub_id: 426_303, cover_url: "https://isfdb.org/covers/a.jpg")
-      older_printing = DUNE_RESPONSE.merge(publisher: "New English Library", publish_date: "1985", _isfdb_pub_id: 111_111, cover_url: "https://isfdb.org/covers/b.jpg")
+      newer_printing = DUNE_RESPONSE.merge(publisher: "Ace Books", publish_date: "2010", _isfdb_pub_id: 426_303, cover_url: "https://covers.example.test/a.jpg")
+      older_printing = DUNE_RESPONSE.merge(publisher: "New English Library", publish_date: "1985", _isfdb_pub_id: 111_111, cover_url: "https://covers.example.test/b.jpg")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ newer_printing, older_printing ].to_json)
-      stub_request(:get, %r{https://isfdb\.org/covers/}).to_return(status: 200, body: "img", headers: { "Content-Type" => "image/jpeg" })
+      stub_request(:get, %r{https://covers\.example\.test/}).to_return(status: 200, body: "img", headers: { "Content-Type" => "image/jpeg" })
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -166,7 +166,7 @@ module Enrichment
       a = DUNE_RESPONSE.merge(publisher: "Ace Books", publish_date: "2010", _isfdb_pub_id: 426_303)
       b = DUNE_RESPONSE.merge(publisher: "New English Library", publish_date: "1985", _isfdb_pub_id: 111_111)
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ a, b ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "img", headers: { "Content-Type" => "image/jpeg" })
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "img", headers: { "Content-Type" => "image/jpeg" })
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -180,7 +180,7 @@ module Enrichment
       newer_printing = DUNE_RESPONSE.merge(publisher: "Ace Books", publish_date: "2010", _isfdb_pub_id: 426_303)
       older_printing = DUNE_RESPONSE.merge(publisher: "New English Library", publish_date: "1985", _isfdb_pub_id: 111_111)
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ newer_printing, older_printing ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "img", headers: { "Content-Type" => "image/jpeg" })
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "img", headers: { "Content-Type" => "image/jpeg" })
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -194,7 +194,7 @@ module Enrichment
       b = DUNE_RESPONSE.merge(publisher: "New English Library", publish_date: "1985", _isfdb_pub_id: 111_111)
       c = DUNE_RESPONSE.merge(publisher: "Gollancz", publish_date: "2021", _isfdb_pub_id: 222_222)
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ c, a, b ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -207,7 +207,7 @@ module Enrichment
       a = DUNE_RESPONSE.merge(publisher: "Ace Books", publish_date: "2010", _isfdb_pub_id: 426_303)
       b = DUNE_RESPONSE.merge(publisher: "New English Library", publish_date: "1985", _isfdb_pub_id: 111_111)
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ a, b ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "img", headers: { "Content-Type" => "image/jpeg" })
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "img", headers: { "Content-Type" => "image/jpeg" })
 
       2.times { IsfdbEditionEnricher.enrich(@edition, client: @client) }
 
@@ -225,7 +225,7 @@ module Enrichment
       less_precise = DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, publish_date: "2010")
       more_precise = DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, publish_date: "2010-06")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ less_precise, more_precise ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -239,7 +239,7 @@ module Enrichment
       no_artist = DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111)
       with_artist = DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, cover_artists: [ "John Schoenherr" ])
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ no_artist, with_artist ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -253,7 +253,7 @@ module Enrichment
       plain = DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, publisher: "Ace Books")
       joined_imprint = DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, publisher: "Ace Books / Berkley", cover_artists: [ "X" ])
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ plain, joined_imprint ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -270,7 +270,7 @@ module Enrichment
       a = DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, page_count: 883, cover_artists: [ "X" ], publish_date: "2010")
       b = DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, page_count: 900, cover_artists: [ "X" ], publish_date: "2010-06") # ~1.9% apart, richer (more precise date) wins
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ a, b ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -288,7 +288,7 @@ module Enrichment
       a = DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, page_count: 883, cover_artists: [ "X" ])
       b = DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, page_count: 900, cover_artists: [])
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ a, b ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -300,7 +300,7 @@ module Enrichment
       a = DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, page_count: 300)
       b = DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, page_count: 900)
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ a, b ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -319,7 +319,7 @@ module Enrichment
       original = DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, cover_artists: [ "John Schoenherr" ])
       reissue = DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, cover_artists: [ "Jim Burns" ])
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ original, reissue ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -331,7 +331,7 @@ module Enrichment
       a = DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, publish_date: "1986")
       b = DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, publish_date: "1993")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ a, b ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -343,7 +343,7 @@ module Enrichment
       novel = DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, _isfdb_title_id: 2036)
       other_work = DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, _isfdb_title_id: 999_999)
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ novel, other_work ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -355,7 +355,7 @@ module Enrichment
       a = DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, _isfdb_title_id: nil)
       b = DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, _isfdb_title_id: nil)
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ a, b ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -367,7 +367,7 @@ module Enrichment
       a = DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, authors: [ "Frank Herbert" ])
       b = DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, authors: [ "Brian Herbert" ])
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ a, b ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -379,7 +379,7 @@ module Enrichment
       a = DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, _isfdb_series_id: 869)
       b = DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, _isfdb_series_id: 123_456)
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ a, b ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -391,7 +391,7 @@ module Enrichment
       a = DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, language: "eng")
       b = DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, language: "fre")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ a, b ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -403,7 +403,7 @@ module Enrichment
       sparse = DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, cover_artists: [], publish_date: "", language: "")
       full = DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, cover_artists: [ "John Schoenherr" ], publish_date: "2010-06", language: "eng")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ sparse, full ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -500,10 +500,10 @@ module Enrichment
     test "attach_candidate_covers_for re-downloads covers a decision lost (e.g. accepted, then reopened) without a new isbn fetch" do
       pending = PendingDecision.create!(kind: "enrichment_printing_choice", payload: { "entity_type" => "Edition", "entity_id" => 0 })
       candidates = [
-        DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, cover_url: "https://isfdb.org/covers/a.jpg").stringify_keys,
-        DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, cover_url: "https://isfdb.org/covers/b.jpg").stringify_keys
+        DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, cover_url: "https://covers.example.test/a.jpg").stringify_keys,
+        DUNE_RESPONSE.merge(_isfdb_pub_id: 222_222, cover_url: "https://covers.example.test/b.jpg").stringify_keys
       ]
-      stub_request(:get, %r{https://isfdb\.org/covers/}).to_return(status: 200, body: "img", headers: { "Content-Type" => "image/jpeg" })
+      stub_request(:get, %r{https://covers\.example\.test/}).to_return(status: 200, body: "img", headers: { "Content-Type" => "image/jpeg" })
 
       assert_equal 0, pending.candidate_covers.count
       IsfdbEditionEnricher.attach_candidate_covers_for(pending, candidates)
@@ -515,11 +515,11 @@ module Enrichment
     test "attach_candidate_covers_for skips a candidate that already has its cover, matching the dedup #flag_printing_choice itself relies on" do
       pending = PendingDecision.create!(kind: "enrichment_printing_choice", payload: { "entity_type" => "Edition", "entity_id" => 0 })
       pending.candidate_covers.attach(io: StringIO.new("already-here"), filename: "111111.jpg", content_type: "image/jpeg")
-      candidates = [ DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, cover_url: "https://isfdb.org/covers/a.jpg").stringify_keys ]
+      candidates = [ DUNE_RESPONSE.merge(_isfdb_pub_id: 111_111, cover_url: "https://covers.example.test/a.jpg").stringify_keys ]
 
       IsfdbEditionEnricher.attach_candidate_covers_for(pending, candidates)
 
-      assert_not_requested :get, "https://isfdb.org/covers/a.jpg"
+      assert_not_requested :get, "https://covers.example.test/a.jpg"
       assert_equal "already-here", pending.candidate_covers.sole.download
     end
 
@@ -529,7 +529,7 @@ module Enrichment
                        field_sources: { "publisher" => "goodreads", "publish_date" => "goodreads", "page_count" => "goodreads", "cover_artist" => "goodreads" })
       chosen = DUNE_RESPONSE.merge(publisher: "New English Library", publish_date: "1985", page_count: 412,
                                    cover_artists: [ "Bruce Pennington" ], _isfdb_pub_id: 111_111)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "cover-bytes", headers: { "Content-Type" => "image/jpeg" })
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "cover-bytes", headers: { "Content-Type" => "image/jpeg" })
 
       IsfdbEditionEnricher.commit_choice(@edition, chosen.deep_stringify_keys)
 
@@ -548,7 +548,7 @@ module Enrichment
     test "commit_choice clears a field the chosen printing leaves blank, dropping its stale provenance" do
       @edition.update!(publish_date: "2003", field_sources: { "publish_date" => "goodreads" })
       chosen = DUNE_RESPONSE.merge(publish_date: "", _isfdb_pub_id: 111_111) # this printing has no date
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.commit_choice(@edition, chosen.deep_stringify_keys)
 
@@ -561,7 +561,7 @@ module Enrichment
       EditionIdentifier.create!(edition: @edition, id_type: "isfdb", value: "847371")
       EditionIdentifier.create!(edition: @edition, id_type: "isfdb", value: "253097")
       chosen = DUNE_RESPONSE.merge(_isfdb_pub_id: 361_403)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.commit_choice(@edition, chosen.deep_stringify_keys)
 
@@ -571,7 +571,7 @@ module Enrichment
     test "commit_choice keeps format when the chosen printing's binding is present but unmapped" do
       @edition.update!(format: "hardcover", format_detail: "library", field_sources: { "format" => "goodreads" })
       chosen = DUNE_RESPONSE.merge(binding: "quarto", _isfdb_pub_id: 111_111) # not in FORMAT_BY_PTYPE
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.commit_choice(@edition, chosen.deep_stringify_keys)
 
@@ -580,7 +580,7 @@ module Enrichment
 
     test "reprocess re-applies an already-fetched payload without a new EnrichmentRecord or network call" do
       data = JSON.parse(DUNE_RESPONSE.to_json) # string-keyed, matching a real stored raw_payload
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.reprocess(@edition, data)
       @edition.reload
@@ -594,7 +594,7 @@ module Enrichment
     test "a genuinely conflicting non-blank field bundles the whole fetch into an edition mismatch, holding back even the fills" do
       @edition.update!(publisher: "Berkley Windhover") # language/page_count/publish_date/etc. all still blank
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
       @edition.reload
@@ -609,7 +609,7 @@ module Enrichment
     test "a generic-suffix publisher variant is merged toward the more complete form, real example" do
       @edition.update!(publisher: "Tor")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE.merge(publisher: "Tor Books") ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -621,7 +621,7 @@ module Enrichment
     test "'&' and the word 'and' are the same connector — no conflict, no change" do
       @edition.update!(publisher: "Faber & Faber")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE.merge(publisher: "Faber and Faber") ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -632,7 +632,7 @@ module Enrichment
     test "the shorter side of a generic-suffix variant is left alone — already the more complete form" do
       @edition.update!(publisher: "DAW Books")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE.merge(publisher: "DAW") ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -643,7 +643,7 @@ module Enrichment
     test "an isolated region-flavored publisher variant IS merged — it's an ISBN-keyed fact about this exact printing, not a guess" do
       @edition.update!(publisher: "Orbit")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE.merge(publisher: "Orbit (US)") ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -657,7 +657,7 @@ module Enrichment
       # qualifier — an ISBN-keyed fact about this printing.
       @edition.update!(publisher: "Gollancz")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE.merge(publisher: "Gollancz / Orion") ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -731,7 +731,7 @@ module Enrichment
       # either way. Real production case (pending decision 13).
       @edition.update!(publisher: "Futura Orbit")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE.merge(publisher: "Orbit") ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -746,7 +746,7 @@ module Enrichment
     test "the same distinct-name containment is a conflict in the other direction too — the longer form isn't assumed correct" do
       @edition.update!(publisher: "Orbit")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE.merge(publisher: "Futura Orbit") ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -757,7 +757,7 @@ module Enrichment
     test "two fields disagreeing at once bundles into one edition-mismatch review, neither applied nor split into separate field decisions" do
       @edition.update!(publisher: "Berkley Windhover", publish_date: "1978")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE.merge(publisher: "Ace Books", publish_date: "1979-06") ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
       @edition.reload
@@ -798,7 +798,7 @@ module Enrichment
       # specific printing, so the refinement isn't trusted either.
       @edition.update!(publisher: "Tor", publish_date: "1978")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE.merge(publisher: "Tor Books", publish_date: "1985") ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
       @edition.reload
@@ -815,7 +815,7 @@ module Enrichment
       # genuinely conflicts, none of them are trusted silently either.
       @edition.update!(publisher: "Berkley Windhover") # language/page_count/publish_date left blank
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE.merge(publisher: "Ace Books") ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
       @edition.reload
@@ -831,7 +831,7 @@ module Enrichment
 
     test "a cover download failure doesn't block the other fields from applying" do
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 500)
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 500)
 
       result = IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -844,7 +844,7 @@ module Enrichment
       @edition.cover_image.attach(io: StringIO.new("old-cover-bytes"), filename: "old.jpg", content_type: "image/jpeg")
       @edition.update!(field_sources: { "cover_image" => "isfdb" })
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "new-cover-bytes-from-isfdb", headers: { "Content-Type" => "image/jpeg" })
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "new-cover-bytes-from-isfdb", headers: { "Content-Type" => "image/jpeg" })
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
       @edition.reload
@@ -863,7 +863,7 @@ module Enrichment
       @edition.cover_image.attach(io: StringIO.new("same-bytes"), filename: "old.jpg", content_type: "image/jpeg")
       @edition.update!(field_sources: { "cover_image" => "isfdb" })
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "same-bytes", headers: { "Content-Type" => "image/jpeg" })
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "same-bytes", headers: { "Content-Type" => "image/jpeg" })
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
       @edition.reload
@@ -881,7 +881,7 @@ module Enrichment
       @edition.cover_image.attach(io: StringIO.new("goodreads-cover-bytes"), filename: "gr.jpg", content_type: "image/jpeg")
       @edition.update!(field_sources: { "cover_image" => "goodreads" })
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "new-cover-bytes-from-isfdb", headers: { "Content-Type" => "image/jpeg" })
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "new-cover-bytes-from-isfdb", headers: { "Content-Type" => "image/jpeg" })
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
       @edition.reload
@@ -896,7 +896,7 @@ module Enrichment
       @edition.cover_image.attach(io: StringIO.new("old-cover-bytes"), filename: "old.jpg", content_type: "image/jpeg")
       @edition.update!(field_sources: { "cover_image" => "isfdb" })
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE.merge(publisher: "Ace Books") ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "new-cover-bytes-from-isfdb", headers: { "Content-Type" => "image/jpeg" })
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "new-cover-bytes-from-isfdb", headers: { "Content-Type" => "image/jpeg" })
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
       @edition.reload
@@ -910,7 +910,7 @@ module Enrichment
     test "re-enriching an edition with an already-unresolved edition mismatch reuses the decision instead of spawning a second one" do
       @edition.update!(publisher: "Berkley Windhover", publish_date: "1978")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE.merge(publisher: "Ace Books", publish_date: "1979-06") ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
       IsfdbEditionEnricher.enrich(@edition, client: @client)
@@ -921,7 +921,7 @@ module Enrichment
     test "a more precise publish_date from isfdb is applied as a refinement, not flagged as a conflict" do
       @edition.update!(publish_date: "2010")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE.merge(publish_date: "2010-06") ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -933,7 +933,7 @@ module Enrichment
     test "a less precise publish_date from isfdb is left alone — we already know more" do
       @edition.update!(publish_date: "2010-06-15")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE.merge(publish_date: "2010") ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -944,7 +944,7 @@ module Enrichment
     test "the same publish_date value at the same precision is a no-op, not a conflict" do
       @edition.update!(publish_date: "2010")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -955,7 +955,7 @@ module Enrichment
     test "a genuinely different publish_date (neither value extends the other) is a real conflict" do
       @edition.update!(publish_date: "2011")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ DUNE_RESPONSE ].to_json) # "2010"
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 
@@ -969,7 +969,7 @@ module Enrichment
     test "unmapped pub_ptype values are left alone rather than guessed at" do
       response = DUNE_RESPONSE.merge(binding: "quarto")
       stub_request(:get, "#{BASE_URL}/isbn/0441172717?all=true").to_return(status: 200, body: [ response ].to_json)
-      stub_request(:get, "https://isfdb.org/covers/dune.jpg").to_return(status: 200, body: "x")
+      stub_request(:get, "https://covers.example.test/dune.jpg").to_return(status: 200, body: "x")
 
       IsfdbEditionEnricher.enrich(@edition, client: @client)
 

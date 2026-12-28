@@ -39,15 +39,16 @@ class WishlistCoverGrouping
 
       result.hunted += 1
       digest = self.class.digest(want.printings)
-      next if want.cover_groups_digest == digest
+      next if [ digest, awaiting(digest) ].include?(want.cover_groups_digest)
 
       result.stale += 1
       if Time.current - started > @deadline
         result.truncated = true
         next
       end
-      result.comparisons += group(want)
-      want.update_columns(cover_groups_digest: digest)
+      comparisons, pending = group(want)
+      result.comparisons += comparisons
+      want.update_columns(cover_groups_digest: pending ? awaiting(digest) : digest)
       result.grouped += 1
     end
     result
@@ -59,7 +60,11 @@ class WishlistCoverGrouping
 
   private
 
-  # -> number of cover comparisons made
+  # Grouped without some ISFDB covers we don't have yet: good until the
+  # next image backups come in, then grouped again with them.
+  def awaiting(digest) = "#{digest} #{@backups ||= Isfdb::ImageBackups.version}"
+
+  # -> [number of cover comparisons made, whether any ISFDB cover is pending]
   def group(want)
     images = {}
     comparisons = 0
@@ -83,7 +88,7 @@ class WishlistCoverGrouping
         end
       end
     end
-    comparisons
+    [ comparisons, images.any? { |url, bytes| bytes.nil? && Isfdb::ImageBackups.isfdb?(url) } ]
   end
 
   def image(cache, url)

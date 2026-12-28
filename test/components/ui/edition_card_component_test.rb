@@ -140,6 +140,19 @@ module Ui
       assert_text "No cover"
     end
 
+    test "says the cover is pending when ISFDB has one we're waiting for" do
+      work = Work.create!(title: "The Diamond Age", literary_form: "novel")
+      edition = Edition.create!(publisher: "Bantam")
+      EditionContent.create!(work:, edition:)
+      edition.edition_identifiers.create!(id_type: "isfdb", value: "7")
+      printing = work.provider_editions.create!(provider: "isfdb", provider_id: "7", cover_url: "https://www.isfdb.org/wiki/images/5/50/DMDG1995.jpg")
+      text = ->(size) { work.provider_editions.reload; render_inline(EditionCardComponent.new(edition:, work:, size:)).text }
+
+      %i[full row tile].each { |size| assert_match(/Cover pending/, text.(size)) }
+      printing.update!(cover_url: "https://covers.openlibrary.org/b/id/1-L.jpg")
+      %i[full row tile].each { |size| assert_match(/No cover/, text.(size)) }
+    end
+
     test "renders the cover thumbnail when one is attached" do
       edition = Edition.create!
       edition.cover_image.attach(io: StringIO.new(PNG), filename: "c.png", content_type: "image/png")
