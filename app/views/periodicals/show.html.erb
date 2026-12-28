@@ -8,6 +8,20 @@
   <h1 class="text-3xl font-bold text-gray-900 dark:text-gray-100"><%= @periodical.name %></h1>
   <p class="mt-1 text-sm text-gray-500 dark:text-gray-400" data-progress><%= render "progress", run: @run %></p>
 
+  <% want = @periodical.want %>
+  <% shown = PeriodicalWant.scope_name(@run.from, @run.to) %>
+  <div class="mt-3 flex flex-wrap items-center gap-3 text-sm" data-collect>
+    <% if want %>
+      <span class="text-gray-700 dark:text-gray-300">Collecting <%= want.scope_name %></span>
+      <%= button_to "Stop collecting", collect_periodical_path(@periodical), method: :delete, class: small,
+                    form: { data: { turbo_confirm: "Stop collecting #{@periodical.name}? The issues it wanted are no longer wanted; ones you wanted yourself stay." } } %>
+    <% end %>
+    <% if want&.scope_name != shown %>
+      <%= button_to "Collect #{shown}#{" instead" if want}", collect_periodical_path(@periodical), params: range, class: small %>
+    <% end %>
+    <% unless want %><span class="text-xs text-gray-500 dark:text-gray-400">Wants every paper issue you don't have<%= ", and new ones as they come out" unless @run.to %>. For part of it, show a range first.</span><% end %>
+  </div>
+
   <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
     <nav class="flex gap-3" aria-label="Show">
       <% Periodicals::Run::SHOWS.each do |key, label| %>

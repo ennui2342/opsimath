@@ -8,6 +8,24 @@
   <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
     <%= @views.count(&:hunted?) %> hunted on eBay · <%= @views.count { |v| !v.hunted? } %> to buy new · newest first
   </p>
+  <% if @magazines.any? %>
+    <ul class="mb-4 divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-800" data-magazines>
+      <% @magazines.each do |periodical, wanted| %>
+        <li>
+          <%= link_to periodical_path(periodical, show: "wanted"), class: "flex items-center justify-between gap-4 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800" do %>
+            <span class="min-w-0">
+              <span class="block truncate font-medium"><%= periodical.name %></span>
+              <span class="block truncate text-xs text-gray-500 dark:text-gray-400">Magazine<%= " · collecting #{periodical.want.scope_name}" if periodical.want %></span>
+            </span>
+            <span class="flex flex-none items-center gap-2">
+              <%= render Ui::BadgeComponent.new(text: "#{wanted} wanted", variant: :default) %>
+              <span aria-hidden="true" class="text-gray-400">›</span>
+            </span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
   <ul class="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
     <% @views.each do |view| %>
       <% cheapest = view.covers.select(&:chosen).filter_map(&:cheapest).min_by { |l| l.total || Float::INFINITY } %>

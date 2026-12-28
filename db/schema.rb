@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -377,10 +377,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_130000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "wish"
+    t.bigint "periodical_want_id"
     t.index ["periodical_id", "date"], name: "index_periodical_issues_on_periodical_id_and_date"
     t.index ["periodical_id"], name: "index_periodical_issues_on_periodical_id"
+    t.index ["periodical_want_id"], name: "index_periodical_issues_on_periodical_want_id"
     t.index ["printings"], name: "index_periodical_issues_on_printings", opclass: :jsonb_path_ops, using: :gin
     t.index ["work_id"], name: "index_periodical_issues_on_work_id", unique: true
+  end
+
+  create_table "periodical_wants", force: :cascade do |t|
+    t.bigint "periodical_id", null: false
+    t.integer "from_value"
+    t.integer "to_value"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["periodical_id"], name: "index_periodical_wants_on_periodical_id", unique: true
   end
 
   create_table "periodicals", force: :cascade do |t|
@@ -836,8 +847,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_130000) do
   add_foreign_key "edition_contributors", "editions"
   add_foreign_key "edition_identifiers", "editions"
   add_foreign_key "editions", "editions", column: "variant_of_edition_id"
+  add_foreign_key "periodical_issues", "periodical_wants", on_delete: :nullify
   add_foreign_key "periodical_issues", "periodicals"
   add_foreign_key "periodical_issues", "works", on_delete: :nullify
+  add_foreign_key "periodical_wants", "periodicals", on_delete: :cascade
   add_foreign_key "periodicals", "periodicals", column: "related_periodical_id", on_delete: :nullify
   add_foreign_key "provider_edition_refreshes", "works", on_delete: :cascade
   add_foreign_key "provider_editions", "works", on_delete: :cascade

@@ -18,7 +18,7 @@ module Periodicals
             next unless printing
 
             work = issue.work || Work.create!(title: issue.name, literary_form: FORM, original_publication_year: issue.year, field_sources: { "title" => FORM })
-            issue.update!(work:, wish: nil)
+            issue.update!(work:, wish: nil, periodical_want: nil)
             known_printings(issue)
             edition = existing(work, printing) || build_edition(work, printing)
             EditionHolding.copy(edition)&.update!(disposition: "owned") || Copy.create!(edition:, disposition: "owned")
