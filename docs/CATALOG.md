@@ -921,9 +921,10 @@ one; the cover cache is looked in first. An ISFDB cover in neither is
 **"No cover"** means no source lists one.
 
 IsfdbImageBackupJob (02:05 UK time) looks for new files: name, size and
-date, without downloading. It follows any folder of images-*.tar linked from
+date, without downloading. It follows the folders of images-*.tar linked from
 ISFDB's blog (isfdb.blogspot.com/p/backups.html, as isfdb-adapter does for
-the database), else the file ids in config/isfdb_image_backups.yml. What's
+the database; added 2026-12-28 at Mark's request), taking the last modified
+where a part is there twice, else the file ids in config/isfdb_image_backups.yml. What's
 new is brought in over a few nights, a file at a time. When it fails the job
 fails; when no check has finished for 3 days, or ever, the morning digest job
 says so in Discord. A cover source that starts refusing us (401, 403, 429)

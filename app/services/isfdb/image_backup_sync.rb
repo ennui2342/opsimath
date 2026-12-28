@@ -6,10 +6,11 @@ module Isfdb
   # Drive for every file's name, size and date — nothing is downloaded —
   # and fetches only the files that differ from the ones held.
   #
-  # Which files: the folder of images-*.tar that ISFDB's backups blog page
-  # links to, once there is one (Mark is asking for it, 2026-12-28; the
-  # database backups are found the same way by isfdb-adapter), else the ids
-  # in config/isfdb_image_backups.yml, in case those are replaced in place.
+  # Which files: those in the folders ISFDB's backups blog page links to
+  # (three of them, added when Mark asked, 2026-12-28; the database backups
+  # are found the same way by isfdb-adapter), else the ids in
+  # config/isfdb_image_backups.yml. The names carry no date, so where a part
+  # is there twice, the one Drive says was modified last.
   #
   # A full set is ~18 GB and takes ~12 minutes a file, more than one night's
   # app window, so a run stops starting files after START_FOR and the next
@@ -62,8 +63,8 @@ module Isfdb
 
       files = @files.merge(attempt("ISFDB's backups page") { linked_files } || {})
       files = files.slice(*@only) if @only
-      due = files.sort.filter_map do |part, id|
-        remote = attempt("images-#{part}.tar") { look(id, part) } or next
+      due = files.sort.filter_map do |part, ids|
+        remote = attempt("images-#{part}.tar") { Array(ids).map { |id| look(id, part) }.max_by(&:modified) } or next
         [ part, remote ] unless held?(part, remote)
       end
       done, waiting = [], due.map(&:first)
@@ -90,13 +91,12 @@ module Isfdb
       nil
     end
 
-    # { "5" => file id } from the newest folder of images the page links to,
-    # directly or one folder down; {} while there's none. Newest by name, as
-    # the database backups are dated ("images-5-2027-01-03.tar").
+    # { "5" => [file ids] } from the folders of images the page links to,
+    # directly or one folder down; {} when there are none.
     def linked_files
       get(BACKUPS_PAGE).scan(FOLDER_LINK).flatten.uniq.flat_map { |id| images_in(id) }
                        .group_by { |_, name| name[PART_NAME, 1].downcase }
-                       .transform_values { |entries| entries.max_by(&:last).first }
+                       .transform_values { |entries| entries.map(&:first).uniq }
     end
 
     def images_in(folder, depth: 1)
