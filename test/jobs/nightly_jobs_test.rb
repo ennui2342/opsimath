@@ -5,6 +5,7 @@ require "test_helper"
 # that the job reaches its result.
 class NightlyJobsTest < ActiveJob::TestCase
   include JobTestHelper
+  include PeriodicalTestHelper
 
   setup { Rails.cache.clear }
 
@@ -63,6 +64,24 @@ class NightlyJobsTest < ActiveJob::TestCase
 
     assert_match(/sweep: hunted=1 .*new=1 .*failed=0; identify: identified=1/, summary)
     assert_equal "text", want.work.ebay_listings.sole.identified_by
+  end
+
+  test "ebay sweep: a magazine's wanted issues are searched for and announced; one that can't be fails the job" do
+    magazine = interzone
+    issue(94).update!(wish: "wanted")
+    magazine.update!(target_price: 800)
+    events = capturing_notifications do
+      summary = with_ebay_search(ebay_summary("9", "INTERZONE #94 April 1995")) { EbaySweepJob.perform_now }
+      assert_match(/magazines: searched=1 .*new=1 failed=0/, summary)
+    end
+    assert_includes events.sole.description, "**Interzone** — 1 issue you want: #94 £7.69"
+
+    assert_raises(Ebay::Error) do
+      with_ebay_search do
+        stub_request(:get, JobTestHelper::EBAY_SEARCH).to_return(status: 500, body: "")
+        EbaySweepJob.new.perform
+      end
+    end
   end
 
   test "line wants: a collected line's missing books wanted" do

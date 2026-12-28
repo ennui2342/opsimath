@@ -5,6 +5,24 @@
   <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
     Listings of covers you want, under your target or well below what that cover usually goes for.
   </p>
+  <% if @magazines.any? %>
+    <ul class="mb-6 divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-800" data-magazines>
+      <% @magazines.each do |offers| %>
+        <% lots, singles = offers.bargains.partition(&:lot?) %>
+        <li>
+          <%= link_to ebay_periodical_path(offers.periodical), class: "flex items-center justify-between gap-4 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800" do %>
+            <span class="min-w-0">
+              <span class="block truncate font-medium"><%= offers.periodical.name %></span>
+              <span class="block text-xs text-gray-500 dark:text-gray-400">
+                <%= [ (pluralize(singles.size, "issue") + " you want" if singles.any?), (pluralize(lots.size, "lot") if lots.any?) ].compact.to_sentence %>, from <%= gbp(offers.bargains.map(&:each).min) %> an issue
+              </span>
+            </span>
+            <span aria-hidden="true" class="text-gray-400">›</span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
   <% if @finds.any? %>
     <% pill = "rounded-full px-3 py-1 text-sm" %>
     <% on = "#{pill} bg-conflict-100 text-conflict-800 dark:bg-conflict-900 dark:text-conflict-200" %>
@@ -30,7 +48,7 @@
         <% end %>
       </div>
     <% end %>
-  <% else %>
+  <% elsif @magazines.none? %>
     <div class="rounded-lg border border-dashed border-gray-300 p-8 text-center dark:border-gray-700">
       <p class="text-lg font-medium">Nothing right now</p>
       <p class="text-sm text-gray-500 dark:text-gray-400">The nightly eBay search adds new listings each morning.</p>

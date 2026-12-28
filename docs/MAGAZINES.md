@@ -1,8 +1,8 @@
 # Magazines
 
-**Status: agreed with Mark 2026-12-28. Built: build steps 1 to 6: the records,
-their nightly sync, the magazine's page, statistics, search, collecting and
-scanning, with the gaps in the pocket app.** Mark has a run of
+**Status: agreed with Mark 2026-12-28. Built, all seven steps: the records,
+their nightly sync, the magazine's page, statistics, search, collecting,
+scanning (with the gaps in the pocket app) and eBay.** Mark has a run of
 Interzone to add, and some Analogs.
 He wants to see the gaps in a run and put them on the wanted list, as he can
 with a book series.
@@ -153,19 +153,38 @@ As a series or a list is collected (SeriesWant, BookListWant), a
 
 ### Bargain hunting
 
-The book rules don't fit, so a wanted issue gets its own:
+Built 2026-12-29. The book rules (BARGAIN_HUNTING.md) don't fit, so magazines
+have their own, run by the same nightly `EbaySweepJob`:
 
-- **Always hunted.** The collecting profile says "buy new" for living authors
-  and recent books, which would leave most issues never searched for. A back
-  issue isn't on sale new. An issue from the last year can say "buy new".
-- **No format rule.** An issue is wanted in print; A- or B-format is for books.
-- **One search per magazine, not per issue.** 137 wants searched as
-  books are would be ~270 calls a day, mostly returning the same listings. Search
-  "Interzone magazine", then match each listing by the number or date in its
-  title, and confirm by cover. Which eBay category to search needs checking.
-- **Lots are wanted here.** Books drop "job lot"; magazines are often sold as
-  "Interzone x 12". A lot is reported with how many gaps it fills. Which issues
-  it holds comes from the listing text where given, else it says "unknown".
+- **One search per magazine, not per issue** (`Ebay::PeriodicalSweep`), for
+  each with an issue wanted: "interzone", UK sellers, eBay's Books, Comics &
+  Magazines, cheapest first, up to 1,000. The narrower Magazines category
+  would miss a quarter: sellers file Interzones under Books. "Analog" and
+  "Astounding" are searched with "(science,fiction,magazine,stories)", any of
+  them. A night's search is about 10 to 40 calls a magazine.
+- **The title says which issue** (`Periodicals::ListingReader`), by number,
+  date, or volume and number. The number and date check each other; over a
+  year apart, it isn't read. On 2,300 real listings (2026-12-28) it read
+  about 1,100 single issues and 90 lots, checked by eye in samples, and left out the Burroughs novel, the
+  anthologies and the comics. The photo isn't compared with the cover, as it is
+  for books: it's shown beside it.
+- **British printings of a US magazine are left out**, by the word, or by a volume
+  too low for the date: December 1955 is Vol. LVI in America, XI in Britain.
+- **"Choose your issue" listings are opened**, and each issue in stock is
+  recorded as a listing of its own. One had 166 Interzones.
+- **Lots are wanted here.** The issues come from the title ("X5 #165 to 167,
+  172 & 173", "Complete 1966 Run (12 Issues)"), else the description, and have
+  to come to the number of copies stated. Else it's shown as "doesn't say
+  which issues", and never announced.
+- **A bargain** (`Periodicals::Offers`) is at or under the price Mark sets for an
+  issue of that magazine, delivered. With none set, it's 60% or less of what
+  issues within three years of its date go for, given five to go by. A lot is
+  judged by its price for each issue in it he wants.
+- **Always hunted**, living authors or not, and no format rule.
+- `/magazines/interzone/ebay` has the bargains, everything he wants that's for sale, and
+  the same **by seller**, whoever has most first, to post together. Finds has a
+  line for each magazine with bargains, as does the morning's Discord message.
+- A magazine eBay wouldn't answer for fails the job, after the rest is done.
 
 ## Adding
 
@@ -254,7 +273,7 @@ Each is usable by itself.
 5. **Collecting** a run, and one row on the wishlist.
 6. **Scanning** to the magazine, then the number; the pocket app shows gaps
    offline ("do I have #94?" in a shop): MOBILE.md, "Magazines".
-7. **eBay**: one search a magazine, and lots.
+7. **eBay**: one search a magazine, menus and lots.
 
 The nightly sync joins the 02:00–05:00 window, with a test that runs it and a
 place in the digest's overdue check, as for ISFDB's image backups.

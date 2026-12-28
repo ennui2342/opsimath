@@ -50,6 +50,8 @@ Rails.application.routes.draw do
       post :barcode # whose it is, said once
       post :collect
       delete :collect, action: :stop
+      get :ebay # what's for sale of the issues wanted
+      patch :ebay, action: :target
     end
     resources :issues, controller: "periodical_issues", only: [ :edit, :update ]
   end

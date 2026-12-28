@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -220,6 +220,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_150000) do
     t.integer "seller_feedback_score"
     t.string "seller_feedback_percentage"
     t.bigint "sale_item_id"
+    t.bigint "periodical_id"
+    t.bigint "periodical_issue_ids", default: [], null: false, array: true
+    t.boolean "lot", default: false, null: false
+    t.integer "copies"
+    t.text "detail"
+    t.index ["periodical_id", "ebay_item_id"], name: "index_ebay_listings_on_periodical_id_and_ebay_item_id", unique: true
     t.index ["sale_item_id", "ebay_item_id"], name: "index_ebay_listings_on_sale_item_id_and_ebay_item_id", unique: true
     t.index ["sale_item_id"], name: "index_ebay_listings_on_sale_item_id"
     t.index ["wishlist_item_id", "ebay_item_id"], name: "index_ebay_listings_on_wishlist_item_id_and_ebay_item_id", unique: true
@@ -404,6 +410,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_150000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "barcodes", default: [], null: false, array: true
+    t.integer "target_price"
     t.index ["related_periodical_id"], name: "index_periodicals_on_related_periodical_id"
     t.index ["slug"], name: "index_periodicals_on_slug", unique: true
   end
@@ -840,6 +847,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_150000) do
   add_foreign_key "catalogue_events", "works", on_delete: :nullify
   add_foreign_key "copies", "editions"
   add_foreign_key "copies", "storage_locations"
+  add_foreign_key "ebay_listings", "periodicals", on_delete: :cascade
   add_foreign_key "ebay_listings", "sale_items"
   add_foreign_key "ebay_listings", "works", on_delete: :cascade
   add_foreign_key "edition_contents", "editions"

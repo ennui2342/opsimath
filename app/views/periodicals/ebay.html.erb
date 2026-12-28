@@ -1,0 +1,55 @@
+<% content_for :title, "#{@periodical.name} on eBay" %>
+<% on_sale = (@offers.issue_offers + @offers.lots).flat_map(&:issues).uniq %>
+<% pill = "rounded-full px-3 py-1 text-sm" %>
+<% on = "#{pill} bg-conflict-100 text-conflict-800 dark:bg-conflict-900 dark:text-conflict-200" %>
+<% off = "#{pill} bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700" %>
+
+<div class="w-full max-w-3xl">
+  <h1 class="text-2xl font-bold"><%= link_to @periodical.name, periodical_path(@periodical), class: "hover:underline" %> on eBay</h1>
+  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400" data-on-ebay>
+    <%= on_sale.size %> of the <%= pluralize(@offers.wanted.size, "issue") %> you want <%= on_sale.one? ? "is" : "are" %> for sale from UK sellers. Searched each night.
+  </p>
+
+  <%= form_with url: ebay_periodical_path(@periodical), method: :patch, class: "mt-3 flex flex-wrap items-center gap-2 text-sm" do %>
+    <label for="target_price">Pay up to £</label>
+    <input id="target_price" type="text" inputmode="decimal" name="target_price" value="<%= format("%.2f", @periodical.target_price / 100.0) if @periodical.target_price %>" placeholder="none"
+           class="w-20 rounded-md border border-gray-300 px-2 py-1 dark:border-gray-700 dark:bg-gray-900">
+    <span>an issue, delivered</span>
+    <button type="submit" class="<%= card_button_class %>">Save</button>
+    <span class="w-full text-xs text-gray-500 dark:text-gray-400">With no price set, a bargain is <%= (Periodicals::Offers::SPREAD * 100).round %>% or less of what issues of about the same age go for.</span>
+  <% end %>
+
+  <nav class="my-4 flex flex-wrap gap-2" aria-label="Show">
+    <%= link_to "Bargains", ebay_periodical_path(@periodical), class: @all ? off : on %>
+    <%= link_to "All you want", ebay_periodical_path(@periodical, show: "all"), class: @all && !@by_seller ? on : off %>
+    <%= link_to "By seller", ebay_periodical_path(@periodical, by: "seller"), class: @by_seller ? on : off %>
+  </nav>
+
+  <% if @by_seller %>
+    <% @offers.by_seller.each do |seller, offers| %>
+      <details class="mb-2 rounded-lg border border-gray-200 p-3 dark:border-gray-800" data-seller-group>
+        <summary class="cursor-pointer text-sm">
+          <span class="font-semibold"><%= seller || "Seller not known yet" %></span>
+          · <%= pluralize(offers.flat_map(&:issues).uniq.size, "issue") %> you want, from <%= gbp(offers.map(&:each).min) %>
+        </summary>
+        <div class="mt-3 space-y-3"><% offers.each do |offer| %><%= render Ui::IssueOfferCardComponent.new(offer:) %><% end %></div>
+      </details>
+    <% end %>
+  <% else %>
+    <% shown = @all ? @offers.lots + @offers.issue_offers : @offers.bargains %>
+    <% sellers = shown.map { |o| o.listing.seller }.tally %>
+    <% shown.partition(&:lot?).zip([ "Lots", "Issues" ]).each do |offers, heading| %>
+      <% next if offers.empty? %>
+      <h2 class="mb-2 mt-6 text-sm font-semibold text-gray-700 dark:text-gray-300"><%= heading %> <span class="font-normal text-gray-500 dark:text-gray-400">· <%= offers.size %></span></h2>
+      <div class="space-y-3">
+        <% offers.each do |offer| %><%= render Ui::IssueOfferCardComponent.new(offer:, same_seller: offer.listing.seller ? sellers[offer.listing.seller] - 1 : 0) %><% end %>
+      </div>
+    <% end %>
+    <% if shown.empty? %>
+      <p class="mt-6 text-sm text-gray-500 dark:text-gray-400">
+        <%= on_sale.any? && !@all ? "No bargains just now." : "Nothing for sale just now. The search runs each night." %>
+        <% if on_sale.any? && !@all %><%= link_to "See all #{on_sale.size} you want", ebay_periodical_path(@periodical, show: "all"), class: "text-green-700 hover:underline dark:text-green-400" %><% end %>
+      </p>
+    <% end %>
+  <% end %>
+</div>

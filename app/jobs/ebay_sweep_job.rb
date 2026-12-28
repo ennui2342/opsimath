@@ -1,4 +1,5 @@
-# Searches eBay for every hunted wishlist book, identifies the printing
+# Searches eBay for every hunted wishlist book and each magazine with issues
+# wanted, identifies the printing
 # of a batch of new listings, then posts the day's new finds to Discord
 # (docs/BARGAIN_HUNTING.md).
 class EbaySweepJob < ApplicationJob
@@ -13,9 +14,14 @@ class EbaySweepJob < ApplicationJob
   def perform
     sweep = Ebay::Sweep.run
     Rails.logger.info("eBay sweep: #{sweep}")
+    magazines = Ebay::PeriodicalSweep.run
+    Rails.logger.info("eBay magazines: #{magazines}")
     identified = Ebay::PrintingIdentifier.run
     Rails.logger.info("eBay printing identification: #{identified}")
     announced = FindsDigest.run
-    "sweep: #{sweep}; identify: #{identified}; new finds announced: #{announced}"
+    # After the rest, which doesn't depend on it: failing is what alerts.
+    raise Ebay::Error, "magazines not searched: #{magazines.failed.join(', ')}" if magazines.failed.any?
+
+    "sweep: #{sweep}; magazines: #{magazines}; identify: #{identified}; new finds announced: #{announced}"
   end
 end

@@ -6,6 +6,7 @@ class FindsController < ApplicationController
   # together and save postage.
   def index
     @finds = Finds.all
+    @magazines = Periodicals::Offers.with_bargains
     @by_seller = params[:by] == "seller"
     @seller_counts = @finds.filter_map { |f| f.listing.seller }.tally
     return unless @by_seller

@@ -19,7 +19,7 @@ class EbayListingsController < ApplicationController
 
   def restore
     @listing.update!(status: "new") if @listing.status == "dismissed"
-    redirect_to finds_path, notice: "Restored “#{@listing.title.truncate(40)}”."
+    redirect_to(@listing.periodical ? ebay_periodical_path(@listing.periodical) : finds_path, notice: "Restored “#{@listing.title.truncate(40)}”.")
   end
 
   def edit
