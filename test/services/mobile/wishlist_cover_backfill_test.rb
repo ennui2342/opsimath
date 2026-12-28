@@ -28,8 +28,8 @@ module Mobile
     end
 
     test "RSS feed image first, then the ISFDB cover for the item's ISBN" do
-      stub_isbn("9780765304674", cover_url: "https://www.isfdb.org/wiki/images/x/cover.jpg")
-      stub_request(:get, "https://www.isfdb.org/wiki/images/x/cover.jpg")
+      stub_isbn("9780765304674", cover_url: "https://m.media-amazon.com/images/I/cover.jpg")
+      stub_request(:get, "https://m.media-amazon.com/images/I/cover.jpg")
         .to_return(status: 200, body: "isfdb-bytes", headers: { "Content-Type" => "image/jpeg" })
 
       result = WishlistCoverBackfill.run(feed: [ FEED_ITEM ], client: @client)
@@ -37,7 +37,7 @@ module Mobile
       assert_equal "feed-bytes", @in_feed.reload.cover_image.download
       assert_equal "isfdb-bytes", @via_isfdb.reload.cover_image.download
       assert_equal "https://i.gr-assets.com/feed-cover.jpg", @in_feed.cover_url
-      assert_equal "https://www.isfdb.org/wiki/images/x/cover.jpg", @via_isfdb.cover_url
+      assert_equal "https://m.media-amazon.com/images/I/cover.jpg", @via_isfdb.cover_url
       assert_equal 2, result.attached
     end
 

@@ -41,6 +41,11 @@ class Edition < ApplicationRecord
   # still rejects any non-nil value outside the known set.
   validates :publish_date, format: { with: PUBLISH_DATE_FORMAT }, allow_nil: true
 
+  # No cover here, but its ISFDB printing (`printing`, a ProviderEdition)
+  # has one: it's attached by the nightly refresh once ISFDB's image
+  # backups include it.
+  def cover_pending?(printing) = !cover_image.attached? && printing.present? && Isfdb::ImageBackups.isfdb?(printing.cover_url)
+
   # Fill the missing half of the ISBN-10/13 pair from the half that's
   # present. Deterministic (`Isbn.to_13`/`to_10`), so the derived value
   # needs no source tracking. Idempotent — a no-op once both exist or

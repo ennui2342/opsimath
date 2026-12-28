@@ -907,7 +907,27 @@ switched on for the running app until now) is served from disk with a
 year's caching; a miss sends the browser to the provider as before while
 CoverCacheFetchJob fetches it in the background. CoverCacheWarmJob (04:40 UK time)
 fetches up to 300 a night, one at a time, of the covers of books Mark owns
-or wants — never in bulk: ISFDB is volunteer-run.
+or wants — never in bulk.
+
+**ISFDB covers come from its image backups** (2026-12-28), never from its
+web server. ISFDB put Cloudflare's "are you human?" check in front of every
+page on 2026-12-24, after a week of bot attacks, and covers opsimath hadn't
+saved became broken pictures. ISFDB publishes its scans as 16 tar files on
+Google Drive (images-0.tar to images-f.tar, ~18 GB), listed on its wiki's
+ISFDB_Downloads page. `Isfdb::ImageBackups` keeps the tars whole in
+storage/isfdb_images, each with an index, and reads a cover straight out of
+one; the cover cache is looked in first. An ISFDB cover in neither is
+**"Cover pending"**: ISFDB has one, and we're waiting for the next backup.
+**"No cover"** means no source lists one.
+
+IsfdbImageBackupJob (02:05 UK time) looks for new files: name, size and
+date, without downloading. It follows any folder of images-*.tar linked from
+ISFDB's blog (isfdb.blogspot.com/p/backups.html, as isfdb-adapter does for
+the database), else the file ids in config/isfdb_image_backups.yml. What's
+new is brought in over a few nights, a file at a time. When it fails the job
+fails; when no check has finished for 3 days, or ever, the morning digest job
+says so in Discord. A cover source that starts refusing us (401, 403, 429)
+is said there too, once a day.
 
 **A book's title is ISFDB's main title** (Mark, 2026-11-10): the title
 of first publication, as a book added from ISFDB gets — library practice's

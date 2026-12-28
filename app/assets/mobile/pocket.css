@@ -102,6 +102,7 @@ main { padding: 0 1rem 3rem; }
   background: var(--card);
 }
 .noimg { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 1.4rem; }
+.noimg.pending { font-size: 0.65rem; line-height: 1.2; text-align: center; }
 .entry .body { min-width: 0; flex: 1; }
 .entry .title { font-weight: 600; }
 .entry .meta { font-size: 0.85rem; color: var(--muted); margin-top: 0.15rem; }

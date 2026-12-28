@@ -147,13 +147,14 @@
   }
 
   // --- queries -------------------------------------------------------
-  // `sale` (on eBay / sold, 2026-12-15) and `narrator` (2026-12-20) aren't
+  // `sale` (on eBay / sold, 2026-12-15) and `narrator` (2026-12-20) and
+  // `cover_pending` (2026-12-28) aren't
   // in a snapshot built before them: read without them from one of those
   // until the next sync.
   function editionsOf(entryId) {
     const cols = "id, format, format_detail, publisher, year, page_count, disposition, cover_artist, reading_status, isbn10, isbn13, isfdb, goodreads, thumb";
     let es;
-    for (const extra of [", sale, narrator", ", sale", ""]) {
+    for (const extra of [", sale, narrator, cover_pending", ", sale, narrator", ", sale", ""]) {
       try { es = db.prepare(`SELECT ${cols}${extra} FROM editions WHERE entry_id = ?`); break; } catch (e) { es = null; }
     }
     es.bind([entryId]);
@@ -352,7 +353,7 @@
     const ownedPill = e.sale && e.sale.startsWith("Sold") && e.disposition === "sold" ? null : DISPOSITION[e.disposition];
     const readPill = READING[e.reading_status];
     return `<div class="edition${matched ? " matched" : ""}">
-      ${thumb ? `<img src="${thumb}" alt="">` : `<div class="noimg">?</div>`}
+      ${thumb ? `<img src="${thumb}" alt="">` : e.cover_pending ? `<div class="noimg pending">Cover pending</div>` : `<div class="noimg">?</div>`}
       <div class="body">
         <div class="headline">${esc(headline)}${matched ? ` <span class="meta">· matched</span>` : ""}</div>
         ${ownedPill || salePill || readPill ? `<div class="pills">

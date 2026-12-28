@@ -135,7 +135,10 @@ shape:
 
 - Cover keeps the page's existing size (`h-32` on the web work page); a
   missing cover gets the same dashed **"No cover"** placeholder
-  `ComparisonCardComponent` uses, so a grid of edition cards aligns.
+  `ComparisonCardComponent` uses, so a grid of edition cards aligns. It
+  reads **"Cover pending"** when ISFDB has a cover for the printing that
+  its image backups haven't brought us yet (CATALOG.md); a pending cover
+  shown by URL gets the same words as a picture from `/cover`.
 - **`headline`** (bold, top line) is what most distinguishes one printing
   from another — `publisher · year · pages`. **2026-09-04: promoted above
   the format line** (Mark's call — format is secondary once you're

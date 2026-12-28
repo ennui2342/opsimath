@@ -56,6 +56,25 @@ class WishlistCoverGroupingTest < ActiveSupport::TestCase
     assert_equal "3", @item.work.provider_editions.find_by(provider_id: "3").cover_group
   end
 
+  test "an ISFDB cover still pending: grouped again once, when image backups come in" do
+    extend ImageBackupTestHelper
+    with_image_backups do
+      printing(1, "pb", "1977", "skull-77")
+      add_printing(@item, 2, binding: "pb", publish_date: "1979", cover_url: "https://www.isfdb.org/wiki/images/5/50/A.jpg")
+      same = Object.new.tap { |c| c.define_singleton_method(:compare) { |*| Enrichment::CoverCompareClient::Result.new(ratio: 0.3, inliers: 600) } }
+      second = -> { @item.work.provider_editions.find_by(provider_id: "2").cover_group }
+
+      assert_equal 1, group(same).grouped
+      assert_equal "2", second.call # nothing to compare it by yet
+      assert_equal 0, group(same).grouped
+
+      install_images("5", { "5/50/A.jpg" => ImageBackupTestHelper::JPEG })
+      assert_equal 1, group(same).grouped
+      assert_equal "1", second.call
+      assert_equal 0, group(same).grouped
+    end
+  end
+
   test "books that aren't hunted are left alone" do
     author_living!(@item) # living author, no A-format: buy new
     printing(1, "tp", "1977", "skull-77")

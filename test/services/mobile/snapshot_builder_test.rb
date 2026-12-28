@@ -63,6 +63,13 @@ module Mobile
       assert_nil editions.first["goodreads"]
     end
 
+    test "an edition whose ISFDB cover we're waiting for is marked, for the pocket card" do
+      assert_equal 0, build_and_open.execute("SELECT cover_pending FROM editions").first["cover_pending"]
+      @work.provider_editions.create!(provider: "isfdb", provider_id: "55210", cover_url: "https://www.isfdb.org/wiki/images/5/50/A.jpg")
+      @edition.cover_image.purge
+      assert_equal 1, build_and_open.execute("SELECT cover_pending FROM editions").first["cover_pending"]
+    end
+
     test "an audiobook's narrator is in its edition row, for the pocket card's detail line" do
       @edition.update!(format: "audiobook", narrator: "Andrew Kishino")
       assert_equal "Andrew Kishino", build_and_open.execute("SELECT narrator FROM editions").first["narrator"]

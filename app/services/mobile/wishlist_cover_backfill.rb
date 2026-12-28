@@ -10,8 +10,8 @@ module Mobile
   # The old fallback — scraping each book's Goodreads page for `og:image`
   # — is gone: www.goodreads.com is behind AWS WAF and 202-challenges
   # every scripted request (the CDN cover URLs it *serves* are fine, we
-  # just can't get the page to read them from). ISFDB covers download
-  # fine and cover ISBN'd items well.
+  # just can't get the page to read them from). ISFDB covers (from
+  # its image backups, Isfdb::ImageBackups) cover ISBN'd items well.
   #
   # Idempotent — skips items that already have a cover — so it's safe to
   # re-run. `ShelfSync#wishlist` captures covers for new items going
