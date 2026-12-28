@@ -1,0 +1,26 @@
+<% content_for :title, @issue.name %>
+<% input = "mt-1 block w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900" %>
+
+<div class="w-full max-w-3xl">
+  <p class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400"><%= link_to @periodical.name, periodical_path(@periodical, anchor: dom_id(@issue)), class: "hover:underline" %></p>
+  <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100"><%= @issue.name %></h1>
+  <% if @issue.volume %><p class="text-sm text-gray-500 dark:text-gray-400">Volume <%= @issue.volume %>, number <%= @issue.volume_number %></p><% end %>
+
+  <h2 class="mt-6 mb-2 text-sm font-semibold uppercase text-gray-500 dark:text-gray-400">Printings</h2>
+  <div class="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
+    <% @issue.printings.each do |p| %>
+      <%= render Ui::BookCandidateCardComponent.new(title: CGI.unescapeHTML(p["title"].to_s), dim: false, cover_url: p["cover_url"].to_s.split("|").first.presence,
+            detail: [ p["publisher"], p["date"], p["binding"], p["price"], ("#{p["page_count"]} pages" if p["page_count"]), Array(p["cover_artists"]).join(", ") ].compact_blank.join(" · ")) do %>
+        <%= link_to "ISFDB", "https://www.isfdb.org/cgi-bin/pl.cgi?#{p["id"]}", target: "_blank", rel: "noopener", class: card_button_class %>
+      <% end %>
+    <% end %>
+  </div>
+
+  <h2 class="mt-8 mb-1 text-sm font-semibold uppercase text-gray-500 dark:text-gray-400">Correct it</h2>
+  <p class="text-sm text-gray-500 dark:text-gray-400">The number is read out of ISFDB's notes, which are sometimes wrong. What you put here stays.</p>
+  <%= form_with url: periodical_issue_path(@periodical, @issue), method: :patch, scope: :issue, class: "mt-3 grid max-w-md grid-cols-2 gap-3" do |f| %>
+    <label class="text-sm">Issue number<%= f.text_field :number, value: @issue.number, inputmode: "numeric", class: input %></label>
+    <label class="text-sm">Date as printed<%= f.text_field :label, value: @issue.label, class: input %></label>
+    <div class="col-span-2"><button type="submit" class="<%= card_button_class %>">Save</button></div>
+  <% end %>
+</div>

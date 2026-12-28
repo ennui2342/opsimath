@@ -1,0 +1,55 @@
+<% content_for :title, "Magazines" %>
+<% input = "rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:ring-2 focus:ring-green-600 dark:border-gray-700 dark:bg-gray-900" %>
+<% primary = "rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600" %>
+
+<div class="w-full max-w-3xl">
+  <h1 class="mb-1 text-2xl font-bold text-gray-900 dark:text-gray-100">Magazines</h1>
+  <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">The magazines you collect, and the gaps in each run.</p>
+
+  <% if @runs.any? %>
+    <ul class="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
+      <% @runs.each do |run| %>
+        <li class="px-4 py-3" data-periodical>
+          <%= link_to run.periodical.name, periodical_path(run.periodical), class: "font-medium text-gray-900 hover:underline dark:text-gray-100" %>
+          <p class="text-xs text-gray-600 dark:text-gray-400"><%= render "progress", run: %></p>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <h2 class="mt-8 mb-2 text-sm font-semibold uppercase text-gray-500 dark:text-gray-400">Add a magazine</h2>
+  <%= form_with url: periodicals_path, method: :get, class: "flex flex-wrap items-center gap-2" do %>
+    <input type="search" name="q" value="<%= @query %>" placeholder="Interzone" aria-label="Magazine name" class="<%= input %> w-64">
+    <button type="submit" class="<%= card_button_class %>">Search ISFDB</button>
+  <% end %>
+
+  <% if @found&.empty? %>
+    <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">ISFDB has no magazine called “<%= @query %>” that you haven't added.</p>
+  <% elsif @found %>
+    <%= form_with url: periodicals_path, class: "mt-3" do %>
+      <input type="hidden" name="q" value="<%= @query %>">
+      <ul class="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
+        <% @found.each_with_index do |m, i| %>
+          <li>
+            <label class="flex cursor-pointer items-start gap-3 px-4 py-3">
+              <input type="checkbox" name="series_ids[]" value="<%= m["id"] %>" class="mt-1" <%= "checked" if i.zero? && @found.one? %>>
+              <input type="hidden" name="names[<%= m["id"] %>]" value="<%= CGI.unescapeHTML(m["name"]) %>">
+              <span>
+                <span class="font-medium text-gray-900 dark:text-gray-100"><%= CGI.unescapeHTML(m["name"]) %></span>
+                <span class="block text-xs text-gray-500 dark:text-gray-400">
+                  <%= [ [ m["first_year"], m["last_year"] ].compact.uniq.join("–").presence, pluralize(m["publication_count"], "record"),
+                        ("part of #{CGI.unescapeHTML(m.dig("parent", "name"))}" if m["parent"]) ].compact.join(" · ") %>
+                </span>
+              </span>
+            </label>
+          </li>
+        <% end %>
+      </ul>
+      <div class="mt-3 flex flex-wrap items-center gap-3">
+        <input type="text" name="name" placeholder="Call it… (optional)" aria-label="Name for the magazine" class="<%= input %>">
+        <button type="submit" class="<%= primary %>" data-turbo-submits-with="Getting its issues…">Add</button>
+      </div>
+      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">A magazine that changed its name is several here. Tick them all to have one run: Astounding Stories, Astounding / Analog and Analog.</p>
+    <% end %>
+  <% end %>
+</div>

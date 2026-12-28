@@ -87,10 +87,12 @@ class CollectingProfile < ApplicationRecord
   end
 
   # {artist => number of Mark's owned editions with their cover}, most first.
+  # Not magazines: a run of Interzone doesn't make its artists favourites.
   def owned_artist_counts
     @owned_artist_counts ||= begin
       owned = Copy.where(disposition: "owned").select(:edition_id)
-      Edition.where(id: owned).where.not(cover_artist: [ nil, "" ])
+      magazines = EditionContent.where(work_id: PeriodicalIssue.select(:work_id)).select(:edition_id)
+      Edition.where(id: owned).where.not(id: magazines).where.not(cover_artist: [ nil, "" ])
              .pluck(:cover_artist).flat_map { |a| a.split(", ") }.tally
              .sort_by { |artist, n| [ -n, artist ] }.to_h
     end

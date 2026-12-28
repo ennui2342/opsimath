@@ -1,0 +1,28 @@
+<% status = run.status(issue) %>
+<% number = ("##{issue.number}" if issue.number) %>
+<% label = issue.label || issue.title %>
+<% held = issue.work&.editions&.select { |e| e.copies.any?(&:owned?) }&.min_by { |e| %w[ebook audiobook].include?(e.format) ? 1 : 0 } %>
+<% box = tag.input(type: "checkbox", name: "issue_ids[]", value: issue.id, "aria-label": "Tick #{issue.name}", class: "absolute right-1 top-1 z-10 h-5 w-5 accent-green-600",
+                   data: { issue_ticks_target: "box", action: "click->issue-ticks#click change->issue-ticks#tick" }) %>
+<div id="<%= dom_id(issue) %>" class="relative min-w-0 rounded has-[:checked]:ring-2 has-[:checked]:ring-green-600" data-issue="<%= status %>">
+  <% if held %>
+    <%= box %>
+    <%= render Ui::EditionCardComponent.new(edition: held, size: :tile, work: issue.work, number:) %>
+  <% else %>
+    <label class="block cursor-pointer">
+      <%= box %>
+      <%= render Ui::BookCandidateCardComponent.new(
+            title: label, size: :tile, number:, cover_url: issue.cover_url, dim: status != :wanted,
+            detail: ({ not_paper: "Ebook only", not_wanted: "Not interested" }[status]),
+            badges: (status == :wanted ? [ ApplicationHelper::WORK_STATUS_BADGES[:wanted] ] : [])) %>
+    </label>
+    <% if issue.paper_printings.many? %>
+      <select name="printings[<%= issue.id %>]" aria-label="Which printing of <%= issue.name %>" class="mt-1 w-full rounded border border-gray-300 text-[11px] dark:border-gray-700 dark:bg-gray-900">
+        <% issue.paper_printings.each_with_index do |p, i| %>
+          <option value="<%= p["id"] %>"><%= [ "Printing #{i + 1}", p["binding"], p["price"].presence, p["date"] ].compact.join(", ") %></option>
+        <% end %>
+      </select>
+    <% end %>
+    <%= link_to "Details", edit_periodical_issue_path(run.periodical, issue), class: "text-[11px] text-gray-500 hover:underline dark:text-gray-400" %>
+  <% end %>
+</div>

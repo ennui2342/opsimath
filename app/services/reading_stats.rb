@@ -18,9 +18,10 @@ class ReadingStats
     @today = today
   end
 
-  # [date_finished, date_started, pages] for every finish.
+  # [date_finished, date_started, pages] for every book finished. Magazine
+  # issues are counted apart (Mark, 2026-12-28).
   def finishes
-    @finishes ||= Reading.where(status: "completed").where.not(date_finished: nil).left_joins(:edition)
+    @finishes ||= Reading.where(status: "completed").where.not(date_finished: nil).where(work_id: Work.books.select(:id)).left_joins(:edition)
                          .pluck(:date_finished, :date_started, "editions.page_count")
   end
 

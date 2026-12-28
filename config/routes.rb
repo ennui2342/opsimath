@@ -44,6 +44,13 @@ Rails.application.routes.draw do
   end
   # Reading lists — award shortlists and curated lists (docs/LISTS.md) —
   # wanting a book on one, or collecting the list.
+  resources :periodicals, path: "magazines", only: [ :index, :show, :create ] do
+    member do
+      post :mark # the ticked issues: owned, wanted, not interested…
+      post :file # works already on file that are its issues
+    end
+    resources :issues, controller: "periodical_issues", only: [ :edit, :update ]
+  end
   resources :book_lists, path: "lists", only: [ :index, :show, :create ] do
     member do
       post :want_entry
