@@ -3,6 +3,9 @@ require "sqlite3"
 
 module Mobile
   class SnapshotBuilderTest < ActiveSupport::TestCase
+    include JobTestHelper
+    include PeriodicalTestHelper
+
     PNG = Base64.decode64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
 
     setup do
@@ -29,6 +32,18 @@ module Mobile
     end
 
     teardown { @result&.io&.close }
+
+    test "a magazine's whole run is in it, gaps too; an issue only ever an ebook isn't" do
+      magazine = interzone
+      Periodicals::Filing.own!([ issue(94) ])
+      issue(95).update!(wish: "wanted")
+      db = build_and_open
+      assert_equal [ "Interzone", "interzone" ], db.execute("SELECT * FROM magazines").sole.values_at("name", "names")
+      rows = db.execute("SELECT * FROM magazine_issues ORDER BY id")
+      assert_equal [ %w[94 owned], %w[95 wanted], %w[262 missing] ], rows.map { |r| r.values_at("number", "status") }
+      assert_equal [ "work:#{issue(94).work_id}", nil, nil ], rows.map { |r| r["entry_id"] }
+      assert_equal [ magazine.id ], rows.map { |r| r["magazine_id"] }.uniq
+    end
 
     test "one entry per work and wishlist item, with search columns" do
       db = build_and_open

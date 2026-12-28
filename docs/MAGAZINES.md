@@ -1,7 +1,8 @@
 # Magazines
 
-**Status: agreed with Mark 2026-12-28. Built: build steps 1 to 5: the records,
-their nightly sync, the magazine's page, statistics, search and collecting.** Mark has a run of
+**Status: agreed with Mark 2026-12-28. Built: build steps 1 to 6: the records,
+their nightly sync, the magazine's page, statistics, search, collecting and
+scanning, with the gaps in the pocket app.** Mark has a run of
 Interzone to add, and some Analogs.
 He wants to see the gaps in a run and put them on the wanted list, as he can
 with a book series.
@@ -185,6 +186,13 @@ The book rules don't fit, so a wanted issue gets its own:
    #245 (March-April 2013) and #257 (March-April 2015) both have 02, #244 has
    01 and #267 has 67: the second issue of any year, then later the end of the
    issue number. Other magazines differ again. Early issues have no barcode.
+   `Periodicals::Barcode` keeps the part every issue shares: 977 and seven
+   digits of the ISSN (the last digits change with the price), or a US issue's
+   whole UPC. The ISSN is read from ISFDB's notes by the sync, where three or
+   more give it. One that isn't known, a US UPC above all, is asked about
+   once ("Which magazine is it?") and kept in `periodicals.barcodes`. A bare UPC
+   may be a US paperback's too, so that advice stays beside the question; the
+   small barcode tells them apart, two digits for a magazine and five for a book.
 4. **Some magazines have ISBNs** (Shoreline of Infinity, Clarkesworld in
    print). Typed or scanned, one is found among his magazines' issues; one of
    a magazine he hasn't is said to be a magazine's, never offered as a book.
@@ -245,7 +253,7 @@ Each is usable by itself.
 4. **Statistics** apart from books; search and Add a book.
 5. **Collecting** a run, and one row on the wishlist.
 6. **Scanning** to the magazine, then the number; the pocket app shows gaps
-   offline ("do I have #94?" in a shop).
+   offline ("do I have #94?" in a shop): MOBILE.md, "Magazines".
 7. **eBay**: one search a magazine, and lots.
 
 The nightly sync joins the 02:00–05:00 window, with a test that runs it and a

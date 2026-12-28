@@ -11,6 +11,8 @@ class AddBooksController < ApplicationController
 
   def new
     @query = params[:q].to_s.strip
+    return magazine if params[:magazine] || (@barcode = Periodicals::Barcode.key(@query))
+
     search = AddBook::Search.new
     @magazines = Periodicals::Search.run(@query) if @query.present?
     # An issue of his magazines, by its number, date or ISBN: no book to look for.
@@ -55,6 +57,21 @@ class AddBooksController < ApplicationController
     redirect_to work_path(work), notice: replaces ? "Added; the edition it replaces is marked replaced." : "Added to your catalogue."
   rescue ActiveRecord::RecordInvalid => e
     redirect_back_or_to add_book_path, alert: "Not added: #{e.record.errors.full_messages.to_sentence}."
+  end
+
+  # A magazine's barcode scanned: which magazine, then which issue.
+  private def magazine
+    @results = []
+    if params[:magazine]
+      @periodical = Periodical.find_by!(slug: params[:magazine])
+      @magazines = Periodicals::Search.in(@periodical, params[:issue])
+    else
+      known = Periodicals::Barcode.magazines(@barcode)
+      return redirect_to(add_book_path(magazine: known.first.slug)) if known.one?
+
+      @choices = known.presence || Periodical.order(:name)
+    end
+    render :new
   end
 
   helper_method :sign

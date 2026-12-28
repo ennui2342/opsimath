@@ -359,6 +359,27 @@ right now" line. Under 3 listings there's no "usual", just the prices.
 Buy-new books say so instead. Snapshots built before this simply lack the
 tables and the block doesn't show.
 
+## Magazines (2026-12-29)
+
+"Do I have Interzone #94?" The snapshot carries every issue of Mark's
+magazines, gaps too (`magazines`, `magazine_issues`: name, number, date,
+status, ISBNs; an issue on file points to its entry for the card). Issues that
+were never on paper are left out, and a gap has no picture. The seven magazines tried
+(about 3,400 printings) take 370 KB.
+
+- "interzone" gives the run in ranges of numbers: owned, wanted, missing.
+  Analog goes by volume, so it's told by year.
+- "interzone 94" or "analog april 1975" gives the issue, "analog 1975" a list.
+  Issues aren't listed among the books. The rules are `Periodicals::Search`'s,
+  written again in `pocket.js`: change both.
+- A magazine's barcode, scanned or typed, opens it with a box for the number.
+  One not known yet is asked about once and kept on that phone (IndexedDB);
+  said in Add a book instead, it reaches the snapshot for good.
+- A snapshot from before the tables existed simply has no magazines.
+
+`test/system/pocket_magazines_test.rb` runs all this in a browser on a real
+snapshot.
+
 ## Scanning (2026-11-08)
 
 The scanner reads through `scan.js` (zxing-cpp in WebAssembly, shared with

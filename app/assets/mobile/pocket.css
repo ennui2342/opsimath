@@ -250,3 +250,14 @@ main { padding: 0 1rem 3rem; }
 .prices ul { list-style: none; margin: 0.2rem 0 0; padding: 0; }
 .prices li { margin-top: 0.3rem; }
 .prices li .cover { font-weight: 500; }
+
+/* --- magazines (docs/MAGAZINES.md) --- */
+.gaps { font-size: 0.85rem; margin-top: 0.35rem; overflow-wrap: anywhere; }
+.issues { list-style: none; margin: 0.3rem 0 0; padding: 0; }
+.issues li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.4rem; font-size: 0.9rem; }
+.issues .pill { flex: none; margin-top: 0; }
+.choices { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+.choices button { font: inherit; padding: 0.55rem 0.8rem; border-radius: 0.5rem; border: 1px solid var(--muted); background: none; color: inherit; }
+.ask span { display: block; font-weight: 600; margin-bottom: 0.35rem; }
+.ask input { font: inherit; font-size: 1.1rem; width: 8rem; padding: 0.5rem 0.7rem; border-radius: 0.5rem; border: 1px solid var(--muted); background: none; color: inherit; }
+.answer { margin-top: 0.8rem; }

@@ -123,6 +123,36 @@ class PeriodicalsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ :wanted, :missing ], [ issue(95).status, issue(262).status ]
   end
 
+  test "a barcode scanned: which magazine, once; then the issue's number, and it's owned" do
+    get add_book_path(q: "9770264359220")
+    assert_select "[data-which-magazine] button", "Interzone"
+    post barcode_periodical_path(@interzone), params: { barcode: "9770264359" }
+    assert_redirected_to add_book_path(magazine: "interzone")
+
+    get add_book_path(q: "9770264359152") # another price: known now
+    assert_redirected_to add_book_path(magazine: "interzone")
+    get add_book_path(magazine: "interzone", issue: "95")
+    assert_select "[data-which-issue] input[name=issue]"
+    here = add_book_path(magazine: "interzone", issue: "95")
+    assert_select "[data-issue=missing] input[name=return_to][value=?]", here
+    post mark_periodical_path(@interzone), params: { mark: "own", issue_ids: [ issue(95).id ], return_to: here }
+    follow_redirect!
+    assert_select "[data-issue=owned]"
+
+    get add_book_path(magazine: "interzone", issue: "999")
+    assert_match "ISFDB has no “999” of Interzone", response.body
+    get works_path(q: "9770264359220") # the header search
+    assert_redirected_to periodical_path(@interzone)
+  end
+
+  test "a US magazine's UPC is asked about beside the paperback's advice" do
+    get add_book_path(q: "071486023418")
+    assert_select "[data-which-magazine]"
+    assert_match "US retail UPC", response.body
+    post barcode_periodical_path(@interzone), params: { barcode: "071486023418" }
+    assert_equal [ "071486023418" ], @interzone.reload.barcodes
+  end
+
   test "the Books list is books; a search shows the magazine and its issues above them" do
     Periodicals::Filing.own!([ issue(94) ])
     book = Work.create!(title: "Interzone: The 1st Anthology", literary_form: "anthology")

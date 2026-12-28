@@ -168,8 +168,10 @@
     const terms = norm(query).split(/\s+/).filter(Boolean);
     if (!db || terms.length === 0) return [];
 
+    // A magazine's issues are found through the magazine (magazineHits).
     const where = terms
       .map(() => "(search_title LIKE ? OR search_author LIKE ? OR search_series LIKE ?)")
+      .concat(magazines().length ? "id NOT IN (SELECT entry_id FROM magazine_issues WHERE entry_id IS NOT NULL)" : [])
       .join(" AND ");
     const binds = terms.flatMap((t) => ["%" + t + "%", "%" + t + "%", "%" + t + "%"]);
 
@@ -184,6 +186,89 @@
 
     for (const row of rows) if (row.kind === "work") row.editions = editionsOf(row.id);
     return rows;
+  }
+
+  // --- magazines (docs/MAGAZINES.md) ----------------------------------
+  // Absent from a snapshot built before 2026-12-29: then there are none.
+  function all(sql, binds = []) {
+    let stmt;
+    try { stmt = db.prepare(sql); } catch (_) { return []; }
+    stmt.bind(binds);
+    const out = [];
+    while (stmt.step()) out.push(stmt.getAsObject());
+    stmt.free();
+    return out;
+  }
+
+  const magazines = () => all("SELECT id, name, names, barcodes FROM magazines ORDER BY name");
+  const issuesOf = (m) => all("SELECT * FROM magazine_issues WHERE magazine_id = ? ORDER BY id", [m.id]);
+
+  // Periodicals::Search's twin: every word typed is the magazine's name, a
+  // number or a date, so "Analog 3", a Panther anthology, isn't an issue.
+  const DATE_WORDS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november",
+    "december", "spring", "summer", "autumn", "fall", "winter"];
+  const FILLER = ["issue", "the", "of", "and", "magazine"];
+  const COMMON = ["science", "fiction", "fact", "fantasy", "stories", "story", "sf"];
+  const isNumber = (w) => /^\d+$/.test(w);
+  const isDateWord = (w) => w.length >= 3 && DATE_WORDS.some((d) => d.startsWith(w));
+  // TitleWords.fold, as far as a magazine needs it: "No. 94" is "94", "S.F." "sf".
+  const foldWords = (s) =>
+    norm(s).replace(/&/g, " and ").replace(/['’‘]/g, "").replace(/[^a-z0-9]+/g, " ")
+      .replace(/\b(?:[a-z] )+[a-z]\b/g, (letters) => letters.replace(/ /g, ""))
+      .replace(/\b(?:no|number|vol|volume|book) (?=\d)/g, "").trim().split(" ")
+      .filter((w) => w && !FILLER.includes(w)).map((w) => (isNumber(w) ? String(Number(w)) : w));
+
+  // The words that aren't the name's, or null if it isn't this name.
+  function beyond(words, name) {
+    const named = words.filter((w) => !isNumber(w) && name.some((n) => n.startsWith(w)));
+    const rest = words.filter((w) => !named.includes(w));
+    if (!named.length || rest.some((w) => !isNumber(w) && !isDateWord(w))) return null;
+    return named.some((w) => !COMMON.includes(w)) || name.every((n) => named.includes(n)) ? rest : null;
+  }
+
+  function issueSays(issue, word, words) {
+    const label = foldWords(issue.label);
+    if (!isNumber(word)) return label.some((l) => l.startsWith(word));
+    if ((issue.number || "").split(/\D+/).includes(word)) return true;
+    if (word >= 1800 && word <= 2100) return issue.year === Number(word) || label.includes(word);
+    return words.some((w) => !isNumber(w)) && label.includes(word);
+  }
+
+  const issuesAsked = (m, words) => issuesOf(m).filter((i) => words.every((w) => issueSays(i, w, words)));
+
+  // -> [{ magazine, asked: words, issues }] for a search
+  function magazineHits(query) {
+    const words = foldWords(query);
+    if (!db || !words.length) return [];
+    return magazines().flatMap((m) => {
+      const rests = m.names.split("\n").map((n) => beyond(words, foldWords(n))).filter(Boolean);
+      if (!rests.length) return [];
+      const asked = rests.sort((a, b) => a.length - b.length)[0];
+      return [{ magazine: m, asked, issues: asked.length ? issuesAsked(m, asked) : [] }];
+    });
+  }
+
+  // What a magazine's barcode is known by (Periodicals::Barcode.key's twin):
+  // a 977 without the digits that change, or a US magazine's UPC. null for a
+  // book's.
+  function barcodeKey(raw) {
+    const s = raw.trim().replace(/\s*\+?\s+\d{2}$/, "").replace(/[-\s]/g, "");
+    if (/^977\d{10}$/.test(s)) return s.slice(0, 10);
+    return (s.match(/^0?(\d{12})$/) || [])[1] || null;
+  }
+
+  // Whose barcode it is: the snapshot's, or as said on this phone.
+  let saidBarcodes = {};
+  const magazinesFor = (key) => magazines().filter((m) => (m.barcodes || "").split(" ").includes(key) || saidBarcodes[key] === m.id);
+
+  function issueByIsbn(isbn13) {
+    return all("SELECT * FROM magazine_issues WHERE ' ' || isbns || ' ' LIKE ?", ["% " + isbn13 + " %"])[0] || null;
+  }
+
+  function entryById(id) {
+    const row = all("SELECT id, kind, title, authors, series, series_position, year, owned, wishlisted, isbn10, isbn13, goodreads, thumb FROM entries WHERE id = ?", [id])[0];
+    if (row) row.editions = editionsOf(row.id);
+    return row;
   }
 
   function byIsbn(ean) {
@@ -456,11 +541,102 @@
     return `
       ${note ? `<div class="meta alt">${esc(note)}</div>` : ""}
       <div class="title">${esc(row.title)}${row.series ? ` <span class="meta">— ${esc(row.series)}${row.series_position ? " #" + esc(row.series_position) : ""}</span>` : ""}</div>
-      <div class="meta">${esc(row.authors || "")}${row.year ? " · " + row.year : ""}</div>
+      <div class="meta">${esc([row.authors, row.year].filter(Boolean).join(" · "))}</div>
       ${row.wishlisted && !wishlistOnly ? `<span class="pill wish">WISHLIST</span>` : ""}
       ${wishlistOnly ? wishlistCardHtml(row) : ""}
       ${pricesHtml(row, scanned)}
       ${eds.map((e) => editionCardHtml(e, row.matched && e.id === row.matched)).join("")}`;
+  }
+
+  // Issue.status -> lozenge. An ebook doesn't fill a gap.
+  const ISSUE = {
+    owned: ["owned", "OWNED"], wanted: ["wish", "WANTED"], missing: ["neither", "NOT OWNED"],
+    ebook: ["default", "EBOOK ONLY"], not_wanted: ["default", "NOT INTERESTED"],
+  };
+  const issuePill = (i) => `<span class="pill ${ISSUE[i.status][0]}">${ISSUE[i.status][1]}</span>`;
+
+  // "1–93, 95, 97–120": a hundred gaps on a line or two.
+  function ranges(issues) {
+    const ns = [...new Set(issues.flatMap((i) => (i.number || "").split(/\D+/).filter(Boolean).map(Number)))].sort((a, b) => a - b);
+    const out = [];
+    for (const n of ns) {
+      const last = out[out.length - 1];
+      if (last && n === last[1] + 1) last[1] = n;
+      else out.push([n, n]);
+    }
+    return out.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(", ");
+  }
+
+  // Analog goes by volume, so its issues are asked for by date and what he
+  // has is told by year: "1975 (3), 1976 (1)".
+  const byDate = (m) => { const all = issuesOf(m); return all.filter((i) => i.number).length < all.length / 2; };
+  function years(issues) {
+    const counts = {};
+    for (const i of issues) if (i.year) counts[i.year] = (counts[i.year] || 0) + 1;
+    return Object.entries(counts).map(([year, n]) => `${year} (${n})`).join(", ");
+  }
+
+  function magazineHead(m) {
+    const dated = byDate(m);
+    const by = (status) => issuesOf(m).filter((i) => i.status === status);
+    const owned = by("owned"), wanted = by("wanted"), missing = [...by("missing"), ...by("ebook")];
+    const line = (label, issues) => {
+      const text = dated ? years(issues) : ranges(issues);
+      return text ? `<div class="gaps"><b>${label}</b> ${esc(text)}</div>` : "";
+    };
+    const counts = [`you own ${owned.length} of ${owned.length + wanted.length + missing.length}`, wanted.length ? `${wanted.length} wanted` : null, `${missing.length} missing`];
+    return `<div class="title">${esc(m.name)}</div>
+      <div class="meta">Magazine · ${counts.filter(Boolean).join(" · ")}</div>
+      ${line("Own", owned)}${line("Want", wanted)}${dated ? `<div class="meta">Add a year or a date to see its issues: 1975, April 1975</div>` : line("Missing", missing)}`;
+  }
+
+  // One issue asked for: its edition's card if it's his, else whether he
+  // wants it. Several (a year): a line each.
+  function issuesHtml(issues) {
+    if (issues.length > 1) {
+      return `<ul class="issues">${issues.slice(0, 60).map((i) => `<li><span>${esc(i.name)}</span>${issuePill(i)}</li>`).join("")}</ul>`;
+    }
+    const issue = issues[0];
+    const entry = ["owned", "ebook"].includes(issue.status) && issue.entry_id && entryById(issue.entry_id);
+    return entry ? entryHtml(entry) : `<div class="title">${esc(issue.name)}</div><div class="pills">${issuePill(issue)}</div>`;
+  }
+
+  function hitHtml({ magazine, asked, issues }) {
+    if (!asked.length) return magazineHead(magazine);
+    return issues.length ? issuesHtml(issues) : `<div class="title">${esc(magazine.name)}</div><div class="meta">no issue “${esc(asked.join(" "))}” known</div>`;
+  }
+
+  // A magazine's barcode scanned: the issue's number is typed.
+  function renderBarcode(key) {
+    const known = magazinesFor(key);
+    clearResults();
+    els.empty.hidden = true;
+    if (known.length === 1) return askIssue(known[0]);
+    const box = el("entry", `<div class="title">Which magazine is it?</div>
+      <div class="meta">${key.length === 12 ? "Or a US paperback: type the five digits over its small barcode after the UPC." : "You'll be asked once."}</div>
+      <div class="choices">${(known.length ? known : magazines()).map((m) => `<button type="button" data-id="${m.id}">${esc(m.name)}</button>`).join("")}</div>`);
+    box.addEventListener("click", async (e) => {
+      const m = magazines().find((x) => String(x.id) === e.target.dataset.id);
+      if (!m) return;
+      saidBarcodes[key] = m.id;
+      await idb.set("magazineBarcodes", saidBarcodes);
+      clearResults();
+      askIssue(m);
+    });
+    els.results.appendChild(box);
+  }
+
+  function askIssue(m) {
+    const [mode, eg] = byDate(m) ? ["text", "April 1975"] : ["numeric", "257"];
+    const box = el("entry", `<label class="ask"><span>${esc(m.name)}: which issue?</span>
+      <input type="text" inputmode="${mode}" placeholder="${eg}" autocomplete="off"></label><div class="answer">${magazineHead(m)}</div>`);
+    const input = box.querySelector("input"), answer = box.querySelector(".answer");
+    input.addEventListener("input", () => {
+      const asked = foldWords(input.value);
+      answer.innerHTML = hitHtml({ magazine: m, asked, issues: asked.length ? issuesAsked(m, asked) : [] });
+    });
+    els.results.appendChild(box);
+    input.focus();
   }
 
   function el(cls, html) {
@@ -475,9 +651,10 @@
     els.results.innerHTML = "";
   }
 
-  function render(rows) {
+  function render(rows, hits = []) {
     clearResults();
-    els.empty.hidden = rows.length > 0 || norm(els.q.value) === "";
+    els.empty.hidden = rows.length + hits.length > 0 || norm(els.q.value) === "";
+    for (const hit of hits) els.results.appendChild(el("entry", hitHtml(hit)));
     for (const row of rows) els.results.appendChild(el("entry", entryHtml(row)));
   }
 
@@ -505,6 +682,8 @@
       // printing than the one just scanned.
       const note = row.kind === "work" && !row.matched ? "you own a different edition:" : null;
       els.results.appendChild(el("entry", entryHtml(row, note, code)));
+    } else if (issueByIsbn(code)) {
+      els.results.appendChild(el("entry", issuesHtml([issueByIsbn(code)])));
     } else {
       els.results.appendChild(el("entry neither", `
         <div class="head">
@@ -525,13 +704,15 @@
       const raw = els.q.value.trim();
       const typedUpc = raw.match(/^(\d{12})\s*\+?\s*(\d{5})$/);
       if (typedUpc) return renderUpc(typedUpc[1], typedUpc[2]);
+      const barcode = barcodeKey(raw);
+      if (barcode) return renderBarcode(barcode);
       // Only treat the query as an ISBN when it's nothing but ISBN characters —
       // a title with a number in it still goes to text search.
       if (/^[\dXx\s-]+$/.test(raw)) {
         const isbn13 = toIsbn13(raw);
         if (isbn13) return renderLookup(isbn13, byIsbn(isbn13));
       }
-      render(search(els.q.value));
+      render(search(els.q.value), magazineHits(raw));
     }, 120);
   }
 
@@ -575,6 +756,10 @@
         closeScanner();
         els.q.value = "";
         renderLookup(confirmed.isbn, byIsbn(confirmed.isbn));
+      } else if ((confirmed && confirmed.kind === "magazine") || (code && code.kind === "upc" && !code.addOn && magazinesFor(code.upc).length)) {
+        closeScanner();
+        els.q.value = "";
+        renderBarcode(barcodeKey(code.code || code.upc));
       } else if (confirmed && confirmed.kind === "upc") {
         // Searched at once (HD video, two matching reads); what was read stays
         // in the box, so a wrong add-on can be corrected and searched again.
@@ -585,11 +770,12 @@
         if (code && code.kind === "upc") bareUpc = bareUpc || { upc: code.upc, polls: 0 };
         if (bareUpc && ++bareUpc.polls > ADD_ON_WAIT) {
           // The add-on wouldn't read: the UPC into the box, for its five
-          // digits to be typed after it.
+          // digits to be typed after it, or its magazine to be picked.
           closeScanner();
+          renderBarcode(bareUpc.upc);
           els.q.value = bareUpc.upc + " ";
           els.q.focus();
-          setStatus("type the five digits over the small barcode beside the UPC", "error");
+          setStatus("a book? type the five digits over the small barcode beside the UPC", "error");
         }
       }
     } catch (_) { /* transient decode errors are normal */ }
@@ -629,6 +815,7 @@
     setStatus("loading…", "busy");
     SQL = await initSqlJs({ locateFile: () => cfg.sqljsWasmUrl });
 
+    saidBarcodes = (await idb.get("magazineBarcodes")) || {};
     const [bytes, ga] = await Promise.all([idb.get("snapshot"), idb.get("generatedAt")]);
     generatedAt = ga || null;
     if (bytes) {

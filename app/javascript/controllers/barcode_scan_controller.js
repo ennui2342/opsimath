@@ -70,6 +70,7 @@ export default class extends Controller {
       const code = window.OpsimathScan.interpret(await window.OpsimathScan.readFrame(this.videoTarget))
       const confirmed = this.confirm(code)
       if (confirmed?.kind === "isbn") return this.submit(confirmed.isbn)
+      if (confirmed?.kind === "magazine") return this.submit(confirmed.code) // which issue is asked next
       // Searched at once: with HD video and two matching reads the add-on
       // reads right (2026-11-08); a wrong one shows as no match, with the
       // digits it searched, to be corrected in the box.

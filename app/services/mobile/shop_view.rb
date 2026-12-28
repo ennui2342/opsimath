@@ -40,15 +40,36 @@ module Mobile
       :isbn10, :isbn13, :isfdb, :goodreads, :has_cover, :cover_pending,
       keyword_init: true
     )
-    Result = Struct.new(:entries, keyword_init: true)
+    # A magazine's whole run, gaps too: "do I have #94?" (docs/MAGAZINES.md).
+    # `names`: folded, every title it went under. An issue on file has its
+    # work's entry, for the edition's card.
+    Magazine = Struct.new(:id, :name, :names, :barcodes, :issues, keyword_init: true)
+    MagazineIssue = Struct.new(:name, :number, :label, :year, :status, :entry_id, :isbns, keyword_init: true)
+    Result = Struct.new(:entries, :magazines, keyword_init: true)
 
     def self.build = new.build
 
     def build
-      Result.new(entries: (work_entries + wishlist_entries).sort_by { |e| e.title.to_s.downcase })
+      Result.new(entries: (work_entries + wishlist_entries).sort_by { |e| e.title.to_s.downcase }, magazines:)
     end
 
     private
+
+    def magazines
+      Periodical.order(:name).map do |periodical|
+        run = Periodicals::Run.new(periodical)
+        Magazine.new(
+          id: periodical.id, name: periodical.name, barcodes: periodical.barcodes,
+          names: [ periodical.name, *run.issues.map(&:title) ].map { |n| TitleWords.fold(n) }.uniq,
+          # Never on paper and he hasn't it: nothing to look for in a shop.
+          issues: run.issues.reject { |i| run.status(i) == :not_paper }.map do |i|
+            MagazineIssue.new(name: i.name, number: i.number, label: i.label, year: i.year, status: run.status(i).to_s,
+                              entry_id: (i.work_id && "work:#{i.work_id}"),
+                              isbns: i.printings.filter_map { |p| Isbn.normalize(p["isbn"].to_s)&.then { |isbn| isbn.length == 13 ? isbn : Isbn.to_13(isbn) } }.uniq)
+          end
+        )
+      end
+    end
 
     def work_entries
       owned = owned_work_ids
