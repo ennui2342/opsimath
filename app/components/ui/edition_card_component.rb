@@ -98,9 +98,16 @@ module Ui
       (@edition.format_detail || @edition.format)&.humanize || "Edition"
     end
 
-    # Without a cover: "Cover pending" when ISFDB has one for this printing
-    # and we're waiting for its next image backup (pocket.js twin).
-    def no_cover_text = @edition.cover_pending?(printing) ? "Cover pending" : "No cover"
+    # Its own cover, else the picture held for its printing: a magazine
+    # issue just ticked has none of its own for some seconds, and said
+    # "Cover pending" of one shown a moment before (Mark, 2026-12-28). For
+    # an ISFDB cover we haven't got, /cover draws "Cover pending" itself.
+    def cover = cover_variant || held_cover
+
+    def held_cover
+      url = printing&.cover_url.presence or return
+      helpers.cover_src(url) if Isfdb::ImageBackups.isfdb?(url) || HasCoverImage.cached?(url)
+    end
 
     def artist = @edition.cover_artist.presence
 

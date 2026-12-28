@@ -1,0 +1,33 @@
+<%# Mark's magazines and their issues that a search found (Periodicals::Search),
+    above the books. An issue he hasn't is owned or wanted from here. %>
+<% if found.any? %>
+  <div class="mb-6 divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700" data-magazines>
+    <% found.periodicals.each do |periodical| %>
+      <div class="px-4 py-3 text-sm" data-periodical>
+        <span class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Magazine</span>
+        <%= link_to periodical.name, periodical_path(periodical), class: "block font-medium text-gray-900 hover:underline dark:text-gray-100" %>
+        <span class="text-xs text-gray-600 dark:text-gray-400"><%= render "periodicals/progress", run: Periodicals::Run.new(periodical) %></span>
+      </div>
+    <% end %>
+    <% found.issues.each do |issue| %>
+      <% status = issue.status %>
+      <% held = issue.work&.editions&.find { |e| e.copies.any?(&:owned?) } %>
+      <div data-issue="<%= status %>">
+        <% if held %>
+          <%= render Ui::EditionCardComponent.new(edition: held, size: :row, work: issue.work) %>
+        <% else %>
+          <%= render Ui::BookCandidateCardComponent.new(title: issue.name, dim: status != :wanted, cover_url: issue.cover_url,
+                url: edit_periodical_issue_path(issue.periodical, issue), detail: ({ not_paper: "Ebook only", not_wanted: "Not interested" }[status]),
+                badges: (status == :wanted ? [ ApplicationHelper::WORK_STATUS_BADGES[:wanted] ] : [])) do %>
+            <% { "own" => "I own this", "want" => "Want this" }.except(("want" if status == :wanted)).each do |mark, label| %>
+              <%= button_to label, mark_periodical_path(issue.periodical), params: { mark:, issue_ids: [ issue.id ], return_to: request.fullpath }, class: card_button_class %>
+            <% end %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+    <% if found.more.positive? %>
+      <p class="px-4 py-3 text-xs text-gray-500 dark:text-gray-400">And <%= pluralize(found.more, "more issue") %>: open the magazine to see them all.</p>
+    <% end %>
+  </div>
+<% end %>

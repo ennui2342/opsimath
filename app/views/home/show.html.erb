@@ -53,6 +53,9 @@
       <%= @stats.pace_recent %> a week lately (last 12 weeks) · <%= @stats.pace_year %> a week over the past year
       <% if @stats.median_days %>· about <%= pluralize(@stats.median_days, "day") %> a book<% end %>
     </p>
+    <% if (issues = @stats.issues_finished_in(Date.current.year)).positive? %>
+      <p class="mt-1 text-gray-600 dark:text-gray-400" data-home="issues">Also <%= pluralize(issues, "magazine issue") %> read</p>
+    <% end %>
 
     <% years = @stats.by_year.select { |year, _| year >= Date.current.year - 9 } %>
     <% if years.size > 1 %>

@@ -1,6 +1,9 @@
 require "test_helper"
 
 class HomeControllerTest < ActionDispatch::IntegrationTest
+  include JobTestHelper
+  include PeriodicalTestHelper
+
   setup { sign_in_as users(:one) }
 
   test "the home page: currently reading with Finished, the year, up next, and Mark's own activity" do
@@ -25,6 +28,16 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     patch work_reading_url(work, reading), params: { reading: { status: "completed" }, return_to: root_path }
     assert_redirected_to root_path
     assert reading.reload.completed?
+  end
+
+  test "a magazine issue read is said beside the books, not counted with them" do
+    ReadingGoal.create!(year: Date.current.year, target: 78)
+    Periodicals::Filing.own!([ interzone && issue(94) ])
+    work = issue(94).work
+    Reading.create!(work:, edition: work.editions.sole, status: "completed", source: "owned_copy", date_finished: Date.current)
+    get root_url
+    assert_match "0 of 78 books", response.body
+    assert_select "[data-home=issues]", "Also 1 magazine issue read"
   end
 
   test "the goal can be set, and a recommendation put off" do

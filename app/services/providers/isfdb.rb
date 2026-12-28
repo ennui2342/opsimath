@@ -54,6 +54,9 @@ module Providers
     # The work(s) an ISBN belongs to, with the printings under that ISBN.
     def works_for_isbn(isbn) = works_from(@client.lookup_isbn(isbn))
 
+    # The magazine's name when an ISBN is an issue's, else nil.
+    def magazine_for_isbn(isbn) = @client.lookup_isbn(isbn).filter_map { |ed| ed.dig("magazine", "name") }.first&.then { |n| CGI.unescapeHTML(n) }
+
     # A title's printings; [] if the adapter can't say (an older one
     # without /titles/:id/editions).
     def title_editions(id)

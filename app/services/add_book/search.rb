@@ -45,6 +45,11 @@ module AddBook
     # Providers that failed or didn't answer in time, by name.
     def missed = @missed.uniq
 
+    # The magazine an ISBN turned out to be an issue of, by name: ISFDB says
+    # so for the few that have ISBNs (Shoreline of Infinity), and the other
+    # providers would offer it as a book.
+    attr_reader :magazine
+
     def initialize(providers: Providers.with(:search_works))
       @providers = providers
       @missed = []
@@ -59,6 +64,8 @@ module AddBook
       end
 
       isbn = Isbn.normalize(query)
+      return [] if isbn && (@magazine = magazine_of(isbn))
+
       works = isbn ? isbn_works(isbn) : search(query)
       results = group(works.reject { |w| foreign_only?(w) })
       isbn ? results : rank(results, query).first(MAX_RESULTS)
@@ -120,6 +127,13 @@ module AddBook
     rescue StandardError => e
       Rails.logger.warn("add book: UPC #{upc} #{add_on} — #{e.class}: #{e.message}")
       []
+    end
+
+    def magazine_of(isbn)
+      @providers.find { |p| p.respond_to?(:magazine_for_isbn) }&.magazine_for_isbn(isbn)
+    rescue StandardError => e
+      Rails.logger.warn("add book: whether #{isbn} is a magazine — #{e.class}: #{e.message}") # isbn_works says it's missed
+      nil
     end
 
     def isbn_works(isbn)

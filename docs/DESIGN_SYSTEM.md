@@ -135,10 +135,11 @@ shape:
 
 - Cover keeps the page's existing size (`h-32` on the web work page); a
   missing cover gets the same dashed **"No cover"** placeholder
-  `ComparisonCardComponent` uses, so a grid of edition cards aligns. It
-  reads **"Cover pending"** when ISFDB has a cover for the printing that
-  its image backups haven't brought us yet (CATALOG.md); a pending cover
-  shown by URL gets the same words as a picture from `/cover`.
+  `ComparisonCardComponent` uses, so a grid of edition cards aligns.
+  An edition with no cover of its own yet shows its printing's, through
+  `/cover`, when we hold it (a magazine issue just ticked); for an ISFDB
+  one its image backups haven't brought us, `/cover` draws **"Cover
+  pending"** (CATALOG.md).
 - **`headline`** (bold, top line) is what most distinguishes one printing
   from another — `publisher · year · pages`. **2026-09-04: promoted above
   the format line** (Mark's call — format is secondary once you're
@@ -479,8 +480,10 @@ that GETs `/works?q=` — the catalogue, not the providers (that's "Add a
 book"). `CatalogueSearch`: every typed word must start a word in the
 title, subtitle, authors or series, accents and apostrophes folded; an
 ISBN, ISFDB or Goodreads id matches the edition. One match goes straight
-to the book page; several show the Books list headed "Books matching
+to the book page; several show the Books list headed "Matching
 “…”" with the status filters kept; none offers "Look it up to add it".
+Mark's magazines and their issues are listed above the books
+(`Periodicals::Search`, `periodicals/_found`), and one alone opens too.
 
 ## Flash messages
 

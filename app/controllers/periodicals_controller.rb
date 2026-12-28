@@ -54,7 +54,13 @@ class PeriodicalsController < ApplicationController
 
   def set_periodical = @periodical = Periodical.find_by!(slug: params[:id])
 
-  def back = periodical_path(@periodical, params.permit(:show, :from, :to).to_h.compact_blank)
+  # The search an issue was marked from (periodicals/_found), else its page.
+  def back
+    from = params[:return_to].to_s
+    return from if from.start_with?("/") && !from.start_with?("//")
+
+    periodical_path(@periodical, params.permit(:show, :from, :to).to_h.compact_blank)
+  end
 
   def mark_own(issues)
     added = Periodicals::Filing.own!(issues, printings: params[:printings]&.to_unsafe_h || {})
