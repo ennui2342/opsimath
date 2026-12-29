@@ -13,6 +13,12 @@ module Ebay
   # and upserted. Identifying the printing is Ebay::PrintingIdentifier's
   # job, run afterwards.
   #
+  # A "choose your own" listing (Ebay::Menu) that turns up is opened, once,
+  # and each book on it that's in stock and wanted, not just the one that
+  # found it, is recorded as a listing of its own (2026-12-29: 38 menus, one
+  # with 15 wanted books, all but invisible when only a listing's own title
+  # was read).
+  #
   # A live listing not seen for ENDED_AFTER is marked ended. Absence from
   # one search proves nothing — an expensive copy can drop off the end of
   # a cheapest-first page — so only a past auction end time ends a
@@ -28,9 +34,11 @@ module Ebay
     EXCLUDED_CONDITIONS = [ "For parts or not working" ].freeze
     ENDED_AFTER = 7.days
     TITLE_WORDS = 3
+    MENUS = 100 # opened a night, a call each; the searches found 38
+    SPOKEN = /\b(audio ?books?|audio cds?|cassettes?)\b/i
 
-    Result = Struct.new(:hunted, :searches, :seen, :created, :ended, :failed, keyword_init: true) do
-      def to_s = "hunted=#{hunted} searches=#{searches} seen=#{seen} new=#{created} ended=#{ended} failed=#{failed}"
+    Result = Struct.new(:hunted, :searches, :menus, :seen, :created, :ended, :failed, keyword_init: true) do
+      def to_s = "hunted=#{hunted} searches=#{searches} menus=#{menus} seen=#{seen} new=#{created} ended=#{ended} failed=#{failed}"
     end
 
     def self.run(**) = new(**).run
@@ -70,16 +78,20 @@ module Ebay
     end
 
     def run(wants = Want.includes(work: [ :provider_editions, { work_contributors: :contributor } ]))
-      result = Result.new(hunted: 0, searches: 0, seen: 0, created: 0, ended: 0, failed: 0)
+      result = Result.new(hunted: 0, searches: 0, menus: 0, seen: 0, created: 0, ended: 0, failed: 0)
+      @menus = {} # group id => what the search said of it
+      hunted = []
       wants.each do |want|
         next unless @profile.verdict(want).hunt?
 
         result.hunted += 1
+        hunted << want
         sweep(want, result)
       rescue Error => e
         result.failed += 1
         Rails.logger.warn("eBay sweep: want ##{want.id} — #{e.message}")
       end
+      open_menus(hunted, result)
       result.ended = end_stale_listings
       result
     end
@@ -93,6 +105,9 @@ module Ebay
         found += @client.search(gtin: isbn).map { |s| [ s, "gtin" ] }
         result.searches += 1
       end
+
+      menus, found = found.partition { |summary, _| Menu.menu?(summary) }
+      menus.each { |summary, _| @menus[Menu.group_id(summary)] ||= summary }
 
       found.uniq { |summary, _| summary["itemId"] }.each do |summary, found_by|
         next unless relevant?(want, summary)
@@ -115,6 +130,32 @@ module Ebay
       surname = fold(want.author_name.to_s.sub(/,?\s+(jr|sr)\.?\z/i, "")).split.last
       opening = fold(short_title(want.title)).split.first(TITLE_WORDS).join(" ")
       words.include?(" #{opening} ") && (surname.nil? || words.include?(" #{surname} "))
+    end
+
+    def open_menus(wants, result)
+      names = wants.map { |want| [ want, MenuName.new(want) ] }
+      @menus.values.reject { |s| s["title"].to_s.match?(SPOKEN) || EXCLUDED_CONDITIONS.include?(s["condition"]) }.first(MENUS).each do |summary|
+        open_menu(summary, names, result)
+      rescue Error => e
+        result.failed += 1
+        Rails.logger.warn("eBay sweep: menu #{summary['itemId']} — #{e.message}")
+      end
+    end
+
+    def open_menu(summary, names, result)
+      menu = Menu.new(summary, @client.item_group(Menu.group_id(summary)))
+      result.menus += 1
+      kept = menu.choices.select { |c| c.in_stock && !c.label.match?(SPOKEN) && !c.label.match?(JUNK) }.flat_map do |choice|
+        entry = MenuName::Entry.new(choice.label, menu.title)
+        names.select { |_, name| name.on?(entry) }.map do |want, _|
+          result.seen += 1
+          result.created += 1 if record(want, choice.summary, "menu")
+          [ want.work_id, choice.id ]
+        end
+      end
+      # Sold out, or off the menu.
+      Menu.rows(EbayListing.for_wants.live, Menu.group_id(summary)).reject { |l| kept.include?([ l.work_id, l.ebay_item_id ]) }
+          .each { |l| l.update!(ended_at: @now) }
     end
 
     # -> true when the listing is new.

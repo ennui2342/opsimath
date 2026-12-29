@@ -1,0 +1,16 @@
+<% content_for :title, "#{@seller}: books you want" %>
+
+<div class="w-full max-w-3xl">
+  <%= link_to "‹ All sellers", finds_path(by: "seller"), class: "text-sm text-gray-500 hover:underline dark:text-gray-400" %>
+  <h1 class="mb-1 mt-1 break-words text-2xl font-bold"><%= @seller %></h1>
+  <% if @offers.any? %>
+    <p class="mb-4 text-sm text-gray-500 dark:text-gray-400" data-books>
+      <%= pluralize(Finds.books(@offers), "book") %> you want for sale, finds first: the cheapest copy of each cover.
+    </p>
+    <div class="space-y-3">
+      <% @offers.each do |offer| %><%= render Ui::FindCardComponent.new(find: offer) %><% end %>
+    </div>
+  <% else %>
+    <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">No longer two or more books you want from this seller.</p>
+  <% end %>
+</div>

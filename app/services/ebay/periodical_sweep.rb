@@ -43,9 +43,9 @@ module Ebay
 
     def sweep(periodical)
       reader = Periodicals::ListingReader.new(periodical)
-      menus, listings = search(reader).partition { |s| s["itemGroupType"] }
+      menus, listings = search(reader).partition { |s| Menu.menu?(s) }
       listings.each { |summary| record(periodical, reader, summary) }
-      menus.uniq { |s| group_id(s) }.first(MENUS).each { |summary| open_menu(periodical, reader, summary) }
+      menus.uniq { |s| Menu.group_id(s) }.first(MENUS).each { |summary| open_menu(periodical, reader, summary) }
       read_lots(periodical, reader)
     end
 
@@ -73,29 +73,15 @@ module Ebay
       yield
     end
 
-    # The listing's id, shared by everything on its menu: "v1|<this>|<choice>".
-    def group_id(summary) = summary["itemId"].split("|")[1]
-
     def open_menu(periodical, reader, summary)
-      items = call { @client.item_group(group_id(summary)) }
-      told = telling(items)
-      kept = items.filter_map do |item|
-        next if item.dig("estimatedAvailabilities", 0, "estimatedAvailabilityStatus") == "OUT_OF_STOCK"
-
-        choice = aspects(item).values_at(*told).compact.uniq.join(", ")
-        reading = choice.present? && reader.read(item["title"].to_s, choice:) or next
-        save(periodical, summary.merge(item, "title" => "#{choice}: #{item['title']}"), reading, found_by: "menu").ebay_item_id
+      menu = Menu.new(summary, call { @client.item_group(Menu.group_id(summary)) })
+      kept = menu.choices.select(&:in_stock).filter_map do |choice|
+        reading = reader.read(menu.title, choice: choice.label) or next
+        save(periodical, choice.summary, reading, found_by: "menu").ebay_item_id
       end
       # Sold out, or off the menu.
-      periodical.ebay_listings.live.where("ebay_item_id LIKE ?", "v1|#{group_id(summary)}|%").where.not(ebay_item_id: kept).update_all(ended_at: @now)
+      Menu.rows(periodical.ebay_listings.live, Menu.group_id(summary)).where.not(ebay_item_id: kept).update_all(ended_at: @now)
     end
-
-    # The aspects that tell one item on the menu from another ("Issue No").
-    def telling(items)
-      items.flat_map { |i| aspects(i).keys }.uniq.select { |name| items.map { |i| aspects(i)[name] }.uniq.size > 1 }
-    end
-
-    def aspects(item) = Array(item["localizedAspects"]).to_h { |a| [ a["name"], a["value"] ] }
 
     def record(periodical, reader, summary)
       known = periodical.ebay_listings.find_by(ebay_item_id: summary["itemId"])

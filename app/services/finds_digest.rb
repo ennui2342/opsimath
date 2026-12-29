@@ -35,6 +35,7 @@ class FindsDigest
     star = find.favourite? ? "★ " : ""
     artist = find.cover.artists.first || "cover artist unknown"
     why = find.reason == :target ? "under your #{gbp(find.want.target_price)} target" : "#{(find.ratio * 100).round}% of usual #{gbp(find.median.round)}"
+    why = "the only other is #{gbp(find.other.round)}" if find.reason == :spread && find.few?
     ending = find.listing.auction? && find.listing.auction_ends_at ? ", auction ends #{find.listing.auction_ends_at.strftime('%a %H:%M')}" : ""
     "#{star}**#{find.want.title}** — #{artist} · #{gbp(find.listing.total)} (#{why}#{ending}) · [eBay](#{short_url(find.listing.link)})"
   end
