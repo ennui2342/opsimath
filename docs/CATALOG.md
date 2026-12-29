@@ -897,6 +897,34 @@ Book of Confluence") with its books in that ISFDB series (books ISFDB
 files in none don't count). The digest reports filings as a count and a
 sample.
 
+**ISFDB the only source of series** (2026-12-29, Mark). 202 series had come
+from the Goodreads import and never been linked to ISFDB's, so *Shards of
+Honor* was in both "Vorkosigan Saga" and "Cordelia Vorkosigan", and the
+first, matching no one ISFDB series, listed only the three books Mark had
+in it. The Goodreads code no longer makes series, and
+`GoodreadsSeriesRetirement` (`bin/rails series:retire_goodreads`: the plan,
+`APPLY=1` to do it) replaces the old ones: each goes and its books are filed
+in ISFDB's, whose numbers also replace Goodreads' where those lingered. A
+book ISFDB files nowhere ends up in no series (three, of 202 series: two crime
+novels and *Earl Aubec*). There's no series of Mark's own, and no editing
+one: that would need rules for when ISFDB adds or changes the same series,
+for little gain. ISFDB files translations under their originals and novellas
+under the text, not the book; isfdb-adapter (PR 25) gives both their series.
+Lists (`docs/LISTS.md`) are not
+series: a list is someone's opinion of a book. Another provider's series
+would be kept on its printings (`provider_editions.series_*`), and used
+only where ISFDB has none; there's no merging of names (*Mri Wars* is *The
+Faded Sun*, and plenty that look alike aren't).
+
+**Series in bigger ones** (2026-12-29). ISFDB files a book in one series,
+but a series can be inside another: Cordelia, Miles and Quaddies in
+Vorkosigan Universe. `SeriesParents` keeps `series.parent` (nightly, and
+for a book just added or wanted; isfdb-adapter `POST /series/parents`),
+adding the bigger one if it isn't here; no book is filed in it directly. The
+book page shows both, search finds by either, and the bigger one's page
+lists every book inside it (`/series/:id/volumes?nested=true`), each marked
+with its own series. A book wanted from there is filed in its own.
+
 **Cover proxy** (2026-11-12): ISFDB's image server trickles each cover
 out at ~3 KB/s per connection (19–27s each), so the edition picker took
 most of a minute. Every provider cover on a page now goes through
@@ -1035,12 +1063,22 @@ never deleted with its book. Queued decisions close as moot.
 printings all name one ISFDB series) lists every book-length title ISFDB
 files there (isfdb-adapter `/series/:id/volumes`, cached a day; other
 languages' omnibuses left out) beside the catalogue's own members, in
-series order — Mark's numbering where he has one. A book he doesn't have
+series order. A book he doesn't have
 gets **Want it** (into the catalogue, the series and the wishlist) and
 **Add**. **Collect this series** is a `SeriesWant`, synced with the line
 wants at 02:30: every book he doesn't own or want becomes a want for the
 book (not a printing); "Not this one" sticks; stopping removes only its
 wants. The publisher page lists the publisher's lines, a way into them.
+
+Order (`SeriesOrder`, 2026-12-29): ISFDB's: its numbers in
+a single series, and in one made of others those one after another, where it
+numbers them (59% of them, some only partly). Where it numbers none
+(Vorkosigan, Dune, Foundation) by publication, and the page says so.
+ISFDB's numbers can't interleave the series inside one (*Gentleman Jole* is
+Cordelia's, and comes after most of Miles's). Omnibuses and companions
+without a number go last, and collecting leaves them out; so do single
+novellas and, in a series of novellas, collections of them. Two translations
+of one book are listed once.
 
 **Publishers' lines** (built 2026-11-08): each stored ISFDB printing
 keeps its line (`provider_editions.pub_series_id/_name/_num`); the book

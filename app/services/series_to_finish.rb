@@ -25,7 +25,7 @@ class SeriesToFinish
     end.sort_by { |*, score| -score }
 
     ranked.lazy.filter_map do |series, read, rated, _|
-      volumes = SeriesVolumes.for(series).entries.reject { |e| e.work&.literary_form == "nonfiction" }
+      volumes = SeriesVolumes.for(series).own.reject { |e| e.work&.literary_form == "nonfiction" }
       unread = volumes.reject { |e| e.work && read.include?(e.work.id) }
       next if unread.empty?
 

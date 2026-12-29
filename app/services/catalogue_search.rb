@@ -1,5 +1,5 @@
 # The header search box: find a book in the catalogue by title, subtitle,
-# author, series, or an ISBN / Goodreads / ISFDB id. Every typed word
+# author, series (or the bigger one it's in), or an ISBN / Goodreads / ISFDB id. Every typed word
 # must start a word somewhere in the book's text — "found asim" finds
 # Foundation by Asimov — with accents and punctuation folded (Cat’s
 # Cradle, Le Guin, Lem's Solaris). In memory: the catalogue is a few
@@ -27,7 +27,7 @@ module CatalogueSearch
     # title an edition was printed under ("The Judgement of Eve" for The
     # Judgment of Eve, 2026-11-13).
     " " + fold([ work.title, work.subtitle, *work.work_alternate_titles.map(&:title), *work.isfdb_variant_titles,
-                 *work.authors.map(&:name), *work.series.map(&:name) ].compact.join(" ")) + " "
+                 *work.authors.map(&:name), *work.series.flat_map { |s| [ s, *s.ancestors ] }.map(&:name) ].compact.join(" ")) + " "
   end
 
   # The shared title rule (TitleWords): apostrophes, numbers, volume words.

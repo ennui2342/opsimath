@@ -280,7 +280,6 @@ module Goodreads
         literary_form: literary_form,
         original_publication_year: @item.book_published.presence&.to_i
       )
-      link_series(work, info)
       link_contributor(work, author)
       link_shelves(work)
       ensure_fiction_subject(work)
@@ -313,14 +312,6 @@ module Goodreads
       RowParser.literary_form_from_shelves(@item.user_shelves.join(",")) ||
         (RowParser.periodical_title?(@item.title) ? "periodical" : nil) ||
         "novel"
-    end
-
-    def link_series(work, info)
-      return unless info.series_name
-
-      series = Series.where("lower(name) = ?", info.series_name.downcase).first
-      series ||= Series.create!(name: info.series_name)
-      WorkSeries.find_or_create_by!(work: work, series: series) { |ws| ws.position = info.position }
     end
 
     def link_contributor(work, author)

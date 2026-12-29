@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -596,7 +596,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_170000) do
     t.integer "total_count"
     t.datetime "updated_at", null: false
     t.integer "isfdb_series_id"
+    t.bigint "parent_id"
+    t.decimal "parent_position"
     t.index ["isfdb_series_id"], name: "index_series_on_isfdb_series_id", unique: true
+    t.index ["parent_id"], name: "index_series_on_parent_id"
   end
 
   create_table "series_arcs", force: :cascade do |t|
@@ -872,6 +875,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_170000) do
   add_foreign_key "sale_items", "copies"
   add_foreign_key "sale_items", "works"
   add_foreign_key "sale_price_changes", "sale_items"
+  add_foreign_key "series", "series", column: "parent_id", on_delete: :nullify
   add_foreign_key "series_arcs", "series"
   add_foreign_key "series_wants", "series", on_delete: :cascade
   add_foreign_key "sessions", "users"

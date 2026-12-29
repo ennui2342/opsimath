@@ -96,7 +96,6 @@ module Goodreads
           next
         end
 
-        link_series(work, row)
         link_contributors(work, row)
         link_shelves(work, row)
 
@@ -180,17 +179,6 @@ module Goodreads
 
       fiction = Subject.find_by!(name: "Fiction")
       WorkSubject.find_or_create_by!(work: work, subject: fiction)
-    end
-
-    def link_series(work, row)
-      info = RowParser.series_info(row["Title"])
-      return unless info.series_name
-
-      series = Series.where("lower(name) = ?", info.series_name.downcase).first
-      series ||= Series.create!(name: info.series_name)
-      WorkSeries.find_or_create_by!(work: work, series: series) do |ws|
-        ws.position = info.position
-      end
     end
 
     # Only the primary author has "Author l-f" (sort_name) data available

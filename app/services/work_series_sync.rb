@@ -1,7 +1,8 @@
 # Files books in their story series from ISFDB (docs/CATALOG.md, "Series
 # from ISFDB"): a book's ISFDB printings name its title's series and its
-# number there (KnownEditionsRefresh stores them). Until 2026-11-08 series
-# came only from the Goodreads import, and Add a book set none — The Snow
+# number there (KnownEditionsRefresh stores them): the only source of series
+# since 2026-12-29. Until 2026-11-08 they came only from the Goodreads
+# import, and Add a book set none — The Snow
 # Queen sat outside The Snow Queen Cycle while its sequels were in it.
 #
 # Adds what's missing, never changes what's there: a book already in the
@@ -28,6 +29,11 @@ class WorkSeriesSync
 
   def plan(works)
     works.books.includes(:work_series, :provider_editions, :work_identifiers).find_each.filter_map { |work| change_for(work) }
+  end
+
+  # The printing that gives the series and number most of the book's own do.
+  def series_printing(work)
+    own_printings(work).select(&:series_id).group_by { |p| [ p.series_id, p.series_num ] }.max_by { |_, ps| ps.size }&.last&.first
   end
 
   private
@@ -57,11 +63,6 @@ class WorkSeriesSync
     CatalogueEvent.record(kind: "series", origin: "work_series_sync", work:,
                           summary: "#{CatalogueEvent.title(work)}: in #{series.name}#{" ##{format('%g', printing.series_num)}" if printing.series_num} (from ISFDB)")
     true
-  end
-
-  # The series and number most of the book's own printings give.
-  def series_printing(work)
-    own_printings(work).select(&:series_id).group_by { |p| [ p.series_id, p.series_num ] }.max_by { |_, ps| ps.size }&.last&.first
   end
 
   # The book's own ISFDB printings — not an omnibus's that contains it,

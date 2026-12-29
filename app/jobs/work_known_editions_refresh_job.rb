@@ -22,6 +22,7 @@ class WorkKnownEditionsRefreshJob < ApplicationJob
     Rails.logger.info("ISFDB main titles fetched: #{Isfdb::MainTitles.run}")
     Rails.logger.info("titles from ISFDB: #{TitleCleanup.apply} books retitled; #{TitleCleanup.close_questions} old questions closed")
     Rails.logger.info("authors linked to ISFDB through their books: #{AuthorLinks.run}")
+    Rails.logger.info("series within bigger ones: #{SeriesParents.run} changed")
     results.join("; ")
   end
 end

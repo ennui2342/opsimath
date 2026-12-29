@@ -12,7 +12,7 @@ class SeriesControllerTest < ActionDispatch::IntegrationTest
     edition = Edition.create!
     EditionContent.create!(work: @summer, edition:)
     Copy.create!(edition:, disposition: "owned")
-    stub_request(:get, "#{@isfdb}/series/448/volumes").to_return(status: 200, body: [
+    stub_request(:get, "#{@isfdb}/series/448/volumes?nested=true").to_return(status: 200, body: [
       volume(1180, 1, "The Snow Queen"), volume(793, 2, "World's End"), volume(1086, 3, "The Summer Queen"),
       volume(2074977, 0, "Le cycle de Tiamat: Volume 1", language: "fre")
     ].to_json)
@@ -63,8 +63,14 @@ class SeriesControllerTest < ActionDispatch::IntegrationTest
     assert_match "full series appears once it's matched to ISFDB", response.body
   end
 
+  test "an apostrophe in the name is one in the tab's title" do
+    @series.update!(name: "Remembrance of Earth's Past")
+    get series_url(@series)
+    assert_select "title", text: "Remembrance of Earth's Past — opsimath"
+  end
+
   test "two ISFDB titles of the same book in a series list it once" do
-    stub_request(:get, "#{@isfdb}/series/448/volumes").to_return(status: 200, body: [
+    stub_request(:get, "#{@isfdb}/series/448/volumes?nested=true").to_return(status: 200, body: [
       volume(1086, 3, "The Summer Queen"), volume(9999, 0, "The Summer Queen"), volume(1180, 1, "The Snow Queen")
     ].to_json)
     Rails.cache.clear
@@ -72,5 +78,72 @@ class SeriesControllerTest < ActionDispatch::IntegrationTest
     get series_url(@series)
 
     assert_equal [ "The Snow Queen", "The Summer Queen" ], css_select("[data-card-title]").map { |t| t.text.strip }
+  end
+
+  test "two translations of a book are listed once, Mark's if he has one; a collection of a series' novellas comes last" do
+    owned = Work.create!(title: "The Tower of the Swallow", literary_form: "novel").tap { |w| w.work_identifiers.create!(id_type: "isfdb_title", value: "72") }
+    stub_request(:get, "#{@isfdb}/series/448/volumes?nested=true").to_return(status: 200, body: [
+      volume(80, 0, "Novellas 1-2").merge(type: "COLLECTION", series_id: 449), volume(81, 1, "A Novella").merge(type: "CHAPBOOK", series_id: 448),
+      volume(71, 4, "The Tower of Swallows").merge(type: "NOVEL", series_id: 448, main_title_id: 70),
+      volume(owned.work_identifiers.sole.value.to_i, 4, "The Tower of the Swallow").merge(type: "NOVEL", series_id: 448, main_title_id: 70),
+      volume(91, 5, "Season of Storms").merge(type: "NOVEL", series_id: 448, main_title_id: 90), volume(92, 5, "Storm Season").merge(type: "NOVEL", series_id: 448, main_title_id: 90)
+    ].to_json)
+    Rails.cache.clear
+    stub_request(:post, "#{@isfdb}/series/parents").to_return(status: 200, body: { series: [ { id: 449, name: "Collected", parent_id: 448, parent_position: nil } ] }.to_json)
+    WorkSeries.where(series: @series).delete_all
+
+    get series_url(@series)
+
+    assert_equal [ "A Novella", "The Tower of the Swallow", "Season of Storms", "Novellas 1-2" ], titles
+  end
+
+  # Vorkosigan Universe, as ISFDB has it: not numbered, so by publication.
+  def saga(cordelia_position: nil, miles_position: nil)
+    Rails.cache.clear
+    book = ->(id, position, title, date, series, type: "NOVEL") { volume(id, position, title).merge(release_date: date, series_id: series, type:) }
+    stub_request(:get, "#{@isfdb}/series/241/volumes?nested=true").to_return(status: 200, body: [
+      book.(1, 1, "Shards of Honor", "1986-06", 628), book.(2, 1, "The Warrior's Apprentice", "1986-08", 242), book.(3, 2, "Barrayar", "1991-10", 628),
+      book.(4, 2, "The Vor Game", "1990-09", 242), book.(5, 0, "Test of Honor", "1987", 241, type: "OMNIBUS")
+    ].to_json)
+    stub_request(:post, "#{@isfdb}/series/parents").to_return(status: 200, body: { series: [
+      { id: 241, name: "Vorkosigan Universe", parent_id: nil, parent_position: nil },
+      { id: 242, name: "Miles Vorkosigan", parent_id: 241, parent_position: miles_position },
+      { id: 628, name: "Cordelia Vorkosigan", parent_id: 241, parent_position: cordelia_position }
+    ] }.to_json)
+    @universe = Series.find_or_create_by!(name: "Vorkosigan Universe", isfdb_series_id: 241)
+  end
+
+  def titles = css_select("[data-card-title]").map { |t| t.text.strip }
+
+  test "a series made of others lists all their books, by publication when ISFDB doesn't number them, omnibuses last" do
+    saga
+    get series_url(@universe)
+
+    assert_equal [ "Shards of Honor", "The Warrior's Apprentice", "The Vor Game", "Barrayar", "Test of Honor" ], titles
+    assert_select "[data-order]", /In order of publication/
+    assert_select "[data-card-number]", /Cordelia Vorkosigan #1/
+  end
+
+  test "ISFDB's numbers for the series inside put them one after another" do
+    saga(cordelia_position: 1, miles_position: 2)
+    get series_url(@universe)
+
+    assert_equal [ "Shards of Honor", "Barrayar", "The Warrior's Apprentice", "The Vor Game", "Test of Honor" ], titles
+    assert_select "[data-order]", /In ISFDB's order/
+  end
+
+  test "a book wanted from the bigger series' page is filed in its own; collecting leaves the omnibuses" do
+    saga
+    post want_volume_series_url(@universe), params: { title_id: 3 }
+
+    filed = WorkIdentifier.find_by!(id_type: "isfdb_title", value: "3").work.work_series.sole
+    assert_equal [ "Cordelia Vorkosigan", 628, @universe, 2 ], [ filed.series.name, filed.series.isfdb_series_id, filed.series.parent, filed.position ]
+
+    post collect_series_url(@universe)
+    assert_equal 3, SeriesWants::Sync.run(@universe.reload.series_want)
+    assert_nil WorkIdentifier.find_by(id_type: "isfdb_title", value: "5")
+
+    get series_url(filed.series.tap { stub_request(:get, "#{@isfdb}/series/628/volumes?nested=true").to_return(status: 404) })
+    assert_select "[data-part-of] a[href=?]", series_path(@universe)
   end
 end

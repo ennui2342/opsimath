@@ -1,6 +1,6 @@
 module SeriesWants
   # Turns a SeriesWant into wants (docs/CATALOG.md, "Series pages"): every
-  # English book ISFDB files in the series that Mark doesn't own, isn't
+  # English book ISFDB files in the series, or in one inside it, that Mark doesn't own, isn't
   # already wanted and isn't excluded becomes a want for the book — added
   # to the catalogue first if it isn't there, filed in the series. Only from
   # ISFDB's full list, never a partial one.
@@ -27,7 +27,7 @@ module SeriesWants
     def self.want_volume(series, entry, series_want: nil)
       work = entry.work || AddBook::Create.create_work("title" => entry.title, "authors" => entry.authors,
                                                        "provider_works" => [ { "provider" => "isfdb", "id" => entry.title_id.to_s } ])
-      WorkSeries.find_or_create_by!(work:, series:) { |ws| ws.position = entry.position }
+      WorkSeries.find_or_create_by!(work:, series: own_series(series, entry)) { |ws| ws.position = entry.position }
       return false if work.want
 
       want = work.create_want!(series_want:)
@@ -36,6 +36,15 @@ module SeriesWants
                             summary: "#{"Collecting #{series.name}: " if series_want}wanted #{"##{format('%g', entry.position)} " if entry.position}#{work.title}")
       true
     end
+
+    # The series a book on this page is filed in itself: one inside it, maybe
+    # (Barrayar, wanted from Vorkosigan Universe's page, is Cordelia's).
+    def self.own_series(series, entry)
+      return series unless entry.series_name
+
+      Series.find_by(isfdb_series_id: entry.series_id) || Series.create!(name: entry.series_name, isfdb_series_id: entry.series_id, parent: series)
+    end
+    private_class_method :own_series
 
     private
 

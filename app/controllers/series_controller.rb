@@ -1,6 +1,6 @@
 # A story series' page: every book in it in series order — those in the
 # catalogue and, once the series is tied to ISFDB, every book ISFDB files
-# there (SeriesVolumes) — with where each stands for Mark, a "Want it" for
+# there or in a series inside it (SeriesVolumes) — with where each stands for Mark, a "Want it" for
 # a book he doesn't have, and collecting the whole series (SeriesWant).
 # Linked from the book page.
 class SeriesController < ApplicationController

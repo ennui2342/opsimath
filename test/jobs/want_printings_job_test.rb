@@ -12,6 +12,7 @@ class WantPrintingsJobTest < ActiveJob::TestCase
       w.provider_editions.create!(provider: "isfdb", provider_id: "1", title: "Titanium Noir", binding: "pb", publish_date: "2023",
                                   series_id: 77, series_name: "Titanium Noir", series_num: 1)
     end
+    stub_request(:post, "#{ENV.fetch('ISFDB_ADAPTER_URL')}/series/parents").to_return(status: 200, body: { series: [ { id: 77, name: "Titanium Noir" } ] }.to_json)
     begin
       WantPrintingsJob.perform_now(want.id)
     ensure

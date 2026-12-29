@@ -5,6 +5,12 @@
 <div class="w-full max-w-3xl">
   <p class="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Series</p>
   <h1 class="text-3xl font-bold text-gray-900 dark:text-gray-100"><%= @series.name %></h1>
+  <% if @series.ancestors.any? %>
+    <p class="mt-1 text-sm text-gray-600 dark:text-gray-400" data-part-of>Part of <%= safe_join(@series.ancestors.map { |s| link_to(s.name, series_path(s), class: "hover:underline") }, ", in ") %></p>
+  <% end %>
+  <% if (inside = @series.children.sort_by { |s| [ s.parent_position || Float::INFINITY, s.name ] }).any? %>
+    <p class="mt-1 text-sm text-gray-600 dark:text-gray-400" data-includes>Includes <%= safe_join(inside.map { |s| link_to(s.name, series_path(s), class: "hover:underline") }, " · ") %></p>
+  <% end %>
   <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
     <%= [ pluralize(entries.size, "book"),
           "#{entries.count { |e| e.status == :owned }} owned",
@@ -21,16 +27,22 @@
       <% elsif @volumes.missing.any? %>
         <%= button_to "Collect this series", collect_series_path(@series), method: :post,
                       class: "rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600" %>
-        <span class="text-xs text-gray-500 dark:text-gray-400">Wants every book in it you don't have — and any added to the series later.</span>
+        <span class="text-xs text-gray-500 dark:text-gray-400">Wants every book in it you don't have, omnibuses aside — and any added to the series later.</span>
       <% end %>
     </div>
   <% else %>
     <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Showing the books in your catalogue. The full series appears once it's matched to ISFDB, which happens as its books' printings are looked up.</p>
   <% end %>
 
+  <% if entries.many? %>
+    <p class="mt-4 text-sm text-gray-500 dark:text-gray-400" data-order>
+      <%= { publication: "In order of publication: ISFDB doesn't say how the series in this one go together.", isfdb: "In ISFDB's order." }.fetch(@volumes.order) %>
+    </p>
+  <% end %>
   <div class="mt-6 divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
     <% entries.each do |e| %>
       <% number = ("##{format('%g', e.position)}" if e.position) %>
+      <% number = [ e.series_name, number ].compact.join(" ") if e.series_name %>
       <% if e.work&.editions&.any? %>
         <% e.work.editions_in_order.each do |edition| %>
           <%= render Ui::EditionCardComponent.new(edition:, size: :row, work: e.work, number:) %>
