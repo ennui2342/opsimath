@@ -28,6 +28,14 @@ class FindsDigestTest < ActiveSupport::TestCase
                                 first_seen_at: now, last_seen_at: now)
   end
 
+  test "a find with only one other for sale says what that is, not what's usual" do
+    EbayListing.where(price: [ 1400, 1500 ]).delete_all
+
+    FindsDigest.run
+
+    assert_includes @recorder.events.sole.description, "£5.00 (the only other is £12.00)"
+  end
+
   test "announces new finds once, linking to the finds page" do
     assert_equal 1, FindsDigest.run
 

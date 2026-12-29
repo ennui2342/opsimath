@@ -2,15 +2,22 @@
 # wants that are under his target price or well below their cover's
 # usual price. Phone-first — Discord notifications will link here.
 class FindsController < ApplicationController
-  # `by=seller`: grouped by seller, those with several finds first — to buy
-  # together and save postage.
+  # `by=seller`: the sellers with two or more books Mark wants, find or not,
+  # to buy together and save postage; `seller=` is what one of them has.
+  # `show=few`: covers with only one or two for sale, too few to judge.
   def index
-    @finds = Finds.all
+    for_sale = Finds.for_sale
+    @finds = for_sale.select(&:reason)
     @magazines = Periodicals::Offers.with_bargains
     @by_seller = params[:by] == "seller"
     @seller_counts = @finds.filter_map { |f| f.listing.seller }.tally
-    return unless @by_seller
+    @few = Finds.few(for_sale)
+    @show_few = params[:show] == "few"
+    @sellers = Finds.by_seller(for_sale)
+    return if params[:seller].blank?
 
-    @groups = @finds.group_by { |f| f.listing.seller }.sort_by { |seller, finds| [ seller ? 0 : 1, -finds.size, seller.to_s.downcase ] }
+    @seller = params[:seller]
+    @offers = @sellers.fetch(@seller, [])
+    render :seller
   end
 end

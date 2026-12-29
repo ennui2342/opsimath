@@ -36,8 +36,21 @@ class FindsTest < ActiveSupport::TestCase
     assert_equal [ cheapest ], Finds.all.map(&:listing)
   end
 
-  test "too few listings of a cover to judge: no spread find" do
-    listing(100)
+  test "with two for sale, one well under the other is a find; one alone never is, but both covers are listed as few" do
+    cheap = listing(500)
+    listing(1500)
+    alone = listing(300, [ 4 ])
+
+    find = Finds.all.sole
+    assert_equal [ cheap, :spread, 1500 ], [ find.listing, find.reason, find.other ]
+    assert_equal [ alone, cheap ], Finds.few.map(&:listing)
+
+    listing(1400)
+    assert_equal [ alone ], Finds.few.map(&:listing)
+  end
+
+  test "with two for sale at much the same price, neither is a find" do
+    listing(800)
     listing(1500)
 
     assert_empty Finds.all
@@ -87,5 +100,24 @@ class FindsTest < ActiveSupport::TestCase
 
     @item.update!(target_price: 500)
     assert_empty Finds.all # £9 is 45% of usual, but over a £5 target
+  end
+
+  test "by seller: each one's cheapest copy of every cover wanted, find or not, when they have two books or more" do
+    other = create_want(title: "Volkhavaar", author: "Tanith Lee")
+    author_dead!(other, "2015")
+    add_printing(other, 12, binding: "pb", publish_date: "1981", publisher: "Hamlyn", cover_group: "12")
+    find = listing(500, seller: "shelf_life")
+    listing(900, seller: "shelf_life")
+    [ 1200, 1400, 1500 ].each { |p| listing(p, seller: "one_book_only") }
+    listing(100, seller: "shelf_life", status: "dismissed")
+    now = Time.current
+    plain = other.work.ebay_listings.create!(ebay_item_id: "v", title: "Volkhavaar", price: 700, shipping: 0, found_by: "menu", seller: "shelf_life",
+                                             matched_pub_ids: [ 12 ], identified_by: "cover", first_seen_at: now, last_seen_at: now)
+
+    sellers = Finds.by_seller
+
+    assert_equal %w[shelf_life], sellers.keys
+    assert_equal [ [ find, :spread ], [ plain, nil ] ], sellers["shelf_life"].map { |f| [ f.listing, f.reason ] }
+    assert_equal [ find ], Finds.all.map(&:listing)
   end
 end

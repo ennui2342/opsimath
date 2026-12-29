@@ -1,8 +1,11 @@
 module Ui
   # What an eBay find's card says of its listing, a book's or a magazine's:
-  # price, condition, auction, seller. Needs `listing` and @same_seller.
+  # photo, price, condition, auction, seller. Needs `listing` and @same_seller.
   module ListingLines
     def price(pence) = pence ? format("£%.2f", pence / 100.0) : "?"
+
+    # eBay's image addresses name their size; its largest is a megabyte.
+    def photo = listing.image_url&.sub(/s-l\d+(?=\.)/, "s-l300")
 
     def price_line
       cost = listing.auction? && listing.current_bid ? listing.current_bid : listing.price

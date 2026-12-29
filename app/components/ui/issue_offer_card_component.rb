@@ -22,9 +22,6 @@ module Ui
       issues.any? ? "#{size}: #{issues.size} you want" : "#{size}: doesn't say which issues"
     end
 
-    # eBay's image addresses name their size; its largest is a megabyte.
-    def photo = listing.image_url&.sub(/s-l\d+(?=\.)/, "s-l300")
-
     def held = issues.map { |i| i.number ? "##{i.number}" : i.label }.join(", ")
 
     def reason_line

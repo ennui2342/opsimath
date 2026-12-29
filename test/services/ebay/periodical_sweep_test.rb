@@ -44,15 +44,18 @@ module Ebay
       title = "INTERZONE Science Fiction Magazine - Pick An Issue"
       choice = lambda do |id, text, stock = "IN_STOCK"|
         { "itemId" => "v1|7|#{id}", "title" => title, "price" => { "value" => "5.00", "currency" => "GBP" }, "itemWebUrl" => "https://www.ebay.co.uk/itm/7?var=#{id}&amdata=enc%3Axyz",
+          "image" => { "imageUrl" => "https://i.ebayimg.com/#{id}.jpg" },
           "localizedAspects" => [ { "name" => "Issue", "value" => text }, { "name" => "Language", "value" => "English" } ],
           "estimatedAvailabilities" => [ { "estimatedAvailabilityStatus" => stock } ] }
       end
-      @client.found = [ ebay_summary("7", title).merge("itemId" => "v1|7|71", "itemGroupType" => "SELLER_DEFINED_VARIATIONS") ]
+      @client.found = [ ebay_summary("7", title).merge("itemId" => "v1|7|71", "itemGroupType" => "SELLER_DEFINED_VARIATIONS",
+                                                        "thumbnailImages" => [ { "imageUrl" => "https://i.ebayimg.com/whole-menu.jpg" } ]) ]
       @client.menu = [ choice.(71, "94 - April 1995"), choice.(72, "95 - May 1995"), choice.(73, "262 - Jan 2016", "OUT_OF_STOCK") ]
       sweep
       assert_equal [ [ "v1|7|71", %w[94], false ], [ "v1|7|72", %w[95], false ] ], held
       listing = @interzone.ebay_listings.find_by!(ebay_item_id: "v1|7|71")
-      assert_equal [ "https://www.ebay.co.uk/itm/7?var=71", "bookfinder_uk", 500 ], [ listing.link, listing.seller, listing.price ]
+      assert_equal [ "https://www.ebay.co.uk/itm/7?var=71", "bookfinder_uk", 500, "https://i.ebayimg.com/71.jpg" ],
+                   [ listing.link, listing.seller, listing.price, listing.image_url ]
 
       @client.menu = [ choice.(71, "94 - April 1995", "OUT_OF_STOCK"), choice.(72, "95 - May 1995") ]
       sweep
