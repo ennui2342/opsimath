@@ -43,15 +43,6 @@ class CoversControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a source that starts refusing us is said in Discord, once" do
-    url = "https://covers.openlibrary.org/b/id/1-L.jpg"
-    stub_request(:get, url).to_return(status: 403)
-    replacing(Rails, :cache, -> { @memory ||= ActiveSupport::Cache::MemoryStore.new }) do
-      events = capturing_notifications { 2.times { assert_nil HasCoverImage.fetch_image(url) } }
-      assert_equal "covers.openlibrary.org is refusing cover downloads", events.sole.title
-    end
-  end
-
   test "a cover not cached yet: the browser goes to the provider while it's fetched into the cache" do
     @url = "https://covers.openlibrary.org/b/id/707-L.jpg"
     assert_enqueued_with(job: CoverCacheFetchJob, args: [ @url ]) { get cover_url(u: @url) }

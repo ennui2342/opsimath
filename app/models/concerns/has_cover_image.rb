@@ -31,23 +31,11 @@ module HasCoverImage
   # ISFDB's image server trickled each cover out at ~3 KB/s.
   MAX_REDIRECTS = 3
 
-  REFUSALS = %w[401 403 429].freeze
-
   # A cover we hold: in the cache, or in ISFDB's image backups.
   def self.local(url) = cache_read(url) || Isfdb::ImageBackups.read(url)
 
   # An ISFDB cover we know of but don't have the picture for yet.
   def self.pending?(url) = Isfdb::ImageBackups.isfdb?(url) && local(url).nil?
-
-  # A source that starts refusing us says so on Discord, once a day: ISFDB
-  # did on 2026-12-24, and nothing noticed until Mark saw broken pictures.
-  def self.refused(host, code)
-    Rails.logger.warn("cover source #{host} refused us: HTTP #{code}")
-    return unless Rails.cache.write("cover-refused:#{host}", true, expires_in: 1.day, unless_exist: true)
-
-    Notifications.notify(Notifications::Event.new(kind: :covers, level: :warn, title: "#{host} is refusing cover downloads",
-                                                  fields: { "HTTP status" => code }))
-  end
 
   def self.fetch_image(url)
     return if url.blank?
@@ -59,6 +47,9 @@ module HasCoverImage
     return if Isfdb::ImageBackups.isfdb?(url)
 
     uri = URI.parse(url)
+    source = CoverSource.new(uri.host)
+    return if source.resting?
+
     response = nil
     # Open Library's cover ids answer with a redirect to archive.org.
     MAX_REDIRECTS.succ.times do
@@ -69,7 +60,7 @@ module HasCoverImage
 
       uri = uri + response["location"]
     end
-    refused(uri.host, response.code) if REFUSALS.include?(response.code)
+    source.answered(response.code)
     return unless response.is_a?(Net::HTTPSuccess)
 
     filename = File.basename(URI.parse(url).path).presence || "cover.jpg"
