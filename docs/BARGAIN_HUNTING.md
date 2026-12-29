@@ -526,12 +526,20 @@ them, one with 75. A book that isn't cheap in itself can be once it shares
 postage. Each opens to `/finds?seller=…`: their cheapest copy of each
 wanted cover, finds first, on the same card, which says what the cover
 usually goes for. It used to group only the finds, and few sellers had
-two. What counts as a find is unchanged.
+two.
+
+**Few for sale** (2026-12-29). A find used to need three listings of its
+cover, which kept 154 of the 308 covers for sale out of it. The minimum is
+gone: with two, the cheaper is a find at 43% of the other or less (60% of
+their median), which was 6 of them. A single copy (97) has nothing to be
+cheap against, so `/finds?show=few` lists every wanted cover with one or two
+for sale, cheapest first, for Mark to judge. They aren't announced on
+Discord unless they're finds.
 
 **Built 2026-10-25.** `Finds.all`: on a chosen cover, live, status
 `new`, and either at/under the target price, or the cover's *cheapest*
-listing at ≤ 60% of the median of that cover's live listings with at
-least 3 of them. One spread find per cover: on real data the first
+listing at ≤ 60% of the median of that cover's live listings
+(at least 3 of them, until 2026-12-29). One spread find per cover: on real data the first
 version listed several bulk-seller copies of one cover at £3.50–£4
 each — that's the cover's going rate, not several bargains. 44 finds
 became 16 (9 favourite-artist covers), e.g. *The Birthgrave*'s Peter

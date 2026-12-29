@@ -36,8 +36,21 @@ class FindsTest < ActiveSupport::TestCase
     assert_equal [ cheapest ], Finds.all.map(&:listing)
   end
 
-  test "too few listings of a cover to judge: no spread find" do
-    listing(100)
+  test "with two for sale, one well under the other is a find; one alone never is, but both covers are listed as few" do
+    cheap = listing(500)
+    listing(1500)
+    alone = listing(300, [ 4 ])
+
+    find = Finds.all.sole
+    assert_equal [ cheap, :spread, 1500 ], [ find.listing, find.reason, find.other ]
+    assert_equal [ alone, cheap ], Finds.few.map(&:listing)
+
+    listing(1400)
+    assert_equal [ alone ], Finds.few.map(&:listing)
+  end
+
+  test "with two for sale at much the same price, neither is a find" do
+    listing(800)
     listing(1500)
 
     assert_empty Finds.all

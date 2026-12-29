@@ -484,7 +484,7 @@
   // still want another) keeps the compact inline WISHLIST lozenge here in
   // the head, since it already gets real edition cards below.
   // One cover's price line: "usually £10.45 · 18 listings · cheapest £3.37".
-  // Under 3 listings there's no "usual" (Finds::MIN_LISTINGS) — just what
+  // Under 3 listings there's no "usual" (Finds::USUAL) — just what
   // they cost: "1 listing: £32.16", "2 listings: £8.57–£12.43".
   function coverPriceText(c) {
     if (!c.listing_count) return "no eBay listings right now";

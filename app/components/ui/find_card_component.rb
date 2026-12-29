@@ -25,12 +25,12 @@ module Ui
     def reason_line
       if find.reason == :target
         "At or under your #{price(find.want.target_price)} target"
+      elsif find.few?
+        find.count == 1 ? "The only copy of this cover for sale" : "One of two for sale, the other #{price(find.other.round)}"
       elsif find.reason
         "#{(find.ratio * 100).round}% of the #{price(find.median.round)} median across #{find.count} listings of this cover"
-      elsif find.count >= Finds::MIN_LISTINGS
-        "This cover usually goes for #{price(find.median.round)}, across #{find.count} listings"
       else
-        find.count == 1 ? "The only copy of this cover for sale" : "One of #{find.count} copies of this cover for sale"
+        "This cover usually goes for #{price(find.median.round)}, across #{find.count} listings"
       end
     end
 

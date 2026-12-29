@@ -13,15 +13,26 @@
 # bargains. A dismissed listing is never a find, but its price still
 # counts towards the cover's median and listing count — dismissing one
 # says "not that copy", not that the market changed; the cheapest copy
-# Mark hasn't dismissed can still be a find. Covers with too few listings can't be judged by spread;
-# they're still on the book page, and by seller. Favourite artists' covers sort first. Thresholds are
-# provisional until there's price history to set them from.
+# Mark hasn't dismissed can still be a find.
+#
+# However few there are (Mark, 2026-12-29: a minimum of three kept 154 of the
+# 308 covers for sale out of it). With two, that's one at 43% of the other or
+# less. One alone has nothing to be cheap against, so every cover with only
+# one or two copies is listed as well, find or not (`few`).
+#
+# Favourite artists' covers sort first. Thresholds are provisional until there's price history to set them from.
 class Finds
   SPREAD = 0.6
-  MIN_LISTINGS = 3
+  USUAL = 3 # listings, before their median is called what a cover usually goes for
 
   Find = Struct.new(:listing, :want, :cover, :median, :count, :reason, keyword_init: true) do
     def favourite? = cover.favourite
+
+    # Too few to say what's usual.
+    def few? = count < USUAL
+
+    # What the other goes for, of the only two.
+    def other = (2 * median - listing.total if count == 2)
 
     def ratio = median&.positive? ? listing.total.to_f / median : nil
   end
@@ -35,6 +46,10 @@ class Finds
       WishlistItemView.new(want, profile:).covers.select(&:chosen).flat_map { |cover| for_cover(want, cover) }
     end.sort_by { |f| [ { target: 0, spread: 1 }.fetch(f.reason, 2), f.favourite? ? 0 : 1, f.ratio || 0, f.listing.total ] }
   end
+
+  # The cheapest copy of each wanted cover with only one or two for sale,
+  # cheapest first.
+  def self.few(for_sale = self.for_sale) = cheapest_copies(for_sale.select(&:few?)).sort_by { |f| f.listing.total }
 
   # What each seller has of the books Mark wants, a find or not, to buy
   # together and save postage: their cheapest copy of each cover, for sellers
@@ -64,7 +79,7 @@ class Finds
     candidates.map do |listing|
       reason =
         if want.target_price then (:target if listing.total <= want.target_price)
-        elsif listing == cheapest && market.size >= MIN_LISTINGS && listing.total <= SPREAD * median then :spread
+        elsif listing == cheapest && listing.total <= SPREAD * median then :spread
         end
       Find.new(listing:, want:, cover:, median:, count: market.size, reason:)
     end

@@ -27,6 +27,14 @@ module Ui
       assert_selector "article#ebay_listing_#{@listing.id}"
     end
 
+    test "with one other for sale, or none, it says so rather than what's usual" do
+      render_inline(FindCardComponent.new(find: find(median: 1500, count: 2)))
+      assert_text "One of two for sale, the other £22.80"
+
+      render_inline(FindCardComponent.new(find: find(median: 720, count: 1, reason: nil)))
+      assert_text "The only copy of this cover for sale"
+    end
+
     test "a target-price find says so" do
       render_inline(FindCardComponent.new(find: find(reason: :target)))
 

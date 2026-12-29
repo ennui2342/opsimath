@@ -4,12 +4,15 @@
 class FindsController < ApplicationController
   # `by=seller`: the sellers with two or more books Mark wants, find or not,
   # to buy together and save postage; `seller=` is what one of them has.
+  # `show=few`: covers with only one or two for sale, too few to judge.
   def index
     for_sale = Finds.for_sale
     @finds = for_sale.select(&:reason)
     @magazines = Periodicals::Offers.with_bargains
     @by_seller = params[:by] == "seller"
     @seller_counts = @finds.filter_map { |f| f.listing.seller }.tally
+    @few = Finds.few(for_sale)
+    @show_few = params[:show] == "few"
     @sellers = Finds.by_seller(for_sale)
     return if params[:seller].blank?
 

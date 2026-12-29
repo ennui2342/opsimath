@@ -17,6 +17,9 @@ class FindsControllerTest < ActionDispatch::IntegrationTest
     get finds_path
     assert_match "No finds just now", response.body
 
+    get finds_path(show: "few")
+    assert_select "[data-few] article", 2
+
     get finds_path(by: "seller")
     assert_select "[data-seller] a[href=?]", finds_path(seller: "shelf & life"), /2 books you want, from £5\.00/
 
