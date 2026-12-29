@@ -7,7 +7,8 @@
 # provider as before — a 20s fetch would tie up one of the web server's
 # few threads. An ISFDB cover is never sent for: it comes from ISFDB's image
 # backups (Isfdb::ImageBackups), and until one has it the picture says
-# "Cover pending". Only known cover hosts: this isn't an open proxy.
+# "Cover pending". Beyond
+# what we hold, only known cover hosts: this isn't an open proxy.
 class CoversController < ApplicationController
   HOSTS = %w[www.isfdb.org isfdb.org covers.openlibrary.org m.media-amazon.com images-na.ssl-images-amazon.com images.amazon.com].freeze
 
@@ -28,11 +29,11 @@ class CoversController < ApplicationController
 
   def show
     url = params[:u].to_s
-    return head(:bad_request) unless self.class.proxied?(url)
-
-    if (hit = HasCoverImage.local(url))
+    if (hit = HasCoverImage.local(url)) # whatever the site: nothing's fetched
       expires_in 1.year, public: true
       send_data hit[:io].read, type: hit[:content_type], disposition: "inline", filename: hit[:filename]
+    elsif !self.class.proxied?(url)
+      head :bad_request
     elsif Isfdb::ImageBackups.isfdb?(url)
       expires_in 1.hour
       send_data PENDING, type: "image/svg+xml", disposition: "inline"

@@ -13,7 +13,7 @@
 # last Sunday in March they'd otherwise run an hour later, the 4:30 digest
 # inside the cluster's 05:10-05:55 maintenance window (node reboots — k8s
 # CLAUDE.md "Nightly schedule", tm 15f1e314). Everything finishes before
-# 05:10: the eBay sweep takes ~15 minutes, the cover warm-up ~9.
+# 05:10: the eBay sweep takes ~15 minutes.
 production:
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
@@ -25,10 +25,11 @@ production:
   #   class: GoodreadsSyncJob
   #   queue: default
   #   schedule: every hour at minute 42
+  # Covers linked on other websites, saved here: 45 minutes at most.
   cover_cache_warm:
     class: CoverCacheWarmJob
     queue: default
-    schedule: every day at 4:40am Europe/London
+    schedule: every day at 2:10am Europe/London
   # New ISFDB image backups: a look most nights; when there's a new set, a
   # few files a night until 4:45 at the latest (Isfdb::ImageBackupSync).
   isfdb_image_backups:

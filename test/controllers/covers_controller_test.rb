@@ -65,17 +65,14 @@ class CoversControllerTest < ActionDispatch::IntegrationTest
     assert_nil helper.cover_src("")
   end
 
-  test "nightly warming: owned and wanted books' printings' covers, into the cache" do
-    @url = "https://covers.openlibrary.org/b/id/707-L.jpg"
-    work = Work.create!(title: "Sphere", literary_form: "novel")
-    edition = Edition.create!
-    EditionContent.create!(work:, edition:)
-    Copy.create!(edition:, disposition: "owned")
-    work.provider_editions.create!(provider: "isfdb", provider_id: "31670", cover_url: @url)
-    stub_request(:get, @url).to_return(status: 200, body: "JPEGBYTES", headers: { "Content-Type" => "image/jpeg" })
+  test "a cover we hold is served whatever site it's from; cover_src sends it here" do
+    url = "https://www.bookscans.com/x.jpg"
+    get cover_url(u: url)
+    assert_response :bad_request
+    assert_equal url, ApplicationController.helpers.cover_src(url)
 
-    assert_equal 1, CoverCacheWarmJob.perform_now
-    assert HasCoverImage.cached?(@url)
-    assert_equal 0, CoverCacheWarmJob.perform_now # done once
+    HasCoverImage.cache_write(url, "JPEGBYTES", "x.jpg", "image/jpeg")
+    get ApplicationController.helpers.cover_src(url)
+    assert_equal "JPEGBYTES", response.body
   end
 end

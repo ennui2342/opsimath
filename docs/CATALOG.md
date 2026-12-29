@@ -933,9 +933,12 @@ only): a cover in the cache (HasCoverImage, storage/cover_cache on the
 volume web and worker share — the 2026-09-05 rebuild's cache, never
 switched on for the running app until now) is served from disk with a
 year's caching; a miss sends the browser to the provider as before while
-CoverCacheFetchJob fetches it in the background. CoverCacheWarmJob (04:40 UK time)
-fetches up to 300 a night, one at a time, of the covers of books Mark owns
-or wants — never in bulk.
+CoverCacheFetchJob fetches it in the background. CoverCacheWarmJob (02:10 UK time)
+saves every cover linked on another website, up to 1,000 a night, one at a
+time with a pause, books Mark owns or wants first (all of them since
+2026-12-29: opsimath should hold a complete copy, as those sites can shut us
+out). A picture that's gone (404) is tried again after 90 days. The morning
+digest job says in Discord when it hasn't run for 3 days.
 
 **ISFDB covers come from its image backups** (2026-12-28), never from its
 web server. ISFDB put Cloudflare's "are you human?" check in front of every
