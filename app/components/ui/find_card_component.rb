@@ -7,7 +7,8 @@ module Ui
   # undo), Not this cover (the cover leaves the book's chosen covers, and
   # every find on it goes) and Wrong printing.
   #
-  # Takes a Finds::Find.
+  # Takes a Finds::Find, or anything else for sale on a wanted cover (one
+  # with no `reason`), as on a seller's page.
   class FindCardComponent < ApplicationComponent
     include ListingLines
 
@@ -24,8 +25,12 @@ module Ui
     def reason_line
       if find.reason == :target
         "At or under your #{price(find.want.target_price)} target"
-      else
+      elsif find.reason
         "#{(find.ratio * 100).round}% of the #{price(find.median.round)} median across #{find.count} listings of this cover"
+      elsif find.count >= Finds::MIN_LISTINGS
+        "This cover usually goes for #{price(find.median.round)}, across #{find.count} listings"
+      else
+        find.count == 1 ? "The only copy of this cover for sale" : "One of #{find.count} copies of this cover for sale"
       end
     end
 

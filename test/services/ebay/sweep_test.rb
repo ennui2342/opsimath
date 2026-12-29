@@ -3,9 +3,11 @@ require "test_helper"
 module Ebay
   class SweepTest < ActiveSupport::TestCase
     class FakeClient
-      attr_reader :calls
+      attr_reader :calls, :opened
 
-      def initialize(by_query) = (@by_query = by_query; @calls = [])
+      def initialize(by_query, menus = {}) = (@by_query = by_query; @menus = menus; @calls = []; @opened = [])
+
+      def item_group(id) = (@opened << id) && @menus.fetch(id)
 
       def search(**params)
         @calls << params
@@ -82,6 +84,63 @@ module Ebay
       sweep(FakeClient.new({}))
 
       assert_not_nil ended.reload.ended_at
+    end
+
+    def choice(id, label, stock: "IN_STOCK", photo: id)
+      { "itemId" => "v1|7|#{id}", "title" => "Build your own bundle: SF", "price" => { "value" => "3.00", "currency" => "GBP" },
+        "itemWebUrl" => "https://www.ebay.co.uk/itm/7?var=#{id}&amdata=enc%3Axyz", "image" => { "imageUrl" => "https://i.ebayimg.com/#{photo}.jpg" },
+        "localizedAspects" => [ { "name" => "Title", "value" => label }, { "name" => "Language", "value" => "English" } ],
+        "estimatedAvailabilities" => [ { "estimatedAvailabilityStatus" => stock } ] }
+    end
+
+    def menu(title = "Build your own bundle: SF")
+      summary("v1|7|1", title, "itemGroupType" => "SELLER_DEFINED_VARIATIONS",
+                               "thumbnailImages" => [ { "imageUrl" => "https://i.ebayimg.com/whole-menu.jpg" } ])
+    end
+
+    test "a menu two books turn up on is opened once, and each book in stock is a listing with its own photo" do
+      wizard = create_want(title: "Wizard", author: "John Varley")
+      author_dead!(wizard, "2015")
+      add_printing(wizard, 9, binding: "pb", publish_date: "1981", publisher: "Orbit")
+      menus = { "7" => [ choice(1, "Michael Coney - Hello Summer, Goodbye"), choice(2, "John Varley - Wizard"), choice(3, "John Varley - Titan"),
+                         choice(4, "John Varley - Wizard (2)", stock: "OUT_OF_STOCK") ] }
+      found = { "Hello Summer, Goodbye Michael G. Coney" => [ menu ], "Wizard John Varley" => [ menu ] }
+
+      client = FakeClient.new(found, menus)
+      result = sweep(client)
+
+      assert_equal %w[7], client.opened
+      assert_equal [ 1, 2, 2 ], [ result.menus, result.seen, result.created ]
+      listing = wizard.work.ebay_listings.sole
+      assert_equal [ "v1|7|2", "menu", "https://i.ebayimg.com/2.jpg", "https://www.ebay.co.uk/itm/7?var=2", "bookfinder_uk", 570 ],
+                   [ listing.ebay_item_id, listing.found_by, listing.image_url, listing.link, listing.seller, listing.total ]
+      assert_equal "John Varley - Wizard: Build your own bundle: SF", listing.title
+
+      menus["7"] = [ choice(1, "Michael Coney - Hello Summer, Goodbye"), choice(2, "John Varley - Wizard", stock: "OUT_OF_STOCK") ]
+      sweep(FakeClient.new(found, menus))
+      assert_not_nil listing.reload.ended_at
+      assert_nil @item.work.ebay_listings.sole.ended_at
+    end
+
+    test "one photo for a whole menu is no book's; an audiobook menu isn't opened" do
+      found = ->(title) { { "Hello Summer, Goodbye Michael G. Coney" => [ menu(title) ] } }
+      menus = { "7" => [ choice(1, "Hello Summer, Goodbye", photo: "all"), choice(2, "Brontomek!", photo: "all") ] }
+
+      audio = FakeClient.new(found.("Michael Coney audiobooks CD"), menus)
+      sweep(audio)
+      assert_empty audio.opened
+
+      sweep(FakeClient.new(found.("Michael Coney: select titles"), menus))
+      assert_nil @item.work.ebay_listings.sole.image_url
+    end
+
+    test "a menu eBay won't open is counted, and what it had stays for sale" do
+      client = FakeClient.new({ "Hello Summer, Goodbye Michael G. Coney" => [ menu ] }, { "7" => [ choice(1, "Coney - Hello Summer, Goodbye"), choice(2, "Titan") ] })
+      sweep(client)
+      def client.item_group(_) = raise(Error, "500 from eBay")
+
+      assert_equal 1, sweep(client).failed
+      assert_nil @item.work.ebay_listings.sole.ended_at
     end
   end
 end

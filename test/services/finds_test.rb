@@ -88,4 +88,23 @@ class FindsTest < ActiveSupport::TestCase
     @item.update!(target_price: 500)
     assert_empty Finds.all # £9 is 45% of usual, but over a £5 target
   end
+
+  test "by seller: each one's cheapest copy of every cover wanted, find or not, when they have two books or more" do
+    other = create_want(title: "Volkhavaar", author: "Tanith Lee")
+    author_dead!(other, "2015")
+    add_printing(other, 12, binding: "pb", publish_date: "1981", publisher: "Hamlyn", cover_group: "12")
+    find = listing(500, seller: "shelf_life")
+    listing(900, seller: "shelf_life")
+    [ 1200, 1400, 1500 ].each { |p| listing(p, seller: "one_book_only") }
+    listing(100, seller: "shelf_life", status: "dismissed")
+    now = Time.current
+    plain = other.work.ebay_listings.create!(ebay_item_id: "v", title: "Volkhavaar", price: 700, shipping: 0, found_by: "menu", seller: "shelf_life",
+                                             matched_pub_ids: [ 12 ], identified_by: "cover", first_seen_at: now, last_seen_at: now)
+
+    sellers = Finds.by_seller
+
+    assert_equal %w[shelf_life], sellers.keys
+    assert_equal [ [ find, :spread ], [ plain, nil ] ], sellers["shelf_life"].map { |f| [ f.listing, f.reason ] }
+    assert_equal [ find ], Finds.all.map(&:listing)
+  end
 end

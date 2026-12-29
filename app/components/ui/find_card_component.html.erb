@@ -2,7 +2,7 @@
   <div class="flex gap-3">
     <div class="flex flex-none gap-1">
       <% if listing.image_url %>
-        <%= image_tag listing.image_url, alt: "eBay photo", loading: "lazy", class: "h-28 w-20 rounded object-cover" %>
+        <%= image_tag photo, alt: "eBay photo", loading: "lazy", class: "h-28 w-20 rounded object-cover" %>
       <% end %>
       <% if find.cover.cover_url %>
         <%= image_tag helpers.cover_src(find.cover.cover_url), alt: "Matched cover", loading: "lazy", class: "h-28 w-20 rounded object-contain bg-gray-50 dark:bg-gray-900" %>

@@ -14,7 +14,7 @@
 # counts towards the cover's median and listing count — dismissing one
 # says "not that copy", not that the market changed; the cheapest copy
 # Mark hasn't dismissed can still be a find. Covers with too few listings can't be judged by spread;
-# they're still on the book page. Favourite artists' covers sort first. Thresholds are
+# they're still on the book page, and by seller. Favourite artists' covers sort first. Thresholds are
 # provisional until there's price history to set them from.
 class Finds
   SPREAD = 0.6
@@ -26,23 +26,47 @@ class Finds
     def ratio = median&.positive? ? listing.total.to_f / median : nil
   end
 
-  def self.all(profile: CollectingProfile.current)
+  def self.all(...) = for_sale(...).select(&:reason)
+
+  # Everything for sale on a cover Mark wants, finds first: `reason` is nil
+  # for one that isn't a find.
+  def self.for_sale(profile: CollectingProfile.current)
     Want.includes(work: [ :provider_editions, :ebay_listings, { work_contributors: :contributor } ]).flat_map do |want|
       WishlistItemView.new(want, profile:).covers.select(&:chosen).flat_map { |cover| for_cover(want, cover) }
-    end.sort_by { |f| [ f.reason == :target ? 0 : 1, f.favourite? ? 0 : 1, f.ratio || 0, f.listing.total ] }
+    end.sort_by { |f| [ { target: 0, spread: 1 }.fetch(f.reason, 2), f.favourite? ? 0 : 1, f.ratio || 0, f.listing.total ] }
   end
+
+  # What each seller has of the books Mark wants, a find or not, to buy
+  # together and save postage: their cheapest copy of each cover, for sellers
+  # with two books or more, the most books first. -> { seller => [Find] }
+  def self.by_seller(for_sale = self.for_sale)
+    for_sale.select { |f| f.listing.seller }.group_by { |f| f.listing.seller }
+            .transform_values { |offers| cheapest_copies(offers) }
+            .select { |_, offers| books(offers) > 1 }
+            .sort_by { |seller, offers| [ -books(offers), -offers.count(&:reason), seller.downcase ] }.to_h
+  end
+
+  def self.books(offers) = offers.map(&:want).uniq.size
+
+  # One of each cover, in the order given; and once only for a copy whose
+  # photo fits two covers.
+  def self.cheapest_copies(offers)
+    cheapest = offers.group_by { |f| [ f.want.id, f.cover.id ] }.values.map { |same| same.min_by { |f| f.listing.total } }
+    offers.select { |f| cheapest.include?(f) }.uniq { |f| f.listing.id }
+  end
+  private_class_method :cheapest_copies
 
   def self.for_cover(want, cover)
     market = cover.priced.select(&:total)
     median = median(market.map(&:total))
     candidates = cover.listings.select(&:total)
     cheapest = candidates.min_by(&:total)
-    candidates.filter_map do |listing|
+    candidates.map do |listing|
       reason =
         if want.target_price then (:target if listing.total <= want.target_price)
         elsif listing == cheapest && market.size >= MIN_LISTINGS && listing.total <= SPREAD * median then :spread
         end
-      reason && Find.new(listing:, want:, cover:, median:, count: market.size, reason:)
+      Find.new(listing:, want:, cover:, median:, count: market.size, reason:)
     end
   end
 
