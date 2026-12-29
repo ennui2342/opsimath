@@ -30,6 +30,7 @@ module HasCoverImage
   # 2026-11-12, when it also backs the cover proxy (CoversController) —
   # ISFDB's image server trickled each cover out at ~3 KB/s.
   MAX_REDIRECTS = 3
+  GONE = %w[404 410].freeze
 
   # A cover we hold: in the cache, or in ISFDB's image backups.
   def self.local(url) = cache_read(url) || Isfdb::ImageBackups.read(url)
@@ -61,10 +62,14 @@ module HasCoverImage
       uri = uri + response["location"]
     end
     source.answered(response.code)
+    mark_gone(url) if GONE.include?(response.code)
     return unless response.is_a?(Net::HTTPSuccess)
 
-    filename = File.basename(URI.parse(url).path).presence || "cover.jpg"
+    # Not a page saying no with a 200: it'd be kept as the cover for good.
     content_type = response.content_type || "image/jpeg"
+    return if content_type.start_with?("text/")
+
+    filename = File.basename(URI.parse(url).path).presence || "cover.jpg"
     cache_write(url, response.body, filename, content_type)
     { io: StringIO.new(response.body), filename: filename, content_type: content_type }
   rescue StandardError => e
@@ -80,10 +85,29 @@ module HasCoverImage
 
   def self.cached?(url) = !!(cover_cache_dir && url.present? && cache_paths(url).all? { |path| File.exist?(path) })
 
+  def self.cache_key(url) = Digest::SHA1.hexdigest(url)
+
+  # A picture that isn't there any more, with the day it was asked for.
+  def self.mark_gone(url)
+    return unless cover_cache_dir
+
+    FileUtils.mkdir_p(cover_cache_dir)
+    File.write("#{cache_paths(url).first}.gone", Date.current.iso8601)
+  end
+
+  # The keys of the covers we hold, and of those found gone within `retry_after`.
+  def self.held_or_gone(retry_after)
+    return Set.new unless cover_cache_dir && Dir.exist?(cover_cache_dir)
+
+    names = Dir.children(cover_cache_dir).to_set
+    gone = names.grep(/\.gone\z/).select { |name| Date.iso8601(File.read(File.join(cover_cache_dir, name))) > retry_after.ago.to_date }
+    names.select { |name| names.include?("#{name}.json") }.to_set | gone.map { |name| name.delete_suffix(".gone") }
+  end
+
   # <dir>/<sha1(url)> holds the raw bytes, <sha1(url)>.json the
   # filename/content_type/url — everything cover_image.attach needs.
   def self.cache_paths(url)
-    base = File.join(cover_cache_dir, Digest::SHA1.hexdigest(url))
+    base = File.join(cover_cache_dir, cache_key(url))
     [ base, "#{base}.json" ]
   end
 
