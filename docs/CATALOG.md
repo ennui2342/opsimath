@@ -905,8 +905,12 @@ in it. The Goodreads code no longer makes series, and
 `GoodreadsSeriesRetirement` (`bin/rails series:retire_goodreads`: the plan,
 `APPLY=1` to do it) replaces the old ones: each goes and its books are filed
 in ISFDB's, whose numbers also replace Goodreads' where those lingered. A
-series with a book ISFDB files nowhere is Mark's to decide; one kept
-(`isfdb_series_id` blank) is his own. Lists (`docs/LISTS.md`) are not
+book ISFDB files nowhere ends up in no series (three, of 202 series: two crime
+novels and *Earl Aubec*). There's no series of Mark's own, and no editing
+one: that would need rules for when ISFDB adds or changes the same series,
+for little gain. ISFDB files translations under their originals and novellas
+under the text, not the book; isfdb-adapter (PR 25) gives both their series.
+Lists (`docs/LISTS.md`) are not
 series: a list is someone's opinion of a book. Another provider's series
 would be kept on its printings (`provider_editions.series_*`), and used
 only where ISFDB has none; there's no merging of names (*Mri Wars* is *The
@@ -1059,22 +1063,22 @@ never deleted with its book. Queued decisions close as moot.
 printings all name one ISFDB series) lists every book-length title ISFDB
 files there (isfdb-adapter `/series/:id/volumes`, cached a day; other
 languages' omnibuses left out) beside the catalogue's own members, in
-series order — Mark's numbering where he has one. A book he doesn't have
+series order. A book he doesn't have
 gets **Want it** (into the catalogue, the series and the wishlist) and
 **Add**. **Collect this series** is a `SeriesWant`, synced with the line
 wants at 02:30: every book he doesn't own or want becomes a want for the
 book (not a printing); "Not this one" sticks; stopping removes only its
 wants. The publisher page lists the publisher's lines, a way into them.
 
-Order (`SeriesOrder`, 2026-12-29): Mark's own if he's set one ("Change the
-order" on the page: `series.book_order`; a book that joins later falls in
-after the one it would otherwise follow). Otherwise ISFDB's: its numbers in
+Order (`SeriesOrder`, 2026-12-29): ISFDB's: its numbers in
 a single series, and in one made of others those one after another, where it
 numbers them (59% of them, some only partly). Where it numbers none
 (Vorkosigan, Dune, Foundation) by publication, and the page says so.
 ISFDB's numbers can't interleave the series inside one (*Gentleman Jole* is
-Cordelia's, and comes after most of Miles's); Mark's order can. Omnibuses
-and companions without a number go last, and collecting leaves them out.
+Cordelia's, and comes after most of Miles's). Omnibuses and companions
+without a number go last, and collecting leaves them out; so do single
+novellas and, in a series of novellas, collections of them. Two translations
+of one book are listed once.
 
 **Publishers' lines** (built 2026-11-08): each stored ISFDB printing
 keeps its line (`provider_editions.pub_series_id/_name/_num`); the book

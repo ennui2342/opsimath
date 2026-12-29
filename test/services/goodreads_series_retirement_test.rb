@@ -29,18 +29,14 @@ class GoodreadsSeriesRetirementTest < ActiveSupport::TestCase
     assert_equal 3, Series.count
   end
 
-  test "Goodreads' series go and their books are in ISFDB's; one with a book ISFDB files nowhere stays unless named" do
+  test "Goodreads' series go and their books are in ISFDB's; a book ISFDB files nowhere is in none" do
     # the old wishlist's table still points at one (Foreigner, 2026-12-29)
     Series.connection.exec_insert("INSERT INTO wishlist_items (title, series_id, created_at, updated_at) VALUES ('Barrayar', #{@saga.id}, now(), now())")
-    assert_equal [ 1, 2, 1 ], GoodreadsSeriesRetirement.new.run
+    assert_equal [ 2, 2, 1 ], GoodreadsSeriesRetirement.new.run
 
-    assert_not Series.exists?(@saga.id)
+    assert_empty Series.where(isfdb_series_id: nil)
     assert_equal [ [ "Cordelia Vorkosigan", 1 ] ], @shards.work_series.reload.map { |ws| [ ws.series.name, ws.position ] }
     assert_equal 2, @quiet.work_series.sole.position
-    assert Series.exists?(@alone.id)
-
-    GoodreadsSeriesRetirement.new.run(drop: [ @alone.id ])
-    assert_not Series.exists?(@alone.id)
     assert_empty @homeless.work_series.reload
   end
 end

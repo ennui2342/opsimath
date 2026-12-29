@@ -40,8 +40,6 @@ Rails.application.routes.draw do
       delete :collect, action: :stop
       post :exclude
       post :include
-      patch :order, action: :reorder
-      delete :order, action: :unorder
     end
   end
   # Reading lists — award shortlists and curated lists (docs/LISTS.md) —

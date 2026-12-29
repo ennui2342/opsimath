@@ -7,8 +7,8 @@
 # 3. Where it numbers none of them (Vorkosigan, Dune, Foundation: 41% of
 #    them), by publication, and the page says so.
 #
-# Omnibuses and companions ISFDB gives no number go last. Mark's own order, if
-# he's set one, beats all of it (`apply`).
+# Omnibuses and companions ISFDB gives no number go last. There's no order of
+# Mark's own: series are ISFDB's alone.
 class SeriesOrder
   LAST = "9999".freeze # undated, or ISFDB's 8888: announced, never published
 
@@ -24,20 +24,6 @@ class SeriesOrder
 
   # How the order came about: :isfdb or :publication.
   def basis = @by_publication ? :publication : :isfdb
-
-  # Entries in Mark's order (`keys`), one that has joined the series since
-  # falling in after the book it would otherwise follow.
-  def apply(keys)
-    return entries if keys.empty?
-
-    placed, joined = entries.partition { |e| keys.include?(e.key) }
-    placed = placed.sort_by { |e| keys.index(e.key) }
-    joined.each do |e|
-      before = entries[0...entries.index(e)].reverse.find { |b| placed.include?(b) }
-      placed.insert(before ? placed.index(before) + 1 : 0, e)
-    end
-    placed
-  end
 
   private
 

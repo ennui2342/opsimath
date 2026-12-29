@@ -9,22 +9,6 @@ class SeriesController < ApplicationController
   def show
     @volumes = SeriesVolumes.for(@series)
     @series_want = @series.series_want
-    @reorder = params[:reorder].present?
-  end
-
-  # Mark's own order: each book's place as he numbered them, 1.5 going
-  # between 1 and 2.
-  def reorder
-    entries = SeriesVolumes.for(@series).entries
-    places = params.permit(places: entries.map(&:key)).fetch(:places, {})
-    ordered = entries.each_with_index.sort_by { |e, i| [ Float(places[e.key], exception: false) || i + 1, i ] }.map { |e, _| e.key }
-    @series.update!(book_order: ordered) unless ordered == entries.map(&:key)
-    redirect_to series_path(@series), notice: "Order saved."
-  end
-
-  def unorder
-    @series.update!(book_order: [])
-    redirect_to series_path(@series), notice: "Back to the usual order."
   end
 
   def want_volume

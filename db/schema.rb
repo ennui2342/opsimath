@@ -598,7 +598,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_190000) do
     t.integer "isfdb_series_id"
     t.bigint "parent_id"
     t.decimal "parent_position"
-    t.string "book_order", default: [], null: false, array: true
     t.index ["isfdb_series_id"], name: "index_series_on_isfdb_series_id", unique: true
     t.index ["parent_id"], name: "index_series_on_parent_id"
   end

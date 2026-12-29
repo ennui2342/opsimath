@@ -3,10 +3,9 @@
 # were never linked to ISFDB's, so a book was listed in both, Shards of Honor
 # in "Vorkosigan Saga #1" and "Cordelia Vorkosigan #1".
 #
-# `plan` changes nothing and is what Mark checks first. A series with a book
-# ISFDB files in none is listed apart, and only goes when named in `drop`:
-# kept, it's his own. A Goodreads number left on a book in an ISFDB series
-# takes ISFDB's.
+# `plan` changes nothing and is what Mark checks first, the books ISFDB files
+# in no series set apart: theirs goes too, as series are ISFDB's alone. A
+# Goodreads number left on a book in an ISFDB series takes ISFDB's.
 class GoodreadsSeriesRetirement
   Row = Struct.new(:work, :position, :series_name, :series_num, keyword_init: true) do
     def homeless? = series_name.nil?
@@ -37,8 +36,8 @@ class GoodreadsSeriesRetirement
   end
 
   # -> [series gone, books filed, numbers corrected]
-  def run(drop: [])
-    going = plan.select { |e| e.clean? || drop.include?(e.series.id) }
+  def run
+    going = plan
     raise ArgumentError, "being collected: #{going.select { |e| e.series.series_want }.map { |e| e.series.name }.to_sentence}" if going.any? { |e| e.series.series_want }
 
     works = going.flat_map { |e| e.rows.map { |r| r.work.id } }.uniq

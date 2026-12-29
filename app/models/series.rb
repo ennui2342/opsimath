@@ -1,6 +1,6 @@
 # A story's series, as ISFDB has it: the only source of them since 2026-12-29
 # (docs/CATALOG.md, "Series from ISFDB"). One without an `isfdb_series_id` is
-# Mark's own. ISFDB files a book in one series, but a series can be part of a
+# left from the Goodreads import (GoodreadsSeriesRetirement). ISFDB files a book in one series, but a series can be part of a
 # bigger one (`parent`: Cordelia Vorkosigan, in Vorkosigan Universe), which
 # SeriesParents keeps.
 class Series < ApplicationRecord

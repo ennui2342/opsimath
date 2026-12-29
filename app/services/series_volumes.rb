@@ -9,15 +9,14 @@ class SeriesVolumes
   # `series_id`, `series_name`: the ISFDB series it's filed in itself, when
   # that's one inside this. `extra`: an omnibus or companion without a number.
   Entry = Struct.new(:title_id, :position, :title, :authors, :year, :cover_url, :work, :status,
-                     :released, :series_id, :series_name, :extra, keyword_init: true) do
-    # What Series#book_order remembers it by.
-    def key = title_id ? "title:#{title_id}" : "work:#{work.id}"
-  end
+                     :released, :series_id, :series_name, :extra, :main_id, keyword_init: true)
   # status: :owned | :wanted | :catalogued (in the catalogue, neither) | :missing (not in the catalogue)
 
-  EXTRAS = %w[OMNIBUS NONFICTION].freeze
+  # Types that, without a number, are the series' books again or about them.
+  # CHAPBOOK: one novella out of a collection (The Mountains of Mourning).
+  EXTRAS = %w[OMNIBUS NONFICTION CHAPBOOK].freeze
 
-  # `order`: :mine (Mark's), :isfdb or :publication.
+  # `order`: :isfdb or :publication.
   attr_reader :series, :entries, :isfdb_id, :complete, :order
 
   def self.for(series) = new(series).tap(&:load)
@@ -40,9 +39,14 @@ class SeriesVolumes
     # One entry per book: ISFDB can file two titles of the same book in a
     # series (Succession's two "The Risen Empire", 23644 and 1337737), and
     # the second would claim Mark's book again by title.
+    @novella_series = Array(volumes).select { |v| v["type"] == "CHAPBOOK" }.map { |v| v["series_id"] }.to_set
     from_isfdb = Array(volumes).filter_map { |v| from_volume(v) }
     from_isfdb = from_isfdb.sort_by.with_index { |e, i| [ works_by_title_id.key?(e.title_id.to_s) ? 0 : 1, i ] }
                            .uniq { |e| e.work ? "work:#{e.work.id}" : "title:#{e.title_id}" }
+    # Two translations of one are one book (The Tower of Swallows, The Tower
+    # of the Swallow): Mark's, else the first.
+    mine = from_isfdb.select(&:work).filter_map(&:main_id).to_set
+    from_isfdb = from_isfdb.reject { |e| e.work.nil? && mine.include?(e.main_id) }.uniq { |e| e.work || e.main_id.nil? ? e : e.main_id }
     known = from_isfdb.filter_map(&:work).to_set
     from_catalogue = members.reject { |ws| known.include?(ws.work) }.map do |ws|
       Entry.new(position: ws.position, title: ws.work.title, authors: ws.work.authors.map(&:name), work: ws.work,
@@ -56,8 +60,8 @@ class SeriesVolumes
       e.series_name = @tree.dig(e.series_id, "name") if e.series_id != @isfdb_id
     end
     ordering = SeriesOrder.new(all, root: @isfdb_id, tree: @tree)
-    @entries = ordering.apply(@series.book_order)
-    @order = @series.book_order.any? ? :mine : ordering.basis
+    @entries = ordering.entries
+    @order = ordering.basis
     self
   end
 
@@ -113,8 +117,15 @@ class SeriesVolumes
     by_title = ->(t) { @members_by_title[WorkMatcher.key(WorkMatcher.short(t.to_s.sub(/\s*\([^()]*\)\s*\z/, "")))]&.then { it.one? ? it.first : nil } }
     Entry.new(title_id:, position:, title: v["title"], authors: Array(v["authors"]), released: v["release_date"].to_s,
               year: v["release_date"].to_s[/\A\d{4}/]&.to_i, cover_url: v["cover_url"].to_s.split("|").first.presence,
-              series_id: v["series_id"] || @isfdb_id, extra: position.nil? && EXTRAS.include?(v["type"]),
+              series_id: v["series_id"] || @isfdb_id, main_id: v["main_title_id"], extra: position.nil? && extra?(v),
               work: works_by_title_id[title_id.to_s] || by_title.(v["title"]))
+  end
+
+  # Also an unnumbered collection in a series of novellas, or in one inside
+  # it, which gathers them (The Murderbot Diaries 1-2, in Murderbot
+  # Diaries Collections); elsewhere one is a book of its own (The Last Wish).
+  def extra?(v)
+    EXTRAS.include?(v["type"]) || (v["type"] == "COLLECTION" && [ v["series_id"], @tree.dig(v["series_id"], "parent_id") ].any? { |id| @novella_series.include?(id) })
   end
 
   def works_by_title_id
