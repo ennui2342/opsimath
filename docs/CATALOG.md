@@ -955,8 +955,14 @@ the database; added 2026-12-28 at Mark's request), taking the last modified
 where a part is there twice, else the file ids in config/isfdb_image_backups.yml. What's
 new is brought in over a few nights, a file at a time. When it fails the job
 fails; when no check has finished for 3 days, or ever, the morning digest job
-says so in Discord. A cover source that starts refusing us (401, 403, 429)
-is said there too, once a day.
+says so in Discord.
+
+The backups hold only the pictures ISFDB hosts. For about 40% of printings
+with a cover it links to another site instead (nearly all Amazon), and those
+are fetched from there. A site that refuses five in a row (401, 403, 429) is
+left alone for a month, or a day for 429, then tried again with one; Discord
+is told when that starts (`CoverSource`, 2026-12-29: Fantastic Fiction
+refuses all 20 it has).
 
 **A book's title is ISFDB's main title** (Mark, 2026-11-10): the title
 of first publication, as a book added from ISFDB gets — library practice's
