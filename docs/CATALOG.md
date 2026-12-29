@@ -897,6 +897,30 @@ Book of Confluence") with its books in that ISFDB series (books ISFDB
 files in none don't count). The digest reports filings as a count and a
 sample.
 
+**ISFDB the only source of series** (2026-12-29, Mark). 202 series had come
+from the Goodreads import and never been linked to ISFDB's, so *Shards of
+Honor* was in both "Vorkosigan Saga" and "Cordelia Vorkosigan", and the
+first, matching no one ISFDB series, listed only the three books Mark had
+in it. The Goodreads code no longer makes series, and
+`GoodreadsSeriesRetirement` (`bin/rails series:retire_goodreads`: the plan,
+`APPLY=1` to do it) replaces the old ones: each goes and its books are filed
+in ISFDB's, whose numbers also replace Goodreads' where those lingered. A
+series with a book ISFDB files nowhere is Mark's to decide; one kept
+(`isfdb_series_id` blank) is his own. Lists (`docs/LISTS.md`) are not
+series: a list is someone's opinion of a book. Another provider's series
+would be kept on its printings (`provider_editions.series_*`), and used
+only where ISFDB has none; there's no merging of names (*Mri Wars* is *The
+Faded Sun*, and plenty that look alike aren't).
+
+**Series in bigger ones** (2026-12-29). ISFDB files a book in one series,
+but a series can be inside another: Cordelia, Miles and Quaddies in
+Vorkosigan Universe. `SeriesParents` keeps `series.parent` (nightly, and
+for a book just added or wanted; isfdb-adapter `POST /series/parents`),
+adding the bigger one if it isn't here; no book is filed in it directly. The
+book page shows both, search finds by either, and the bigger one's page
+lists every book inside it (`/series/:id/volumes?nested=true`), each marked
+with its own series. A book wanted from there is filed in its own.
+
 **Cover proxy** (2026-11-12): ISFDB's image server trickles each cover
 out at ~3 KB/s per connection (19–27s each), so the edition picker took
 most of a minute. Every provider cover on a page now goes through
@@ -1041,6 +1065,16 @@ gets **Want it** (into the catalogue, the series and the wishlist) and
 wants at 02:30: every book he doesn't own or want becomes a want for the
 book (not a printing); "Not this one" sticks; stopping removes only its
 wants. The publisher page lists the publisher's lines, a way into them.
+
+Order (`SeriesOrder`, 2026-12-29): Mark's own if he's set one ("Change the
+order" on the page: `series.book_order`; a book that joins later falls in
+after the one it would otherwise follow). Otherwise ISFDB's: its numbers in
+a single series, and in one made of others those one after another, where it
+numbers them (59% of them, some only partly). Where it numbers none
+(Vorkosigan, Dune, Foundation) by publication, and the page says so.
+ISFDB's numbers can't interleave the series inside one (*Gentleman Jole* is
+Cordelia's, and comes after most of Miles's); Mark's order can. Omnibuses
+and companions without a number go last, and collecting leaves them out.
 
 **Publishers' lines** (built 2026-11-08): each stored ISFDB printing
 keeps its line (`provider_editions.pub_series_id/_name/_num`); the book

@@ -31,7 +31,7 @@ class WorksController < ApplicationController
     @query = params[:q].to_s.strip
     # Magazines have pages of their own; a search lists theirs above the books.
     @magazines = Periodicals::Search.run(@query) if @query.present? && !@filter
-    @works = Work.books.includes(:want, :series, :work_alternate_titles, { work_contributors: :contributor }, :readings,
+    @works = Work.books.includes(:want, { series: { parent: { parent: :parent } } }, :work_alternate_titles, { work_contributors: :contributor }, :readings,
                            editions: [ { copies: :sale_item }, :readings, :edition_identifiers, { cover_image_attachment: { blob: :variant_records } } ])
                  .order(:title).to_a
     @works = CatalogueSearch.filter(@works, @query) if @query.present?

@@ -38,10 +38,13 @@ class NightlyJobsTest < ActiveJob::TestCase
     stub_isfdb("/titles/1448", { id: 1448, title: "The Snow Queen", type: "NOVEL", main:, variants: [] })
     stub_request(:get, /openlibrary\.org/).to_return(status: 200, body: { docs: [], entries: [] }.to_json)
 
+    stub_isfdb("/series/parents", { series: [ { id: 448, name: "The Snow Queen Cycle", parent_id: 9, parent_position: nil }, { id: 9, name: "Vinge's Worlds", parent_id: nil, parent_position: nil } ] }, method: :post)
+
     summary = WorkKnownEditionsRefreshJob.perform_now
 
     assert_match(/isfdb: works=1 due=1 refreshed=1/, summary)
     assert_equal [ [ "The Snow Queen Cycle", 1 ] ], work.work_series.reload.map { |ws| [ ws.series.name, ws.position.to_i ] }
+    assert_equal "Vinge's Worlds", work.series.sole.parent.name
     assert_equal 1980, work.reload.original_publication_year
   end
 

@@ -51,7 +51,8 @@ module Ui
 
       helpers.safe_join(@work.work_series.map do |ws|
         helpers.safe_join([ helpers.link_to(ws.series.name, helpers.series_path(ws.series), class: "hover:underline"),
-                            (" ##{format('%g', ws.position)}" if ws.position) ].compact)
+                            (" ##{format('%g', ws.position)}" if ws.position),
+                            *ws.series.ancestors.map { |s| helpers.safe_join([ " in ", helpers.link_to(s.name, helpers.series_path(s), class: "hover:underline") ]) } ].compact)
       end, ", ")
     end
   end

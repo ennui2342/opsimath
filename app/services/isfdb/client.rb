@@ -46,16 +46,32 @@ module Isfdb
     # A long-lived title's list is big (The Lord of the Rings: ~240
     # printings) and the adapter assembles each one, so this call gets a
     # longer timeout than the single-edition lookups.
-    # A story series' book-length titles, in series order: [{ "external_id"
-    # (title id), "position" (0 = unnumbered), "title", "release_date",
-    # "cover_url", "language", "authors" }] — nil when there's no such series.
+    # A story series' book-length titles and those of every series inside it,
+    # in series order: [{ "external_id" (title id), "position" (0 =
+    # unnumbered), "title", "release_date", "cover_url", "language",
+    # "authors", "type" (NOVEL, OMNIBUS…), "series_id" (the one it's filed in
+    # itself) }] — nil when there's no such series. An adapter that can't nest
+    # yet gives the series alone, without the last two.
     def series_volumes(id)
-      response = get("/series/#{Integer(id)}/volumes", read_timeout: 60)
+      response = get("/series/#{Integer(id)}/volumes?nested=true", read_timeout: 60)
       return nil if response.is_a?(Net::HTTPNotFound)
 
       raise ServiceError, "isfdb-adapter returned #{response.code} for series #{id}" unless response.is_a?(Net::HTTPSuccess)
 
       JSON.parse(response.body)
+    end
+
+    # These series and every one they're inside: [{ "id", "name",
+    # "parent_id", "parent_position" }]. nil from an adapter without it.
+    def series_parents(ids)
+      uri = URI.join(@base_url, "/series/parents")
+      request = Net::HTTP::Post.new(uri, "Content-Type" => "application/json")
+      request.body = { ids: ids.map { |id| Integer(id) } }.to_json
+      response = Net::HTTP.start(uri.host, uri.port, open_timeout: 5, read_timeout: 60) { |http| http.request(request) }
+      return nil if response.is_a?(Net::HTTPNotFound) || response.is_a?(Net::HTTPMethodNotAllowed)
+      raise ServiceError, "isfdb-adapter returned #{response.code} for series parents" unless response.is_a?(Net::HTTPSuccess)
+
+      JSON.parse(response.body)["series"]
     end
 
     # Printings a US mass-market UPC add-on can identify (UpcLookup), both

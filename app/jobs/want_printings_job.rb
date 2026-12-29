@@ -12,5 +12,6 @@ class WantPrintingsJob < ApplicationJob
     KnownEditionsRefresh.refresh_work(want.work)
     WorkSeriesSync.run(Work.where(id: want.work_id))
     WishlistCoverGrouping.new.run(Want.where(id: want.id).includes(work: [ :provider_editions, { work_contributors: :contributor } ]))
+    SeriesParents.run(want.work.series)
   end
 end
