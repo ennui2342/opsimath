@@ -220,6 +220,22 @@ Junk filter (keep the probe's, then tune on real data): drop job lots,
 bundles and "set of"; require the author's surname and the title's first
 words in the listing title.
 
+**Menus** (2026-12-29). A "choose your own" listing sells many books
+under one title ("Build Your Own Bundle … Author: R-V", 235 of them), each
+with its own price, photo and stock; `itemGroupType` marks one in a search.
+eBay's search looks inside them, but the junk filter reads the listing's
+own title, so they were all but invisible: 38 turned up for the 403 books
+hunted, one holding 15 of them. `Ebay::Menu` opens each (one call, once a
+night, `MENUS` at most) and every entry in stock is matched against **every**
+hunted book, not just the one that found it (`Ebay::MenuName`: the whole
+title, and the author's surname in the entry or the menu's title; with no
+author named, the entry must be the title alone). Each is an `EbayListing`
+with `found_by: "menu"`, ended as soon as it sells out or leaves the menu.
+On those 38: 94 entries for 66 books, none by another author. Its photo is
+the entry's own, for the cover match; one photo shared by several entries
+is dropped as evidence. Audiobook menus aren't opened. The magazine search
+(`Ebay::PeriodicalSweep`) opens menus with the same code.
+
 ### 4. Identify the printing
 
 The listing's **photo** is the main evidence, not its ISBN. Older
@@ -444,6 +460,7 @@ Browse API default quota: 5,000 calls/day.
 | Pass | Calls |
 |---|---|
 | Daily keyword + Goodreads-ISBN search, 339 books | ~680 |
+| "Choose your own" menus opened | ~40 |
 | `getItem` for new, unidentified, price-plausible listings | tens/day steady state; the first sweep's backlog is drained over a few days, newest first |
 | Hourly ending-soon auction checks | a handful per run |
 | Weekly worldwide search for books with no UK hit | ~30 |
@@ -503,10 +520,26 @@ Three screens, all built from existing patterns (`docs/DESIGN_SYSTEM.md`):
 
 ### `/finds` — the action queue
 
+**By seller** (2026-12-29): every seller with two or more books Mark
+wants, bargain or not, the most books first (`Finds.by_seller`): 83 of
+them, one with 75. A book that isn't cheap in itself can be once it shares
+postage. Each opens to `/finds?seller=…`: their cheapest copy of each
+wanted cover, finds first, on the same card, which says what the cover
+usually goes for. It used to group only the finds, and few sellers had
+two.
+
+**Few for sale** (2026-12-29). A find used to need three listings of its
+cover, which kept 154 of the 308 covers for sale out of it. The minimum is
+gone: with two, the cheaper is a find at 43% of the other or less (60% of
+their median), which was 6 of them. A single copy (97) has nothing to be
+cheap against, so `/finds?show=few` lists every wanted cover with one or two
+for sale, cheapest first, for Mark to judge. They aren't announced on
+Discord unless they're finds.
+
 **Built 2026-10-25.** `Finds.all`: on a chosen cover, live, status
 `new`, and either at/under the target price, or the cover's *cheapest*
-listing at ≤ 60% of the median of that cover's live listings with at
-least 3 of them. One spread find per cover: on real data the first
+listing at ≤ 60% of the median of that cover's live listings
+(at least 3 of them, until 2026-12-29). One spread find per cover: on real data the first
 version listed several bulk-seller copies of one cover at £3.50–£4
 each — that's the cover's going rate, not several bargains. 44 finds
 became 16 (9 favourite-artist covers), e.g. *The Birthgrave*'s Peter
