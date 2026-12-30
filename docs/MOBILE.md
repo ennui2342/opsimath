@@ -147,7 +147,8 @@ comes back `wishlisted`. `ShopView` handles the matched case anyway
 WebP, pre-generated (eager `process`, plus a one-off backfill) so
 building the snapshot is a copy, never on-demand image processing:
 
-- Owned editions: `Edition.cover_image.variant(:thumb)`.
+- Owned editions: `Edition#cover_thumb` — the `:thumb` variant, or `:front`
+  (the right-hand side) when the cover is the whole jacket opened flat.
 - Wishlist entries: these carry only a bare `cover_url` string today, not
   an attachment. They get a thumbnail too — so `WishlistItem` needs a
   real `cover_image` attachment: download `cover_url` into Active Storage

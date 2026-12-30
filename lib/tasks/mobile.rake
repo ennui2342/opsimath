@@ -12,7 +12,7 @@ namespace :mobile do
     [ Edition, Want ].each do |model|
       model.joins(:cover_image_attachment).includes(cover_image_attachment: :blob).find_each do |record|
         seen += 1
-        variant = record.cover_image.variant(:thumb).processed
+        variant = record.cover_thumb.processed
         next if MobileThumb.exists?(blob_key: variant.key)
 
         MobileThumb.store(variant.key, variant.download)

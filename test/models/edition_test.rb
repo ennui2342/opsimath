@@ -12,6 +12,31 @@ class EditionTest < ActiveSupport::TestCase
     assert_equal "image/webp", processed.image.blob.content_type
   end
 
+  # A jacket opened flat: a black back, a white front.
+  test "a whole jacket's thumb is its front, the right-hand side; its book's page has it whole" do
+    require "vips"
+    jacket = Vips::Image.black(300, 456).join(Vips::Image.black(300, 456).invert, :horizontal).copy(interpretation: :b_w)
+    edition = Edition.create!
+    edition.cover_image.attach(io: StringIO.new(jacket.write_to_buffer(".png")), filename: "j.png", content_type: "image/png")
+    edition.cover_image.blob.analyze
+
+    front = Vips::Image.new_from_buffer(edition.cover_thumb.processed.download, "")
+    assert_equal [ 120, 180 ], [ front.width, front.height ]
+    assert_operator front.avg, :>, 220 # all but the spine is the front
+    whole = Vips::Image.new_from_buffer(edition.cover_whole.processed.download, "")
+    assert_operator whole.width, :>, whole.height
+  end
+
+  test "an ordinary cover's thumb is all of it" do
+    require "vips"
+    edition = Edition.create!
+    edition.cover_image.attach(io: StringIO.new(Vips::Image.black(300, 480).write_to_buffer(".png")), filename: "c.png", content_type: "image/png")
+    edition.cover_image.blob.analyze
+
+    assert_equal edition.cover_image.variant(:thumb).processed.key, edition.cover_thumb.processed.key
+    assert_equal edition.cover_image.variant(:thumb).processed.key, edition.cover_whole.processed.key
+  end
+
   test "backfill_isbn_pair! derives the missing half of the ISBN pair" do
     edition = Edition.create!
     edition.edition_identifiers.create!(id_type: "isbn10", value: "0441569595")

@@ -279,14 +279,14 @@ module Mobile
     # it's the `.download` in the fallback below that the cache exists to
     # avoid, not this.
     def variant_key(record)
-      record.cover_image.variant(:thumb).processed.key
+      record.cover_thumb.processed.key
     rescue StandardError => e
       Rails.logger.warn("mobile snapshot: variant key failed for #{record.class}##{record.id} — #{e.message}")
       nil
     end
 
     def download_and_cache(record, blob_key)
-      bytes = record.cover_image.variant(:thumb).processed.download
+      bytes = record.cover_thumb.processed.download
       MobileThumb.store(blob_key, bytes)
       bytes
     rescue StandardError => e
