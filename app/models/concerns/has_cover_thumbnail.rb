@@ -13,11 +13,11 @@ module HasCoverThumbnail
   # ISFDB's picture of a wraparound cover is the whole jacket opened flat,
   # back and front: tiny on a phone, and cut to its middle in a list. Where
   # space is short its front is shown, the right-hand side (Mark, 2026-12-30;
-  # 102 of 2,187 covers). By eye over all of those, right for every one but
-  # Armada's, which isn't a jacket.
+  # 102 of 2,187 covers). By eye over all of those, right for all but Armada's,
+  # which isn't a jacket, and is the reason for 1.21.
   FRONT_VARIANT = { resize_to_fill: [ 120, 180, { crop: :high } ], format: :webp, saver: { quality: 80 } }.freeze
   JACKET_VARIANT = { resize_to_limit: [ 480, 256 ], format: :webp, saver: { quality: 80 } }.freeze
-  JACKET_RATIO = 1.2 # width to height; a front is about 0.65
+  JACKET_RATIO = 1.21 # width to height; a front is about 0.65
 
   included do
     has_one_attached :cover_image do |attachable|
