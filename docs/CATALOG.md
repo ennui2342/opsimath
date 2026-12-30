@@ -784,17 +784,27 @@ person, and they stand in until a better source has one.
 
 - The thumbnail is 128px wide. A full-size one exists for about half (4 of 9
   tried); for the others Google sends a picture saying "image not available",
-  as a success. Recognise that and use the thumbnail.
+  as a success. Recognise that and use the thumbnail; never save it.
 - **A stand-in cover must be replaced** when a provider ranked above it gets
   one. It isn't today: `AnchoredRefresh#cover_plan` updates a cover only if
-  the anchor had one before. Seven editions keep an Open Library cover though
-  their ISFDB printing now has its own (*The Second Trip*).
+  the anchor had one before. Eleven editions keep an Open Library (7) or
+  Goodreads (4) cover though their ISFDB printing now has its own (*The
+  Second Trip*). A wanted book's saved cover is never replaced either.
+- **A book not out yet often has a publisher's holding picture**, and Google's
+  address for a cover stays the same when the picture changes, while the
+  cover cache keeps the first picture it got for good. So a Google cover of a
+  book not yet out is fetched again weekly, past the cache, until three months
+  after publication, and the new picture replaces the old wherever it was
+  saved. A holding picture can't be told from a design by looking, so none is
+  trusted before the book is out; an ISFDB cover replaces it whenever one comes.
 
 ### Changes for every provider, not just Google
 
-- **Wishlist books follow ISFDB's title and authors.** With no edition, a book
-  linked to ISFDB later keeps the title it was wanted under, which would leave
-  a placeholder there for good. Mark's own title still wins.
+- **Placeholder titles.** A wanted book already takes ISFDB's title overnight
+  (`TitleCleanup`), unless the two share no words, taken as a sign of a wrong
+  link. "New James S. A. Corey Novella #2" would be stuck on that, so a title
+  that came from Google follows Google's until ISFDB has the book, and
+  placeholders aren't offered for the wishlist.
 - **Books not out yet are asked about weekly**, as dates move; the wishlist
   shows the date.
 - **Stand-in covers are replaced**, as above; the seven are put right as part
@@ -806,6 +816,33 @@ The morning digest's list (`NewReleases`) takes Google's as well as ISFDB's,
 each book once whichever has it first. Google failing or refusing is an
 alert, and so is a check that hasn't run.
 
+### The nightly jobs (checked 2026-12-30)
+
+Read before building, as trouble here would only show later, in the data.
+**Only ISFDB, so unaffected:** eBay and bargain hunting, magazines, series,
+work links, main titles, author links, image backups. **Run for every
+provider, so Google joins them:** known editions, anchored refresh, cover
+cache, and the phone's data.
+
+| Job | What would go wrong | Safeguard | Step |
+|---|---|---|---|
+| Line, series and list wants (02:30) | A book added before ISFDB has it is **added a second time** once ISFDB does: `AddBook::Create.create_work` knows a book only by its ISFDB title, and these jobs run before the lookup that links it. Possible today for the 34 wanted books not on ISFDB | Look for a book not yet on ISFDB with that title and author first, and link it | 1 |
+| Known editions (02:40) | An empty answer deletes a book's stored editions. In October 2026 Google answered every search with nothing, as a success | An empty answer never deletes a linked book's editions | 1 |
+| " | One provider raising stops the rest of the job: links, series, titles, authors | Each provider on its own; the error still fails the job, at the end | 1 |
+| " | Google's ISBNs change the list every book is looked up by, so ISFDB and Open Library are asked about all 2,650 at once, or by a wrongly matched ISBN | Google's ISBNs aren't used to ask the others | 2 |
+| " | The first pass announces 2,650 books "found in Google" in the digest | Google's links and editions aren't announced | 2 |
+| " | More requests than the daily allowance | At most 200 books a night: a first pass takes two weeks | 2 |
+| Anchored refresh (03:30) | A gap is filled only when every provider agrees, so Google differing from Open Library would stop fills that work now | The highest-ranked provider that has it fills it | 1 |
+| " | Stand-in covers stay for good | Replaced, as above | 1 |
+| Cover cache (02:10) | Saves holding and "not available" pictures for good | As above | 2 |
+| Phone data (03:55) | Every known ISBN of a book counts as that book, so a wrongly matched one says Mark owns something he doesn't | Title and author must both match (`WorkMatcher`), and no ISBN another book already has | 2 |
+| New releases (04:20) | Known by ISFDB title, so a book is announced twice | Matched by title and author as well | 4 |
+
+**Time.** The lookups took 2.4 minutes on 2026-12-30, but their limits (15
+minutes for ISFDB, 30 for Open Library) already add up to 03:25, five minutes
+before the anchored refresh. Google gets a job of its own, not a third turn in
+that one.
+
 ### Considered
 
 - **Apple Books**: 7 of the 8 by title and better by author, but no print
@@ -815,7 +852,7 @@ alert, and so is a check that hasn't run.
 
 ### Build order
 
-1. Stand-in covers, and wishlist titles following ISFDB.
+1. The nightly jobs made safe for a third provider (step 1 in the table).
 2. The provider: client, search, a book's editions, saved covers.
 3. Forthcoming books first when searching an author; dates on the wishlist.
 4. The nightly author check, and its alerts.
