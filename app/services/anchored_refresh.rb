@@ -20,6 +20,8 @@
 #                    guessed formats — no better than what's there)
 #   :manual          Mark's own value — never touched
 #   :anchor_blank    the anchor has nothing — the edition's value stays
+# The cover too: one from another provider stood in until the trusted
+# anchor had its own, and is replaced by it (:replace).
 # Then, for fields still empty, other providers' records of the same
 # printing (a unique shared ISBN) can fill them (:secondary_fill).
 #
@@ -73,7 +75,7 @@ class AnchoredRefresh
     Edition.transaction do
       edition.edition_identifiers.find_or_create_by!(id_type: anchor.provider, value: anchor.provider_id) if plan.anchor_status == :by_isbn
       changed = writes.filter_map { |f| write(edition, f, f.action == :secondary_fill ? f.source : anchor.provider) }
-      remember(edition, anchor)
+      remember(edition, anchor, cover: cover_taken(plan, changed))
       PendingDecisionSweep.for_edition(edition.id)
       record_event(plan, changed) if changed.any?
       changed.any?
@@ -98,12 +100,20 @@ class AnchoredRefresh
   #
   # Merged, not replaced: an ISFDB record keeps isfdb-adapter's raw shape,
   # which other code re-reads (IsfdbEditionEnricher.reprocess).
-  def remember(edition, anchor)
+  def remember(edition, anchor, cover:)
     record = EnrichmentRecord.find_or_initialize_by(entity: edition, provider: anchor.provider)
     raw = record.raw_payload.presence || anchor.attributes.slice(*%w[provider_id isbn13 isbn10 title publisher binding publish_date language page_count cover_artist])
     record.update!(external_id: anchor.provider_id, fetched_at: Time.current,
-                   raw_payload: raw.merge("cover_url" => anchor.cover_url),
+                   raw_payload: raw.merge("cover_url" => cover),
                    fields: record.fields.merge(proposals(anchor).except(:cover_image).compact.transform_keys(&:to_s)))
+  end
+
+  # The anchor's cover as recorded: its URL, unless it was to be taken and
+  # couldn't be (not in ISFDB's backups yet) — then what was there before, or
+  # the next run would think the edition has it.
+  def cover_taken(plan, changed)
+    cover = plan.fields.find { |f| f.field == :cover_image }
+    WRITES.include?(cover.action) && changed.exclude?(:cover_image) ? cover.current : plan.anchor.cover_url
   end
 
   LABELS = { "isfdb" => "ISFDB", "openlibrary" => "Open Library" }.freeze
@@ -187,24 +197,32 @@ class AnchoredRefresh
 
   # The cover: fill when there's none; an update when the anchor's cover
   # image has changed since it was taken (its URL differs from the one on
-  # the provider's record of this edition).
+  # the provider's record of this edition); a replacement when it's another
+  # provider's and a trusted anchor has its own — a stand-in, from before
+  # ISFDB had one. By where the cover came from, not the recorded URL: that
+  # had been written without the cover being taken, and eleven editions kept
+  # a stand-in (The Second Trip, 2026-12-30).
   def cover_plan(edition, anchor, url)
+    source = edition.field_sources["cover_image"]
     taken = EnrichmentRecord.where(entity: edition, provider: anchor.provider).pick(:raw_payload)&.then { |r| r["cover_url"].to_s.split("|").first }
     action =
       if url.blank? then :same
       elsif !edition.cover_image.attached? then :fill
-      elsif edition.field_sources["cover_image"] == "manual" then :manual
+      elsif source == "manual" then :manual
+      elsif source.present? && source != anchor.provider && TRUSTED.include?(anchor.provider) then :replace
       elsif taken.present? && taken != url then :update
       else :same
       end
-    FieldPlan.new(field: :cover_image, action:, current: taken, proposed: url, source: edition.field_sources["cover_image"])
+    FieldPlan.new(field: :cover_image, action:, current: taken, proposed: url, source:)
   end
 
   # Fields still empty — the cover too, when neither the edition nor its
   # anchor has one — from other providers' records of the same printing
   # (same ISBN). Several such records (Open Library often has two for one
   # ISBN, only one with a cover: Contact, 2026-11-09) fill a field when
-  # every one that has it agrees.
+  # every one that has it agrees. Providers in ANCHOR_TYPES' order: the
+  # first that has the field settles it, so one ranked below it that
+  # differs can't stop a fill.
   def secondary_fills(edition, anchor, known, plans)
     still_empty = FIELDS.select { |f| edition.public_send(f).blank? && plans.find { |p| p.field == f }&.proposed.blank? }
     still_empty << :cover_image if !edition.cover_image.attached? && anchor.cover_url.blank? &&
@@ -214,10 +232,14 @@ class AnchoredRefresh
     others = known.select { |r| r.provider != anchor.provider && r.isbn == anchor.isbn }.map { |r| [ r, proposals(r) ] }
     still_empty.filter_map do |f|
       having = others.select { |_, values| values[f].present? }
+      best = having.map { |r, _| rank(r) }.min
+      having = having.select { |r, _| rank(r) == best }
       next unless having.map { |_, values| values[f] }.uniq.one?
 
       record, values = having.first
       FieldPlan.new(field: f, action: :secondary_fill, proposed: values[f], source: record.provider)
     end
   end
+
+  def rank(record) = ANCHOR_TYPES.index(record.provider) || ANCHOR_TYPES.size
 end

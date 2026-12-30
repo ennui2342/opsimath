@@ -80,6 +80,52 @@ class AnchoredRefreshTest < ActiveSupport::TestCase
     assert_nil plan.secondary.find { |f| f.field == :language } # they disagree: left
   end
 
+  test "the provider ranked first settles a gap: one below it that differs doesn't stop the fill" do
+    @edition.edition_identifiers.create!(id_type: "isfdb", value: "42")
+    @row.update!(language: nil)
+    @work.provider_editions.create!(provider: "another", provider_id: "x", isbn13: "9780340228654", language: "fre")
+    @work.provider_editions.create!(provider: "openlibrary", provider_id: "OL1M", isbn13: "9780340228654", language: "eng")
+
+    assert_equal [ [ :language, "eng", "openlibrary" ] ], plan.secondary.map { |f| [ f.field, f.proposed, f.source ] }
+  end
+
+  test "a stand-in cover from another provider is replaced once ISFDB has its own; Mark's never" do
+    stand_in_cover("openlibrary")
+    assert_equal :same, action(plan, :cover_image) # ISFDB has none
+
+    @row.update!(cover_url: "https://covers.test/42.png")
+    # Recorded as taken already, as it was for The Second Trip.
+    EnrichmentRecord.create!(entity: @edition, provider: "isfdb", external_id: "42", fetched_at: Time.current, raw_payload: { "cover_url" => "https://covers.test/42.png" }, fields: {})
+    assert_equal :replace, action(plan, :cover_image)
+
+    @edition.update!(field_sources: @edition.field_sources.merge("cover_image" => "manual"))
+    assert_equal :manual, action(plan, :cover_image)
+  end
+
+  test "apply: a stand-in cover stays until ISFDB's can be had, then goes" do
+    stand_in_cover("openlibrary")
+    @row.update!(cover_url: "https://covers.test/42.png")
+    before = @edition.cover_image.blob.checksum
+    stub_request(:get, "https://covers.test/42.png").to_return(status: 503)
+    AnchoredRefresh.apply(Edition.where(id: @edition.id))
+
+    assert_equal [ "openlibrary", before ], [ @edition.reload.field_sources["cover_image"], @edition.cover_image.blob.checksum ]
+    assert_nil EnrichmentRecord.find_by(entity: @edition, provider: "isfdb").raw_payload["cover_url"]
+
+    stub_request(:get, "https://covers.test/42.png").to_return(status: 200, body: File.binread(file_fixture("cover.png")), headers: { "Content-Type" => "image/png" })
+    AnchoredRefresh.apply(Edition.where(id: @edition.id))
+
+    assert_equal "isfdb", @edition.reload.field_sources["cover_image"]
+    assert_not_equal before, @edition.cover_image.blob.checksum
+    assert_equal :same, action(plan, :cover_image)
+  end
+
+  def stand_in_cover(source)
+    @edition.edition_identifiers.create!(id_type: "isfdb", value: "42")
+    @edition.cover_image.attach(io: StringIO.new("stand-in"), filename: "s.png", content_type: "image/png")
+    @edition.update!(field_sources: @edition.field_sources.merge("cover_image" => source))
+  end
+
   test "Open Library as the anchor fills gaps but doesn't overrule what's there" do
     @row.destroy
     ol = @work.provider_editions.create!(provider: "openlibrary", provider_id: "OL9M", isbn13: "9780340228654",

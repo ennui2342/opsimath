@@ -48,6 +48,19 @@ class NightlyJobsTest < ActiveJob::TestCase
     assert_equal 1980, work.reload.original_publication_year
   end
 
+  test "known editions: one provider failing doesn't stop what follows, but still fails the job" do
+    work = book("Shadrach In The Furnace", isfdb_title: "7")
+    work.update_columns(isfdb_main_title: "Shadrach in the Furnace", isfdb_titles_checked_at: Time.current)
+    broken = [ KnownEditionsRefresh::Result.new(provider: "openlibrary", error: IOError.new("down")) ]
+    run_all = KnownEditionsRefresh.method(:run_all)
+    KnownEditionsRefresh.define_singleton_method(:run_all) { broken }
+
+    assert_raises(IOError) { WorkKnownEditionsRefreshJob.new.perform }
+    assert_equal "Shadrach in the Furnace", work.reload.title
+  ensure
+    KnownEditionsRefresh.define_singleton_method(:run_all, run_all)
+  end
+
   test "wishlist refresh: a wanted book's author looked up and its covers grouped" do
     want = create_want(title: "The Birthgrave", author: "Tanith Lee")
     add_printing(want, 7, title: "The Birthgrave", publish_date: "1975")
