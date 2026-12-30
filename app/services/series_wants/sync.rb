@@ -30,7 +30,7 @@ module SeriesWants
       work = entry.work || AddBook::Create.create_work("title" => entry.title, "authors" => entry.authors,
                                                        "provider_works" => [ { "provider" => "isfdb", "id" => entry.title_id.to_s } ])
       WorkSeries.find_or_create_by!(work:, series: own_series(series, entry)) { |ws| ws.position = entry.position }
-      return false if work.want
+      return false if work.want || (series_want && work.statuses.include?(:owned)) # owned, and only now known to be this one
 
       want = work.create_want!(series_want:)
       WantPrintingsJob.perform_later(want.id)

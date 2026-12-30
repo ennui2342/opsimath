@@ -74,6 +74,19 @@ class KnownEditionsRefreshTest < ActiveSupport::TestCase
     assert_equal "Tor", kept.reload.publisher
   end
 
+  test "a sudden empty answer deletes nothing, and the book is asked again; one never linked is cleared" do
+    kept = @work.provider_editions.create!(provider: "isfdb", provider_id: "1", publisher: "Tor")
+    link = @work.work_identifiers.create!(id_type: "fake_work", value: "1911")
+
+    refresh(FakeProvider.new)
+    assert_equal [ kept ], @work.provider_editions.reload.to_a
+    assert_not ProviderEditionRefresh.exists?(work: @work)
+
+    link.destroy!
+    refresh(FakeProvider.new)
+    assert_empty @work.provider_editions.reload
+  end
+
   test "skips a work fetched recently with unchanged ISBNs; re-asks when its ISBNs change" do
     ProviderEditionRefresh.create!(work: @work, provider: "isfdb", refreshed_at: 1.day.ago, queried_isbns: [ "9780765304674" ])
     @work.provider_editions.create!(provider: "isfdb", provider_id: "1") # found something: no title-fallback retry

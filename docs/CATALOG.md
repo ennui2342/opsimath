@@ -591,6 +591,20 @@ above — fills, and quiet updates of fields the primary supplied — instead
 of today's one-shot `IsfdbEditionEnricher` (ISBN-only, ISFDB-only, run
 once per edition and never again).
 
+**A cover from another provider is a stand-in** (2026-12-30): once the ISFDB
+printing has its own, that replaces it, unless Mark chose the cover. Eleven
+editions had kept an Open Library or Goodreads cover. A gap is filled by the
+highest-ranked provider that has the field, so another differing from it
+doesn't stop the fill.
+
+**Never deleted on an empty answer** (2026-12-30): a provider that suddenly has
+nothing for a book it's linked to is taken to be at fault; the book's stored
+editions stay, and it's asked again.
+
+**Never added twice** (2026-12-30): a book wanted before ISFDB lists it (added
+from Open Library) is linked when a series, line or list being collected first
+meets its ISFDB title, matched by full title and author.
+
 ### Authority stays shared
 
 The publisher authority file is already provider-neutral: one preferred

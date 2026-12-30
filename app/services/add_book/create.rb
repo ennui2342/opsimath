@@ -65,11 +65,18 @@ module AddBook
 
     # A book already linked to the found work's ISFDB title is that book —
     # never a second one (collecting a line listing a book twice, 2026-11-09,
-    # made The Mind of Mr. Soames twice).
+    # made The Mind of Mr. Soames twice). Nor for one that isn't on ISFDB yet,
+    # wanted from another provider before it was out: collecting its series
+    # would add it again the night ISFDB lists it, before the lookup that
+    # links it has run. That book is it, and is linked here.
     def self.create_work(found)
       isfdb = Array(found["provider_works"]).select { |pw| pw["provider"] == "isfdb" }.map { |pw| pw["id"].to_s }
       existing = Work.joins(:work_identifiers).where(work_identifiers: { id_type: "isfdb_title", value: isfdb }).order(:id).first if isfdb.any?
       return existing if existing
+      if isfdb.any? && (existing = not_on_isfdb_yet(found, isfdb))
+        isfdb.each { |id| existing.work_identifiers.create!(id_type: "isfdb_title", value: id, source: "add_book") }
+        return existing
+      end
 
       work = Work.create!(title: found.fetch("title"), literary_form: "novel",
                           original_publication_year: found["first_year"], field_sources: { "title" => primary_provider(found) })
@@ -83,6 +90,23 @@ module AddBook
       end
       work
     end
+
+    # The one book with no ISFDB title that has this title (in full: a
+    # subtitle can be another book) and an author of this surname. Not one
+    # Mark has said isn't this ISFDB title.
+    def self.not_on_isfdb_yet(found, isfdb_ids)
+      title = title_key(found.fetch("title"))
+      surnames = Array(found["authors"]).filter_map { |name| WorkMatcher.surname(name) }
+      return if title.blank? || surnames.empty?
+
+      linked = WorkIdentifier.where(id_type: "isfdb_title").or(WorkIdentifier.where(id_type: "isfdb_title_rejected", value: isfdb_ids))
+      same = Work.books.where.not(id: linked.select(:work_id)).includes(work_contributors: :contributor).select do |w|
+        title_key(w.title) == title && w.authors.any? { |a| surnames.include?(WorkMatcher.surname(a.name)) }
+      end
+      same.first if same.one?
+    end
+
+    def self.title_key(title) = WorkMatcher.key(WorkMatcher.plain(title))
 
     def self.build_edition(work, card)
       edition = Edition.create!

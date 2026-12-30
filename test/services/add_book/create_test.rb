@@ -25,6 +25,23 @@ module AddBook
       assert_empty work.editions
     end
 
+    test "a book not on ISFDB yet is linked when ISFDB has it, never made twice" do
+      early = Create.create_work(@found.merge("title" => "Crossfire", "provider_works" => [ { "provider" => "openlibrary", "id" => "OL1W" } ]))
+
+      assert_equal early, Create.create_work(@found)
+      assert_equal "1911", early.work_identifiers.find_by(id_type: "isfdb_title").value
+      assert_equal 1, Work.where(title: "Crossfire").count
+    end
+
+    test "a different book is made: another author, a subtitle, or one Mark said isn't this ISFDB title" do
+      other = ->(over) { Create.create_work(@found.merge({ "provider_works" => [] }, over)) }
+      theirs = [ other.("authors" => [ "Someone Else" ]), other.("title" => "Crossfire: Book Two") ]
+      rejected = other.({})
+      rejected.work_identifiers.create!(id_type: "isfdb_title_rejected", value: "1911")
+
+      assert_not_includes theirs + [ rejected ], Create.create_work(@found)
+    end
+
     test "edition: filled from the card's ISFDB record; Open Library kept beside, filling only the gaps" do
       work, edition = Create.edition(work: nil, found: @found, card: @card)
 

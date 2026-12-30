@@ -23,6 +23,9 @@ class WorkKnownEditionsRefreshJob < ApplicationJob
     Rails.logger.info("titles from ISFDB: #{TitleCleanup.apply} books retitled; #{TitleCleanup.close_questions} old questions closed")
     Rails.logger.info("authors linked to ISFDB through their books: #{AuthorLinks.run}")
     Rails.logger.info("series within bigger ones: #{SeriesParents.run} changed")
+    failed = results.find(&:error)
+    raise failed.error if failed # only now, so the steps above ran: the job still fails, and alerts
+
     results.join("; ")
   end
 end

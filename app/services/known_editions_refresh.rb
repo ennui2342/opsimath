@@ -43,13 +43,21 @@ class KnownEditionsRefresh
                        pub_series_id pub_series_name pub_series_num series_id series_name series_num
                        author_names author_ids provider_work_id updated_at].freeze
 
-  Result = Struct.new(:provider, :works, :due, :refreshed, :truncated, keyword_init: true) do
-    def to_s = "#{provider}: works=#{works} due=#{due} refreshed=#{refreshed}#{' TRUNCATED' if truncated}"
+  Result = Struct.new(:provider, :works, :due, :refreshed, :truncated, :error, keyword_init: true) do
+    def to_s = error ? "#{provider}: FAILED #{error.class}: #{error.message}" : "#{provider}: works=#{works} due=#{due} refreshed=#{refreshed}#{' TRUNCATED' if truncated}"
   end
 
   def self.run(provider:, **) = new(provider:, **).run
 
-  def self.run_all = Providers.with(:known_editions).map { |provider| run(provider:) }
+  # Each provider on its own: one failing doesn't stop the others, or what
+  # the caller does next. Its result carries the error, for the caller to raise.
+  def self.run_all
+    Providers.with(:known_editions).map do |provider|
+      run(provider:)
+    rescue StandardError => e
+      Result.new(provider: provider.name, error: e)
+    end
+  end
 
   # One work, now, from every provider, due or not — a book just wanted, so
   # its bargain-hunting page isn't empty until the night.
@@ -172,6 +180,8 @@ class KnownEditionsRefresh
     had_ids = work.provider_editions.where(provider: @provider.name).pluck(:provider_id)
     had_links = work.work_identifiers.where(id_type: @id_type).pluck(:value)
     rejected = work.work_identifiers.where(id_type: "#{@id_type}_rejected").pluck(:value)
+    return if suddenly_empty?(work, rows, had_ids, had_links - rejected)
+
     ProviderEdition.transaction do
       if rows.any?
         ProviderEdition.upsert_all(rows, unique_by: [ :work_id, :provider, :provider_id ],
@@ -185,6 +195,17 @@ class KnownEditionsRefresh
     # "Found": the work's first link to the provider — not another title
     # added to one it had (Mark, 2026-11-15: 17 of 18 "found in ISFDB" were).
     record_events(work, had_links.empty? ? links - rejected : [], had_ids.empty? ? [] : rows.reject { |r| had_ids.include?(r[:provider_id]) })
+  end
+
+  # Nothing, for a book linked to the provider whose editions it gave before:
+  # its fault, not news. Google Books answered every search with nothing, as
+  # a success, in October 2026, which would have deleted them all. They stay,
+  # and the book stays due.
+  def suddenly_empty?(work, rows, had_ids, links)
+    return false if rows.any? || had_ids.empty? || links.empty?
+
+    Rails.logger.warn("known editions refresh (#{@provider.name}): nothing for work ##{work.id}, which had #{had_ids.size}; kept")
+    true
   end
 
   # The work's links to the provider, now its printings are stored. ISFDB:

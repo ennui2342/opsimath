@@ -54,6 +54,20 @@ class SeriesControllerTest < ActionDispatch::IntegrationTest
     assert_nil WorkIdentifier.find_by(id_type: "isfdb_title", value: "1180")&.work&.want
   end
 
+  test "collecting: a book had before ISFDB listed it is linked, not added again — and not wanted if owned" do
+    snow, worlds = [ "The Snow Queen", "World's End" ].map do |title|
+      Work.create!(title:, literary_form: "novel").tap { |w| w.work_contributors.create!(contributor: Contributor.for_name!("Joan D. Vinge"), role: "author") }
+    end
+    edition = Edition.create!
+    EditionContent.create!(work: snow, edition:)
+    Copy.create!(edition:, disposition: "owned")
+
+    assert_equal 1, SeriesWants::Sync.run(SeriesWant.create!(series: @series))
+    assert_equal [ snow, worlds ], Work.where(title: [ "The Snow Queen", "World's End" ]).order(:id).to_a
+    assert_equal %w[1180 793], [ snow, worlds ].map { |w| w.work_identifiers.sole.value }
+    assert_equal [ nil, true ], [ snow.reload.want, worlds.reload.want.present? ]
+  end
+
   test "a series not yet matched to ISFDB shows the catalogue's books" do
     @series.update!(isfdb_series_id: nil)
 
