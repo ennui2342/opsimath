@@ -785,30 +785,35 @@ person, and they stand in until a better source has one.
 - The thumbnail is 128px wide. A full-size one exists for about half (4 of 9
   tried); for the others Google sends a picture saying "image not available",
   as a success. Recognise that and use the thumbnail; never save it.
-- **A stand-in cover must be replaced** when a provider ranked above it gets
-  one. It isn't today: `AnchoredRefresh#cover_plan` updates a cover only if
-  the anchor had one before. Eleven editions keep an Open Library (7) or
-  Goodreads (4) cover though their ISFDB printing now has its own (*The
-  Second Trip*). A wanted book's saved cover is never replaced either.
-- **A book not out yet often has a publisher's holding picture**, and Google's
-  address for a cover stays the same when the picture changes, while the
-  cover cache keeps the first picture it got for good. So a Google cover of a
-  book not yet out is fetched again weekly, past the cache, until three months
-  after publication, and the new picture replaces the old wherever it was
-  saved. A holding picture can't be told from a design by looking, so none is
-  trusted before the book is out; an ISFDB cover replaces it whenever one comes.
 
-### Changes for every provider, not just Google
+### Rules for every provider
+
+Mark, 2026-12-30: keep providers general. Nothing below names one; what's
+particular to Google is only how it's asked and which pictures it sends to say
+it has none, both inside `Providers::GoogleBooks`.
+
+- **Covers of books not out yet are fetched again weekly**, whichever provider
+  they came from, until three months after publication. They're often a
+  publisher's holding picture, which can't be told from a design by looking,
+  and its address may not change when the picture does, while the cover cache
+  keeps the first one for good. The new picture replaces the old wherever it
+  was saved, a wanted book's too. Never one Mark chose.
+- **A stand-in cover is replaced** once a provider ranked above has one (step
+  1, live), even by a whole jacket opened flat: lists show its front.
 
 - **Placeholder titles.** A wanted book already takes ISFDB's title overnight
   (`TitleCleanup`), unless the two share no words, taken as a sign of a wrong
-  link. "New James S. A. Corey Novella #2" would be stuck on that, so a title
-  that came from Google follows Google's until ISFDB has the book, and
+  link. "New James S. A. Corey Novella #2" would be stuck on that, so until
+  ISFDB has the book its title follows the provider it came from, and
   placeholders aren't offered for the wishlist.
 - **Books not out yet are asked about weekly**, as dates move; the wishlist
   shows the date.
-- **Stand-in covers are replaced**, as above; the seven are put right as part
-  of the change.
+- **A provider's first pass is silent**: "found in" and "new editions" are
+  announced only for a provider that has already been through the catalogue.
+- **A nightly limit on books asked**, a setting of each provider beside its
+  time limit.
+- **An ISBN is passed from one provider to the others only for a book they
+  haven't found.** One they know is asked for by their own id.
 
 ### New books by your authors
 
@@ -829,19 +834,19 @@ cache, and the phone's data.
 | Line, series and list wants (02:30) | A book added before ISFDB has it is **added a second time** once ISFDB does: `AddBook::Create.create_work` knows a book only by its ISFDB title, and these jobs run before the lookup that links it. Possible today for the 34 wanted books not on ISFDB | Look for a book not yet on ISFDB with that title and author first, and link it | 1 |
 | Known editions (02:40) | An empty answer deletes a book's stored editions. In October 2026 Google answered every search with nothing, as a success | An empty answer never deletes a linked book's editions | 1 |
 | " | One provider raising stops the rest of the job: links, series, titles, authors | Each provider on its own; the error still fails the job, at the end | 1 |
-| " | Google's ISBNs change the list every book is looked up by, so ISFDB and Open Library are asked about all 2,650 at once, or by a wrongly matched ISBN | Google's ISBNs aren't used to ask the others | 2 |
-| " | The first pass announces 2,650 books "found in Google" in the digest | Google's links and editions aren't announced | 2 |
-| " | More requests than the daily allowance | At most 200 books a night: a first pass takes two weeks | 2 |
+| " | Google's ISBNs change the list every book is looked up by, so ISFDB and Open Library are asked about all 2,650 at once, or by a wrongly matched ISBN | ISBNs are passed on only for a book the other hasn't found | 2 |
+| " | The first pass announces 2,650 books "found in Google" in the digest | A provider's first pass is silent | 2 |
+| " | More requests than the daily allowance | A nightly limit for each provider (200 for Google: a first pass takes two weeks) | 2 |
 | Anchored refresh (03:30) | A gap is filled only when every provider agrees, so Google differing from Open Library would stop fills that work now | The highest-ranked provider that has it fills it | 1 |
 | " | Stand-in covers stay for good | Replaced, as above | 1 |
-| Cover cache (02:10) | Saves holding and "not available" pictures for good | As above | 2 |
+| Cover cache (02:10) | Saves holding and "not available" pictures for good | Covers of books not out yet fetched again weekly; the provider says which pictures mean none | 2 |
 | Phone data (03:55) | Every known ISBN of a book counts as that book, so a wrongly matched one says Mark owns something he doesn't | Title and author must both match (`WorkMatcher`), and no ISBN another book already has | 2 |
 | New releases (04:20) | Known by ISFDB title, so a book is announced twice | Matched by title and author as well | 4 |
 
 **Time.** The lookups took 2.4 minutes on 2026-12-30, but their limits (15
 minutes for ISFDB, 30 for Open Library) already add up to 03:25, five minutes
-before the anchored refresh. Google gets a job of its own, not a third turn in
-that one.
+before the anchored refresh. A third turn won't fit, so the providers are asked
+at the same time, each within its limit, and what follows runs once they're done.
 
 ### Considered
 
