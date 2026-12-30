@@ -7,7 +7,7 @@
 # 3. Where it numbers none of them (Vorkosigan, Dune, Foundation: 41% of
 #    them), by publication, and the page says so.
 #
-# Omnibuses and companions ISFDB gives no number go last. There's no order of
+# What isn't the series itself (omnibuses, companions, tie-ins) goes last. There's no order of
 # Mark's own: series are ISFDB's alone.
 class SeriesOrder
   LAST = "9999".freeze # undated, or ISFDB's 8888: announced, never published
