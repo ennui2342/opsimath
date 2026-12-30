@@ -20,6 +20,7 @@ changing an area, and update it in the same change:
 | `MAGAZINES.md` | Magazines, their issues and gaps (being built) |
 | `INTEGRATIONS.md` | Goodreads (historical — its RSS is gone; opsimath is now the catalogue) |
 | `STAGING.md` | The UAT stack |
+| `AUDITS.md` | The monthly audit: which area is next, and how |
 | `PHILOSOPHY.md` | Why things are the way they are |
 
 ## Working in it
@@ -46,6 +47,19 @@ Tests use WebMock: real HTTP is disabled, so stub ISFDB
 change before pushing, especially markup: render it at phone width
 (390px) as well as desktop. Sign in with a
 throwaway user (`uat-claude@example.test`) and delete it afterwards.
+
+**Before a change that adds a provider, a job, or a new kind of data, ask
+what it does to everything around it**, and tell Mark before building:
+
+- Which nightly jobs (`config/recurring.yml`) and services will pick it up
+  without being told? List them from the code, not from memory.
+- What runs before and after it, and does the order still work?
+- What if it answers with nothing, or fails half way?
+- What do the rules already in place do to it, and it to them? Count what
+  would change in production (a dry run, reading only).
+
+Mark asked this of a third provider (2026-12-30), and it found five faults
+already live. State rules for every provider, never for one.
 
 ## Shipping
 
