@@ -44,6 +44,8 @@ x-app: &app
     # cluster-internal service port (8080) — a real bug in the first
     # version of this line, caught by actually testing connectivity.
     ISFDB_ADAPTER_URL: http://isfdb-adapter.k8s.ecafe.org
+    # From .env; without it Google Books is left out (Providers.all).
+    GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
     # The cover-compare sidecar below — local-only for now (not deployed
     # to k8s the way isfdb-adapter is), reached by its Compose service
     # name on the internal Docker network, not the host-published port.

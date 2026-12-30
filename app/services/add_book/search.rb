@@ -37,7 +37,7 @@ module AddBook
       end
     end
 
-    WORK_ID_TYPES = { "isfdb" => "isfdb_title", "openlibrary" => "openlibrary_work" }.freeze
+    WORK_ID_TYPES = Providers.work_id_types.freeze
     MAX_RESULTS = 15
 
     def self.run(query, **) = new(**).run(query)

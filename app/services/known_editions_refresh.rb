@@ -24,11 +24,21 @@ class KnownEditionsRefresh
     # now that isfdb-adapter gives an omnibus printing the omnibus's, not a
     # novel's in it.
     "isfdb" => { pool_size: 6, deadline: 15.minutes, max_age: 7.days, refetch_before: Time.utc(2026, 11, 14, 0) },
-    "openlibrary" => { pool_size: 1, deadline: 30.minutes, max_age: 30.days, refetch_before: nil }
+    "openlibrary" => { pool_size: 1, deadline: 20.minutes, max_age: 30.days, refetch_before: nil },
+    # A daily allowance, about 1,000 requests, at two to four a book.
+    "googlebooks" => { pool_size: 2, deadline: 10.minutes, max_age: 30.days, refetch_before: nil, per_run: 200 }
   }.freeze
   # A book a provider hasn't found is asked again weekly whatever its
   # max_age — so one a provider adds later is picked up then.
   UNLINKED_RETRY = 7.days
+  # A book not out yet is asked about weekly too: its date moves.
+  UNRELEASED_RETRY = 7.days
+  # With more books than this never asked about, a provider is new, or was
+  # away: what it finds is stored but not announced, or the digest would list
+  # the whole catalogue.
+  FIRST_PASS = 100
+  # Every one of this many failing is the provider's fault, and an alert.
+  ALL_FAILED = 10
   CROSS_ISBNS = 5
   # Works a provider found nothing for before the lookup last improved are
   # asked again on the next run rather than waiting out their retry —
@@ -79,20 +89,29 @@ class KnownEditionsRefresh
     @provider = provider
     settings = SETTINGS.fetch(provider.name).merge(overrides)
     @pool_size, @deadline, @max_age, @refetch_before = settings.values_at(:pool_size, :deadline, :max_age, :refetch_before)
+    @per_run = settings[:per_run]
     @id_type = provider.class::WORK_ID_TYPE
   end
 
   def run
     works = Work.books.includes(:want, :provider_editions, { work_contributors: :contributor }, editions: :edition_identifiers).to_a
+    unreleased = UnreleasedCovers.unreleased.distinct.pluck(:work_id).to_set
     isbns_by_id = works.to_h { |w| [ w.id, source_isbns(w) ] }
     refreshes = ProviderEditionRefresh.where(provider: @provider.name).index_by(&:work_id)
     ids_by_work = WorkIdentifier.where(id_type: @id_type).pluck(:work_id, :value).group_by(&:first).transform_values { |v| v.map(&:last) }
     found = ProviderEdition.where(provider: @provider.name).distinct.pluck(:work_id).to_set
     due = works.select do |w|
       r = refreshes[w.id]
-      r.nil? || r.refreshed_at < @max_age.ago || r.queried_isbns.sort != isbns_by_id[w.id].sort ||
+      r.nil? || r.refreshed_at < @max_age.ago || (isbns_by_id[w.id] - r.queried_isbns).any? ||
+        (unreleased.include?(w.id) && r.refreshed_at < UNRELEASED_RETRY.ago) ||
         (!found.include?(w.id) && (r.refreshed_at < UNLINKED_RETRY.ago || r.refreshed_at < TITLE_FALLBACK_SINCE)) ||
         (@refetch_before && r.refreshed_at < @refetch_before)
+    end
+
+    @first_pass = works.count { |w| refreshes[w.id].nil? } > FIRST_PASS
+    if @per_run && due.size > @per_run
+      Rails.logger.info("known editions refresh (#{@provider.name}): #{due.size} due, #{@per_run} tonight")
+      due = due.first(@per_run)
     end
 
     fetched = Concurrent::Hash.new
@@ -100,7 +119,7 @@ class KnownEditionsRefresh
     pool = Concurrent::FixedThreadPool.new(@pool_size)
     due.each do |work|
       pool.post do
-        next if Time.current - started > @deadline # past the deadline: leave the rest due
+        next if @spent || Time.current - started > @deadline # past the deadline: leave the rest due
 
         known = fetch(work, isbns_by_id[work.id], ids_by_work[work.id] || [])
         fetched[work.id] = known if known
@@ -109,6 +128,8 @@ class KnownEditionsRefresh
     pool.shutdown
     truncated = !pool.wait_for_termination(@deadline + 2.minutes) || fetched.size < due.size
     pool.kill unless pool.shutdown?
+
+    raise @last_error if fetched.empty? && due.size >= ALL_FAILED && @last_error
 
     works_by_id = due.index_by(&:id)
     fetched.each { |id, known| persist(works_by_id.fetch(id), known, isbns_by_id.fetch(id)) }
@@ -124,31 +145,59 @@ class KnownEditionsRefresh
   # one ISFDB can now find by ISBN, and the other way round. Only English
   # printings of the book itself (not an omnibus containing it, not a
   # translation, which would identify a different record), and few
-  # (CROSS_ISBNS): a provider tries them one at a time.
+  # (CROSS_ISBNS): a provider tries them one at a time. And only for a book
+  # this one hasn't found: one it has is asked for by its own id, and another
+  # provider's wrong ISBN can't then add a different book to it.
   def source_isbns(work)
     own = work.editions.flat_map(&:edition_identifiers)
               .select { |i| i.id_type == "isbn13" || i.id_type == "isbn10" }
               .sort_by { |i| i.id_type == "isbn13" ? 0 : 1 }
               .map(&:value)
+    mine = (own + Array(work.want&.seed_isbns)).uniq
+    return mine if work.provider_editions.any? { |e| e.provider == @provider.name }
+
     title = WorkMatcher.key(WorkMatcher.short(work.title))
     cross = work.provider_editions
                 .select { |e| e.provider != @provider.name && WorkMatcher.english_language?(e.language) }
                 .select { |e| WorkMatcher.key(WorkMatcher.short(e.title)) == title }
                 .filter_map(&:isbn).uniq.first(CROSS_ISBNS)
-    (own + Array(work.want&.seed_isbns) + cross).uniq
+    (mine + cross).uniq
   end
 
   # Providers::KnownEditions, or nil on a provider failure (left due). By
   # stored id or ISBN first; when that finds nothing, by title and author
-  # — the provider's own search, WorkMatcher deciding what matches.
+  # — the provider's own search, WorkMatcher deciding what matches. Also when
+  # an ISBN found printings but not surely which book they are (:loose_isbns).
   def fetch(work, isbns, work_ids)
     known = @provider.known_editions(isbns:, work_ids:)
-    return known if known.editions.any? || known.work_ids.any? || work.title.blank?
+    known.editions = known.editions.select { |e| alike?(e, work) }
+    return known if known.work_ids.any? || (known.editions.any? && !loose_isbns?) || work.title.blank?
 
-    by_title(work) || known
+    named = by_title(work) or return known
+    Providers::KnownEditions.new(work_ids: named.work_ids, editions: (known.editions + named.editions).uniq(&:id))
+  rescue Providers::AllowanceSpent => e
+    Rails.logger.warn("known editions refresh (#{@provider.name}): #{e.message}; stopping") unless @spent
+    @last_error = e
+    @spent = true
+    nil
   rescue StandardError => e
+    @last_error = e
     Rails.logger.warn("known editions refresh (#{@provider.name}): work ##{work.id} — #{e.class}: #{e.message}")
     nil
+  end
+
+  def loose_isbns? = @provider.capabilities.include?(:loose_isbns)
+
+  # A printing with one of the book's ISBNs, but neither its title nor an
+  # author of it, is somebody's mistake: Google files Brenda Jackson's
+  # "Philip K. Dick" under The Book of Philip K. Dick's. Only for a
+  # provider that says its ISBNs are like that (:loose_isbns).
+  def alike?(edition, work)
+    return true if !loose_isbns? || Array(edition.author_names).empty?
+
+    surnames = work.authors.map { |a| WorkMatcher.surname(a.name) }
+    WorkMatcher.key(WorkMatcher.short(edition.title)) == WorkMatcher.key(WorkMatcher.short(work.title)) ||
+      edition.author_names.any? { |n| surnames.include?(WorkMatcher.surname(n)) }
   end
 
   def by_title(work)
@@ -230,10 +279,10 @@ class KnownEditionsRefresh
   # list growing with older printings — ISFDB cataloguing a 1972 Ace, or a
   # fuller lookup — is stored silently (2026-11-08: the first digest
   # announced "411 new printings across 96 books", nearly all old).
-  PROVIDER_LABELS = { "isfdb" => "ISFDB", "openlibrary" => "Open Library" }.freeze
-
   def record_events(work, new_links, new_rows)
-    label = PROVIDER_LABELS.fetch(@provider.name, @provider.name)
+    return if @first_pass
+
+    label = Providers.label(@provider.name)
     wanted = work.want.present?
     if new_links.any?
       CatalogueEvent.record(kind: "linked", origin: "known_editions", work:, details: { provider: @provider.name, wanted: },

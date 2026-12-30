@@ -53,13 +53,14 @@ module AddBook
     def self.for_found(found, missed: []) = fetch(found["provider_works"], missed:)
 
     # A catalogued work as provider works: ISFDB by the ISBNs it's known by
-    # (its editions' and its want's), Open Library by each stored work id —
+    # (its editions' and its want's), the others by each stored work id —
     # it can hold several for one book (its duplicate works).
     def self.provider_works(work)
       isbns = work.editions.flat_map(&:edition_identifiers).select { |i| i.id_type.start_with?("isbn") }.map(&:value) +
               Array(work.want&.seed_isbns)
-      ol_ids = work.work_identifiers.select { |i| i.id_type == "openlibrary_work" }.map(&:value)
-      [ { "provider" => "isfdb", "isbns" => isbns } ] + ol_ids.map { |id| { "provider" => "openlibrary", "id" => id } }
+      by_type = Providers.work_id_types.except("isfdb").invert
+      linked = work.work_identifiers.filter_map { |i| (name = by_type[i.id_type]) && { "provider" => name, "id" => i.value } }
+      [ { "provider" => "isfdb", "isbns" => isbns } ] + linked
     end
 
     def self.fetch(provider_works, missed: [])
@@ -68,8 +69,8 @@ module AddBook
         when "isfdb"
           isbn = Array(pw["isbns"]).first
           isbn ? Providers::Isfdb.new.editions_for_isbn(isbn) : Array(pw["editions"]).map { |e| Providers::Edition.new(**e.symbolize_keys) }
-        when "openlibrary"
-          pw["id"].present? ? Providers::OpenLibrary.new.editions(pw["id"]) : []
+        when *Providers.all.map(&:name)
+          pw["id"].present? ? Providers.find(pw["provider"]).known_editions(isbns: [], work_ids: [ pw["id"] ]).editions : []
         else []
         end
       rescue StandardError => e

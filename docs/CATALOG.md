@@ -753,7 +753,8 @@ spot-check examples per field.
 
 ## Google Books: a third provider (design, 2026-12-30)
 
-*Not built yet.* Mark couldn't find next year's books to put on the wishlist.
+*The provider is built (step 2); it's left out until `GOOGLE_BOOKS_API_KEY` is
+set.* Mark couldn't find next year's books to put on the wishlist.
 ISFDB is told of few before they're out: seven dated 2027 by the 1,011
 catalogue authors it knows. None of three he tried (*And Loki in His Prison*,
 *Merlin's Way*, *Forty Million Summers*) was in ISFDB or Open Library. Google
@@ -786,9 +787,14 @@ filling, as for Open Library.
 - It lists volumes, not works: group them by title and author (`WorkMatcher`).
 - Leave out placeholders ("New James S. A. Corey Novella #2"), translations
   and reissues from new-book announcements.
-- The key's daily allowance is reportedly about 1,000 requests (check it in
-  the console). Every book monthly is about 90 a night; the catalogue's
-  authors, at about ten requests each, take what's left, in about three weeks.
+- **1,000 requests a day, renewed at 08:00 UK (midnight in California), and
+  100 a minute.** Both seen in testing. Requests go a second apart. A book
+  takes two or three, so 200 a night leaves half for the day's searches.
+- **An ISBN doesn't say which book it is.** *He Who Shapes / The Infinity Box*
+  is filed as *The Infinity Box*, and would bring every edition of that; Brenda
+  Jackson's *Philip K. Dick* is filed under *The Book of Philip K. Dick*'s ISBN.
+  So the book is found by title and author, and a volume found by ISBN counts
+  only if one of them agrees (`:loose_isbns`).
 
 ### Covers
 
@@ -850,7 +856,7 @@ cache, and the phone's data.
 | " | One provider raising stops the rest of the job: links, series, titles, authors | Each provider on its own; the error still fails the job, at the end | 1 |
 | " | Google's ISBNs change the list every book is looked up by, so ISFDB and Open Library are asked about all 2,650 at once, or by a wrongly matched ISBN | ISBNs are passed on only for a book the other hasn't found | 2 |
 | " | The first pass announces 2,650 books "found in Google" in the digest | A provider's first pass is silent | 2 |
-| " | More requests than the daily allowance | A nightly limit for each provider (200 for Google: a first pass takes two weeks) | 2 |
+| " | More requests than the allowance | A nightly limit for each provider (200 for Google: a first pass takes two weeks) | 2 |
 | Anchored refresh (03:30) | A gap is filled only when every provider agrees, so Google differing from Open Library would stop fills that work now | The highest-ranked provider that has it fills it | 1 |
 | " | Stand-in covers stay for good | Replaced, as above | 1 |
 | Cover cache (02:10) | Saves holding and "not available" pictures for good | Covers of books not out yet fetched again weekly; the provider says which pictures mean none | 2 |
@@ -859,8 +865,8 @@ cache, and the phone's data.
 
 **Time.** The lookups took 2.4 minutes on 2026-12-30, but their limits (15
 minutes for ISFDB, 30 for Open Library) already add up to 03:25, five minutes
-before the anchored refresh. A third turn won't fit, so the providers are asked
-at the same time, each within its limit, and what follows runs once they're done.
+before the anchored refresh. Open Library's is now 20 and Google's 10. (Not at the
+same time: each holds every book in memory, and the worker hasn't room for three.)
 
 ### Considered
 

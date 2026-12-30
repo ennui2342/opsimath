@@ -162,7 +162,7 @@ module AddBook
         ids << [ "isbn13", isbn ]
         ids << [ "isbn10", Isbn.to_10(isbn) ] if Isbn.to_10(isbn)
       end
-      editions.each { |e| ids << [ e.provider, e.id.to_s ] if %w[isfdb openlibrary].include?(e.provider) }
+      editions.each { |e| ids << [ e.provider, e.id.to_s ] if Providers::NAMES.include?(e.provider) }
       ids.uniq(&:first).each { |type, value| edition.edition_identifiers.create!(id_type: type, value:) }
     end
 

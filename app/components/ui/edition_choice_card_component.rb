@@ -6,8 +6,6 @@ module Ui
   # the signed token the radio submits; `notes` are badges over the
   # headline ("Yours now", "Same ISBN") when choosing for an edition on file.
   class EditionChoiceCardComponent < ApplicationComponent
-    PROVIDER_LABELS = { "isfdb" => "ISFDB", "openlibrary" => "Open Library" }.freeze
-
     def initialize(card:, token:, work_title: nil, notes: [], checked: false)
       @card = card
       @token = token
@@ -22,7 +20,7 @@ module Ui
 
     def detail = [ card.format_label, card.cover_artist ].compact.join(" · ")
 
-    def sources = card.providers.map { |p| PROVIDER_LABELS.fetch(p, p) }.join(" + ")
+    def sources = card.providers.map { |p| Providers.label(p) }.join(" + ")
 
     # An omnibus or retitled printing shows its own title.
     def own_title

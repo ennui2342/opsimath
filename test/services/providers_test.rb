@@ -16,6 +16,19 @@ class ProvidersTest < ActiveSupport::TestCase
     assert_equal "openlibrary", Providers.find("openlibrary").name
   end
 
+  test "Google Books joins once it has a key" do
+    ENV["GOOGLE_BOOKS_API_KEY"] = "k"
+    assert_equal %w[isfdb openlibrary googlebooks], Providers.all.map(&:name)
+    assert_equal "ISFDB, Open Library or Google Books", Providers.listed
+  ensure
+    ENV.delete("GOOGLE_BOOKS_API_KEY")
+  end
+
+  test "every provider is named, labelled and has its own work identifier" do
+    assert_equal Providers::NAMES, Providers::REGISTRY.map { |c| c.constantize.new.name }
+    assert_equal Providers::NAMES.size, Providers.work_id_types.values.uniq.size
+  end
+
   test "search fans out; a failing provider contributes nothing rather than failing the search" do
     work = Providers::Work.new(provider: "a", id: "1", title: "Crossfire")
     good = Fake.new("a", [ work ])

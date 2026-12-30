@@ -1,6 +1,7 @@
 ENV["RAILS_ENV"] ||= "test"
 require_relative "../config/environment"
 require "rails/test_help"
+ENV.delete("GOOGLE_BOOKS_API_KEY") # a provider only where a test sets it
 require_relative "test_helpers/session_test_helper"
 require_relative "test_helpers/wishlist_test_helper"
 require_relative "test_helpers/job_test_helper"

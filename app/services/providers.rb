@@ -13,6 +13,8 @@
 #                    also how a book with no usable ISBN is identified
 #                    (KnownEditionsRefresh + WorkMatcher); `complete: true`
 #                    asks for every edition a provider can return with it
+#   :loose_isbns     its ISBNs are sometimes on the wrong book, so a printing
+#                    found by one counts only if the title or author agrees
 module Providers
   # One edition as a provider knows it — the shape ProviderEdition stores.
   # pub_series_*: the publisher's line it's in (ISFDB publication series).
@@ -33,10 +35,34 @@ module Providers
   # the work itself, and its editions.
   KnownEditions = Struct.new(:work_ids, :editions, keyword_init: true)
 
-  REGISTRY = %w[Providers::Isfdb Providers::OpenLibrary].freeze
+  # What a provider raises when it won't answer any more today.
+  class AllowanceSpent < StandardError; end
+
+  # In rank order: the first to know something is the one believed. By name
+  # here, and labelled, for whatever lists or labels providers.
+  LABELS = { "isfdb" => "ISFDB", "openlibrary" => "Open Library", "googlebooks" => "Google Books" }.freeze
+  NAMES = LABELS.keys.freeze
+  REGISTRY = %w[Providers::Isfdb Providers::OpenLibrary Providers::GoogleBooks].freeze
   SEARCH_TIMEOUT = 20.seconds
 
-  def self.all = REGISTRY.map { |name| name.constantize.new }
+  # Those in use: one needing a key is left out until it's set.
+  def self.all = REGISTRY.map(&:constantize).select { |c| !c.respond_to?(:configured?) || c.configured? }.map(&:new)
+
+  def self.label(name) = LABELS.fetch(name.to_s, name.to_s)
+
+  # "ISFDB or Open Library", those in use.
+  def self.listed(connector = "or") = all.map { |p| label(p.name) }.to_sentence(two_words_connector: " #{connector} ", last_word_connector: " #{connector} ")
+
+  def self.rank(name) = NAMES.index(name.to_s) || NAMES.size
+
+  # The identifier each provider's works are linked to a book by.
+  def self.work_id_types = REGISTRY.zip(NAMES).to_h { |klass, name| [ name, klass.constantize::WORK_ID_TYPE ] }
+
+  # A cover's addresses, best first, and whether a picture means "no cover":
+  # each provider knows its own.
+  def self.cover_urls(url) = REGISTRY.map(&:constantize).select { |c| c.respond_to?(:cover_urls) }.reduce([ url ]) { |urls, c| urls.flat_map { |u| c.cover_urls(u) } }.uniq
+
+  def self.no_cover?(bytes) = REGISTRY.map(&:constantize).any? { |c| c.respond_to?(:no_cover?) && c.no_cover?(bytes) }
 
   def self.find(name) = all.find { |p| p.name == name.to_s } || raise(ArgumentError, "unknown provider #{name}")
 

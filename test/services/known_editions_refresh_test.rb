@@ -96,6 +96,76 @@ class KnownEditionsRefreshTest < ActiveSupport::TestCase
     assert_equal 1, refresh(FakeProvider.new).due
   end
 
+  test "a book not out yet is asked about weekly, whoever knows its date" do
+    ProviderEditionRefresh.create!(work: @work, provider: "isfdb", refreshed_at: 8.days.ago, queried_isbns: [ "9780765304674" ])
+    @work.provider_editions.create!(provider: "isfdb", provider_id: "1")
+    slow = { max_age: 30.days }
+    assert_equal 0, refresh(FakeProvider.new, **slow).due
+
+    @work.provider_editions.create!(provider: "openlibrary", provider_id: "OL1M", publish_date: 1.year.from_now.year.to_s)
+    assert_equal 1, refresh(FakeProvider.new, **slow).due
+  end
+
+  test "no more than its nightly limit; the rest stay due" do
+    2.times { |n| Work.create!(title: "Book #{n}", literary_form: "novel") }
+
+    assert_equal 2, refresh(FakeProvider.new, per_run: 2).refreshed
+    assert_equal 1, refresh(FakeProvider.new, per_run: 2).refreshed
+  end
+
+  test "a provider whose allowance is spent isn't asked again that night" do
+    2.times { |n| Work.create!(title: "Book #{n}", literary_form: "novel") }
+    provider = FakeProvider.new(error: Providers::AllowanceSpent.new("spent"))
+
+    assert_equal 0, refresh(provider, pool_size: 1).refreshed
+    assert_equal 1, provider.calls.size
+  end
+
+  test "every lookup failing is an error, for the job to raise" do
+    KnownEditionsRefresh::ALL_FAILED.times { |n| Work.create!(title: "Book #{n}", literary_form: "novel") }
+
+    assert_raises(RuntimeError) { refresh(FakeProvider.new(error: RuntimeError.new("down"))) }
+  end
+
+  test "a provider new to the catalogue is stored but not announced" do
+    works = (1..KnownEditionsRefresh::FIRST_PASS).map { |n| { title: "Book #{n}", literary_form: "novel" } }
+    Work.insert_all!(works.map { |w| w.merge(created_at: Time.current, updated_at: Time.current) })
+
+    assert_no_difference(-> { CatalogueEvent.count }) { refresh(FakeProvider.new("9780765304674" => [ "1911", [ ed("1") ] ])) }
+    assert_equal 1, @work.provider_editions.count
+  end
+
+  test "another provider's ISBNs aren't used for a book this one has already found" do
+    @work.provider_editions.create!(provider: "isfdb", provider_id: "1")
+    @work.provider_editions.create!(provider: "openlibrary", provider_id: "OL1M", title: "Crossfire", isbn13: "9780000000011", language: "eng")
+    provider = FakeProvider.new
+    refresh(provider)
+
+    assert_equal [ "9780765304674" ], provider.calls.first[:isbns]
+  end
+
+  # Google Books: an ISBN finds a printing, not which book it is.
+  class LooseProvider < FakeProvider
+    def capabilities = %i[known_editions search_works loose_isbns]
+    def known_editions(isbns:, work_ids: []) = super.tap { |k| k.work_ids = work_ids }
+
+    def search_works(title:, author:, complete:)
+      [ Providers::Work.new(id: "Crossfire|Nancy Kress", title: "Crossfire", authors: [ "Nancy Kress" ], languages: [ "en" ],
+                            editions: [ Providers::Edition.new(provider: "isfdb", id: "9", title: "Crossfire", author_names: [ "Nancy Kress" ]) ]) ]
+    end
+  end
+
+  test "a printing found by ISBN doesn't settle which book it is; one agreeing on neither title nor author is left out" do
+    @work.work_contributors.create!(contributor: Contributor.for_name!("Nancy Kress"), role: "author")
+    found = [ ed("1", title: "Crossfire", author_names: [ "N. Kress" ]), ed("2", title: "Fire Cross", author_names: [ "Nancy Kress" ]),
+              ed("3", title: "Something Else", author_names: [ "Brenda Jackson" ]) ]
+
+    refresh(LooseProvider.new("9780765304674" => [ nil, found ]))
+
+    assert_equal %w[1 2 9], @work.provider_editions.pluck(:provider_id).sort
+    assert_equal "Crossfire|Nancy Kress", @work.work_identifiers.sole.value
+  end
+
   test "due-ness is per provider" do
     ProviderEditionRefresh.create!(work: @work, provider: "openlibrary", refreshed_at: 1.hour.ago, queried_isbns: [ "9780765304674" ])
 

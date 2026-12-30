@@ -15,7 +15,7 @@
   <%= render "add_books/missed", missed: @missed %>
 
   <% if @cards.empty? %>
-    <p class="text-sm text-gray-600 dark:text-gray-400">Neither ISFDB nor Open Library lists editions for this book yet.</p>
+    <p class="text-sm text-gray-600 dark:text-gray-400">None of <%= Providers.listed("and") %> lists editions for this book yet.</p>
     <% unless @work %>
       <%= button_to "Want it instead", add_book_path, params: { found: params[:found], intent: "want" },
                     class: "mt-3 rounded-md bg-gray-200 px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600" %>

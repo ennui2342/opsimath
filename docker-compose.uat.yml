@@ -23,6 +23,7 @@ x-app: &app
     DATABASE_USERNAME: postgres
     DATABASE_PASSWORD: postgres
     ISFDB_ADAPTER_URL: http://isfdb-adapter.k8s.ecafe.org
+    GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
     COVER_COMPARE_URL: http://cover-compare:8000
     RAILS_LOG_LEVEL: debug
   volumes:
