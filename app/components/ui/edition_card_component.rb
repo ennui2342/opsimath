@@ -184,7 +184,9 @@ module Ui
     def link_identifiers = identifier_rows.reject { |_, _, url| url.nil? }
 
     def cover_variant
-      @edition.cover_image.variant(:thumb) if @edition.cover_image.attached?
+      return unless @edition.cover_image.attached?
+
+      full? ? @edition.cover_whole : @edition.cover_thumb
     end
 
     # Every known source that has a cover on file — the right-click "pick a

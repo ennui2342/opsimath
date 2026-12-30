@@ -22,7 +22,7 @@ module Ebay
     end
 
     def sweep(now: Time.current) = PeriodicalSweep.run(client: @client, now:)
-    def held = @interzone.ebay_listings.live.order(:ebay_item_id).map { |l| [ l.ebay_item_id, l.periodical_issue_ids.map { |id| PeriodicalIssue.find(id).number }, l.lot ] }
+    def held = @interzone.ebay_listings.live.order(:ebay_item_id).map { |l| [ l.ebay_item_id, l.periodical_issue_ids.map { |id| PeriodicalIssue.find(id).number }.sort, l.lot ] }
 
     test "one search a magazine; every issue named is kept, wanted or not" do
       @client.found = [ ebay_summary("1", "INTERZONE #94 April 1995"), ebay_summary("2", "Interzone No. 95"), ebay_summary("3", "Interzone by William S. Burroughs") ]

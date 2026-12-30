@@ -18,7 +18,7 @@
           <summary class="flex cursor-pointer gap-3">
             <% edition = reading.edition %>
             <% if edition&.cover_image&.attached? %>
-              <%= image_tag edition.cover_image.variant(:thumb), alt: "", class: "h-16 w-11 flex-none rounded object-cover" %>
+              <%= image_tag edition.cover_thumb, alt: "", class: "h-16 w-11 flex-none rounded object-cover" %>
             <% else %>
               <span class="flex h-16 w-11 flex-none items-center justify-center rounded border border-dashed border-gray-300 text-center text-[9px] leading-tight text-gray-400 dark:border-gray-600 dark:text-gray-500">No cover</span>
             <% end %>
