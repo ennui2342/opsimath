@@ -1084,10 +1084,16 @@ a single series, and in one made of others those one after another, where it
 numbers them (59% of them, some only partly). Where it numbers none
 (Vorkosigan, Dune, Foundation) by publication, and the page says so.
 ISFDB's numbers can't interleave the series inside one (*Gentleman Jole* is
-Cordelia's, and comes after most of Miles's). Omnibuses and companions
-without a number go last, and collecting leaves them out; so do single
-novellas and, in a series of novellas, collections of them. Two translations
-of one book are listed once.
+Cordelia's, and comes after most of Miles's). Two translations of
+one book are listed once.
+
+Collecting fills the gaps in **the series itself** (Mark, 2026-12-30: Morgaine
+had brought in an omnibus and a gamebook). That's the books ISFDB numbers,
+whatever they are, since a series can be novellas (Murderbot) or anthologies;
+where two share a number, the novel. A series without numbers is its novels.
+The rest are under "Also filed here", each with its own Want it, and wants
+collecting had already made for them go. The cost: a few real novels ISFDB
+hasn't numbered (*Inhibitor Phase*) aren't collected by themselves.
 
 **Publishers' lines** (built 2026-11-08): each stored ISFDB printing
 keeps its line (`provider_editions.pub_series_id/_name/_num`); the book

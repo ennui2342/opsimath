@@ -146,4 +146,58 @@ class SeriesControllerTest < ActionDispatch::IntegrationTest
     get series_url(filed.series.tap { stub_request(:get, "#{@isfdb}/series/628/volumes?nested=true").to_return(status: 404) })
     assert_select "[data-part-of] a[href=?]", series_path(@universe)
   end
+
+  def isfdb_lists(*books)
+    Rails.cache.clear
+    stub_request(:get, "#{@isfdb}/series/448/volumes?nested=true").to_return(status: 200, body: books.map { |id, position, title, type|
+      volume(id, position, title).merge(type:, series_id: 448)
+    }.to_json)
+  end
+
+  def collected
+    series_want = SeriesWant.find_or_create_by!(series: @series)
+    SeriesWants::Sync.run(series_want)
+    series_want.wants.reload.map(&:title).sort
+  end
+
+  test "collecting takes the numbered books, whatever they are, and the novel where two share a number" do
+    isfdb_lists [ 1086, 1, "The Summer Queen", "NOVEL" ], [ 11, 2, "A Second Novel", "NOVEL" ], [ 12, 2, "A Tie-in Novella", "CHAPBOOK" ],
+                [ 13, 3, "A Novella", "CHAPBOOK" ], [ 14, 4, "Stories", "COLLECTION" ], [ 15, 0, "Books 1-2", "OMNIBUS" ], [ 16, 0, "A Gamebook", "NOVEL" ]
+
+    assert_equal [ "A Novella", "A Second Novel", "Stories" ], collected
+
+    get series_url(@series)
+    assert_select "[data-also]", "Also filed here"
+    assert_equal [ "A Gamebook", "A Tie-in Novella", "Books 1-2" ], titles.last(3).sort
+    assert_select "form[action=?]", want_volume_series_path(@series), count: 3
+    assert_select "form[action=?]", exclude_series_path(@series), count: 0
+  end
+
+  test "a series ISFDB doesn't number is its novels" do
+    isfdb_lists [ 1086, 0, "The Summer Queen", "NOVEL" ], [ 21, 0, "Another Novel", "NOVEL" ], [ 22, 0, "A Novella", "CHAPBOOK" ], [ 23, 0, "Both", "OMNIBUS" ]
+
+    assert_equal [ "Another Novel" ], collected
+  end
+
+  # Morgaine, 2026-12-30: an omnibus and a gamebook had been wanted before.
+  test "wants collecting made for books that aren't the series itself go; one Mark asked for stays" do
+    books = [ [ 1086, 1, "The Summer Queen", "NOVEL" ], [ 31, 2, "Second", "NOVEL" ], [ 32, 0, "The Complete Queen", "OMNIBUS" ], [ 33, 0, "A Gamebook", "NOVEL" ] ]
+    isfdb_lists(*books)
+    series_want = SeriesWant.create!(series: @series)
+    omnibus, gamebook = SeriesVolumes.for(@series).entries.last(2).sort_by(&:title_id)
+    SeriesWants::Sync.want_volume(@series, omnibus, series_want:)
+    post want_volume_series_url(@series), params: { title_id: gamebook.title_id }
+
+    assert_equal [ "Second" ], collected
+    assert_nil WorkIdentifier.find_by(id_type: "isfdb_title", value: "32")
+    assert WorkIdentifier.find_by!(id_type: "isfdb_title", value: "33").work.want
+  end
+
+  test "a book filed twice, once with its number, is one of the series" do
+    @summer.work_identifiers.create!(id_type: "isfdb_title", value: "9999")
+    @summer.work_identifiers.find_by!(value: "1086").destroy!
+    isfdb_lists [ 1086, 1, "The Summer Queen", "NOVEL" ], [ 9999, 0, "The Summer Queen", "NOVEL" ]
+
+    assert_not SeriesVolumes.for(@series).entries.sole.extra
+  end
 end

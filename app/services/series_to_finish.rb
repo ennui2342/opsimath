@@ -27,9 +27,9 @@ class SeriesToFinish
     ranked.lazy.filter_map do |series, read, rated, _|
       volumes = SeriesVolumes.for(series).own.reject { |e| e.work&.literary_form == "nonfiction" }
       unread = volumes.reject { |e| e.work && read.include?(e.work.id) }
-      next if unread.empty?
+      next if unread.empty? || unread.size == volumes.size # read only an omnibus, say
 
-      Entry.new(series:, read: read.size, total: volumes.size, rating: (rated.sum / rated.size if rated.any?),
+      Entry.new(series:, read: volumes.size - unread.size, total: volumes.size, rating: (rated.sum / rated.size if rated.any?),
                 next_entry: unread.find(&:position) || unread.first)
     end.first(limit)
   end

@@ -1,5 +1,5 @@
 <% content_for :title, @series.name %>
-<% entries = @volumes.entries %>
+<% entries, also = @volumes.entries.partition { |e| !e.extra } %>
 <% small = card_button_class %>
 
 <div class="w-full max-w-3xl">
@@ -27,7 +27,7 @@
       <% elsif @volumes.missing.any? %>
         <%= button_to "Collect this series", collect_series_path(@series), method: :post,
                       class: "rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600" %>
-        <span class="text-xs text-gray-500 dark:text-gray-400">Wants every book in it you don't have, omnibuses aside — and any added to the series later.</span>
+        <span class="text-xs text-gray-500 dark:text-gray-400">Wants the books of the series you don't have, and any added to it later<%= "; not those under “Also filed here”" if also.any? %>.</span>
       <% end %>
     </div>
   <% else %>
@@ -39,8 +39,14 @@
       <%= { publication: "In order of publication: ISFDB doesn't say how the series in this one go together.", isfdb: "In ISFDB's order." }.fetch(@volumes.order) %>
     </p>
   <% end %>
-  <div class="mt-6 divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
-    <% entries.each do |e| %>
+  <% { nil => entries, "Also filed here" => also }.each do |heading, group| %>
+  <% next if group.empty? %>
+  <% if heading %>
+    <h2 class="mt-8 text-lg font-semibold text-gray-900 dark:text-gray-100" data-also><%= heading %></h2>
+    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">ISFDB files these in the series without making them one of its books: omnibuses, companions, tie-ins.</p>
+  <% end %>
+  <div class="mt-3 divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
+    <% group.each do |e| %>
       <% number = ("##{format('%g', e.position)}" if e.position) %>
       <% number = [ e.series_name, number ].compact.join(" ") if e.series_name %>
       <% if e.work&.editions&.any? %>
@@ -57,7 +63,7 @@
             <%= button_to "Want it", want_volume_series_path(@series), params: { title_id: e.title_id }, class: small %>
             <%= link_to "Add", add_book_path(q: [ e.title, e.authors.first ].compact.join(" ")), class: small %>
           <% end %>
-          <% if @series_want && e.title_id && !wanted %>
+          <% if @series_want && e.title_id && !wanted && !e.extra %>
             <%= button_to excluded ? "Collect again" : "Not this one", (excluded ? include_series_path(@series) : exclude_series_path(@series)),
                           params: { title_id: e.title_id }, class: "text-xs text-gray-500 hover:underline dark:text-gray-400" %>
           <% end %>
@@ -65,6 +71,7 @@
       <% end %>
     <% end %>
   </div>
+  <% end %>
 
   <%= link_to "Back to books", works_path, class: "mt-8 inline-block text-sm text-gray-500 hover:underline dark:text-gray-400" %>
 </div>

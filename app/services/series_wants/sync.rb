@@ -1,6 +1,7 @@
 module SeriesWants
   # Turns a SeriesWant into wants (docs/CATALOG.md, "Series pages"): every
-  # English book ISFDB files in the series, or in one inside it, that Mark doesn't own, isn't
+  # English book of the series itself (SeriesVolumes#missing: its numbered
+  # books), or of one inside it, that Mark doesn't own, isn't
   # already wanted and isn't excluded becomes a want for the book — added
   # to the catalogue first if it isn't there, filed in the series. Only from
   # ISFDB's full list, never a partial one.
@@ -18,6 +19,7 @@ module SeriesWants
       volumes = SeriesVolumes.for(@series_want.series)
       return 0 unless volumes.complete
 
+      drop_extras(volumes)
       added = volumes.missing.reject { |e| e.title_id && @series_want.excluded?(e.title_id) }.count { |e| want(e) }
       @series_want.update!(synced_at: Time.current)
       added
@@ -47,6 +49,16 @@ module SeriesWants
     private_class_method :own_series
 
     private
+
+    # Wants it made itself for books that aren't the series proper: until
+    # 2026-12-30 it took omnibuses and tie-ins too (The Complete Morgaine).
+    # One Mark asked for himself isn't its own, and stays.
+    def drop_extras(volumes)
+      volumes.entries.select(&:extra).filter_map { |e| e.work&.want }.select { |w| w.series_want_id == @series_want.id }.each do |want|
+        CatalogueEvent.record(kind: "wanted", origin: "series_wants", summary: "Collecting #{@series_want.series.name}: no longer wants #{want.title}, not one of the series itself")
+        want.retire!
+      end
+    end
 
     def want(entry) = entry.title_id ? self.class.want_volume(@series_want.series, entry, series_want: @series_want) : false
   end
