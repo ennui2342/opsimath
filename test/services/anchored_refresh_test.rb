@@ -120,6 +120,18 @@ class AnchoredRefreshTest < ActiveSupport::TestCase
     assert_equal :same, action(plan, :cover_image)
   end
 
+  test "apply: a front cover isn't replaced by the whole jacket opened flat" do
+    require "vips"
+    stand_in_cover("openlibrary")
+    @row.update!(cover_url: "https://covers.test/42.png")
+    stub_request(:get, "https://covers.test/42.png")
+      .to_return(status: 200, body: Vips::Image.black(600, 456).write_to_buffer(".png"), headers: { "Content-Type" => "image/png" })
+
+    AnchoredRefresh.apply(Edition.where(id: @edition.id))
+
+    assert_equal "openlibrary", @edition.reload.field_sources["cover_image"]
+  end
+
   def stand_in_cover(source)
     @edition.edition_identifiers.create!(id_type: "isfdb", value: "42")
     @edition.cover_image.attach(io: StringIO.new("stand-in"), filename: "s.png", content_type: "image/png")

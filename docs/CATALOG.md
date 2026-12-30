@@ -592,8 +592,9 @@ of today's one-shot `IsfdbEditionEnricher` (ISBN-only, ISFDB-only, run
 once per edition and never again).
 
 **A cover from another provider is a stand-in** (2026-12-30): once the ISFDB
-printing has its own, that replaces it, unless Mark chose the cover. Eleven
-editions had kept an Open Library or Goodreads cover. A gap is filled by the
+printing has its own, that replaces it, unless Mark chose the cover, or ISFDB's is the whole
+jacket opened flat (*The Second Trip*). Eleven editions had kept an Open
+Library or Goodreads cover. A gap is filled by the
 highest-ranked provider that has the field, so another differing from it
 doesn't stop the fill.
 

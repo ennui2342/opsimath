@@ -86,12 +86,27 @@ class AnchoredRefresh
   def write(edition, plan, provider)
     if plan.field == :cover_image
       data = HasCoverImage.fetch_image(plan.proposed) or return
+      return if plan.action == :replace && whole_jacket?(data[:io])
+
       edition.cover_image.attach(**data)
       edition.update!(field_sources: edition.field_sources.merge("cover_image" => provider))
     else
       edition.update!(plan.field => plan.proposed, field_sources: edition.field_sources.merge(plan.field.to_s => provider))
     end
     plan.field
+  end
+
+  # Wider than tall: the jacket opened flat, back and front, which ISFDB has
+  # for some. Worse than the front alone that's standing in (The Second Trip,
+  # Sabella, 2026-12-30), so that stays.
+  def whole_jacket?(io)
+    require "vips"
+    image = Vips::Image.new_from_buffer(io.read, "")
+    image.width > image.height
+  rescue Vips::Error
+    true # not a picture we can read: keep what's there
+  ensure
+    io.rewind
   end
 
   # The provider's record of this edition (EnrichmentRecord), as the
