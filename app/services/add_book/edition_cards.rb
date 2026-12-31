@@ -20,12 +20,12 @@ module AddBook
     Card = Struct.new(:editions, keyword_init: true) do
       def primary
         editions.select { |e| e.provider == "isfdb" }.min_by { |e| [ e.cover_url.present? ? 0 : 1, e.publish_date.present? ? 0 : 1 ] } ||
-          editions.first
+          editions.each_with_index.min_by { |e, i| [ Providers.rank(e.provider), i ] }&.first
       end
 
       # The cover of the printing the card saves (its primary), so what's
       # shown is what's chosen.
-      def cover_url = primary.cover_url.presence || editions.filter_map(&:cover_url).first
+      def cover_url = primary.cover_url.presence || editions.sort_by.with_index { |e, i| [ Providers.rank(e.provider), i ] }.filter_map(&:cover_url).first
 
       def publisher = primary.publisher.presence || editions.filter_map(&:publisher).first
 

@@ -57,7 +57,7 @@
               </td>
               <td class="px-3 py-2 font-mono text-xs"><%= e[:publisher] %></td>
               <td class="px-3 py-2 font-mono text-xs">
-                <% provider = { "isfdb" => "ISFDB", "openlibrary" => "Open Library" }[e[:provider]] %>
+                <% provider = Providers.label(e[:provider]) %>
                 <% if e[:status] == :unmatched %>
                   <span class="text-gray-400 italic">no provider record</span>
                 <% elsif e[:status] == :contradicted %>

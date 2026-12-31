@@ -41,7 +41,7 @@ class AnchoredRefresh
   FIELDS = %i[publisher publish_date page_count language cover_artist format format_detail].freeze
   TRUSTED = %w[isfdb].freeze
   WRITES = %i[fill update replace secondary_fill].freeze
-  ANCHOR_TYPES = %w[isfdb openlibrary].freeze
+  ANCHOR_TYPES = Providers::NAMES
 
   def self.plan(editions = default_scope) = new.plan(editions)
 
@@ -116,13 +116,11 @@ class AnchoredRefresh
     WRITES.include?(cover.action) && changed.exclude?(:cover_image) ? cover.current : plan.anchor.cover_url
   end
 
-  LABELS = { "isfdb" => "ISFDB", "openlibrary" => "Open Library" }.freeze
-
   def record_event(plan, fields)
     names = fields.map { |f| f == :cover_image ? "cover" : f.to_s.humanize(capitalize: false) }
     CatalogueEvent.record(kind: "refreshed", origin: "anchored_refresh", work: plan.work,
                           details: { provider: plan.anchor.provider, fields: fields.map(&:to_s), anchored_now: plan.anchor_status == :by_isbn },
-                          summary: "#{CatalogueEvent.title(plan.work)}: #{names.to_sentence} from #{LABELS.fetch(plan.anchor.provider, plan.anchor.provider)}")
+                          summary: "#{CatalogueEvent.title(plan.work)}: #{names.to_sentence} from #{Providers.label(plan.anchor.provider)}")
   end
 
   def held_edition_ids
@@ -147,11 +145,11 @@ class AnchoredRefresh
   # Per provider, most trusted first: its identifier, else a unique ISBN
   # match. Two ISFDB printings on one ISBN is a question for Mark (the
   # printing choice), so it's :ambiguous — unless the edition is already
-  # on Open Library, which then stays its anchor meanwhile.
+  # on another provider, which then stays its anchor meanwhile.
   def find_anchor(edition, known)
     ids = edition.edition_identifiers.select { |i| ANCHOR_TYPES.include?(i.id_type) }
     isbn = isbn_of(edition)
-    on_open_library = ids.any? { |i| i.id_type == "openlibrary" }
+    on_another = ids.any? { |i| i.id_type != "isfdb" }
     ANCHOR_TYPES.each do |provider|
       if (id = ids.find { |i| i.id_type == provider }&.value)
         row = known.find { |r| r.provider == provider && r.provider_id == id }
@@ -162,7 +160,7 @@ class AnchoredRefresh
 
       matches = known.select { |r| r.provider == provider && r.isbn == isbn }
       return [ :by_isbn, matches.first ] if matches.one?
-      return [ :ambiguous, nil ] if matches.size > 1 && provider == "isfdb" && !on_open_library
+      return [ :ambiguous, nil ] if matches.size > 1 && provider == "isfdb" && !on_another
     end
     [ :unanchored, nil ]
   end
@@ -232,14 +230,12 @@ class AnchoredRefresh
     others = known.select { |r| r.provider != anchor.provider && r.isbn == anchor.isbn }.map { |r| [ r, proposals(r) ] }
     still_empty.filter_map do |f|
       having = others.select { |_, values| values[f].present? }
-      best = having.map { |r, _| rank(r) }.min
-      having = having.select { |r, _| rank(r) == best }
+      best = having.map { |r, _| Providers.rank(r.provider) }.min
+      having = having.select { |r, _| Providers.rank(r.provider) == best }
       next unless having.map { |_, values| values[f] }.uniq.one?
 
       record, values = having.first
       FieldPlan.new(field: f, action: :secondary_fill, proposed: values[f], source: record.provider)
     end
   end
-
-  def rank(record) = ANCHOR_TYPES.index(record.provider) || ANCHOR_TYPES.size
 end

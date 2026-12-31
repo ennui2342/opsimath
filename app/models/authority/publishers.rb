@@ -93,7 +93,7 @@ module Authority
         term_keys.include?(Authority.normalize(provider_name)) ? :corroborated : :contradicted
       end
 
-      PREVIEW_PROVIDERS = %w[isfdb openlibrary].freeze
+      PREVIEW_PROVIDERS = Providers::NAMES
 
       # [publisher, provider] from the first provider with a record of the
       # edition naming one, or nil.

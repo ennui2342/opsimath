@@ -132,6 +132,8 @@ returns a flat list of edition records and merges fields up front.
   `/works/{id}/editions.json`, ISBN lookup, cover images. Open data;
   asks for a descriptive User-Agent and gentle request rates. The natural
   first non-SF provider (Mark).
+- **Google Books** (third; designed 2026-12-30, not built): see "Google
+  Books: a third provider". Good for books not out yet.
 - **Goodreads**: not a provider — no API, and read-only by choice.
 
 ## The coverage probe (2026-11-02)
@@ -748,6 +750,158 @@ spot-check examples per field.
    trust. Reworking eBay `matched_pub_ids`, cover groups and overrides
    now would change nothing visible. Revisit if a provider with
    printing-level format and artist data is added.
+
+## Google Books: a third provider (design, 2026-12-30)
+
+*The provider is built (step 2); it's left out until `GOOGLE_BOOKS_API_KEY` is
+set.* Mark couldn't find next year's books to put on the wishlist.
+ISFDB is told of few before they're out: seven dated 2027 by the 1,011
+catalogue authors it knows. None of three he tried (*And Loki in His Prison*,
+*Merlin's Way*, *Forty Million Summers*) was in ISFDB or Open Library. Google
+Books had all three, and all eight forthcoming books tried by title, each with
+a date and a print ISBN.
+
+### What it is
+
+**An ordinary provider, ranked third: ISFDB, Open Library, Google.** It has
+the same capabilities as Open Library and follows the same rules ("Anchored
+editions"): looked up for every book, fills only what's empty, never
+overrules, can be an edition's anchor when neither of the others has the
+printing, and gives way to them when they do. No special role for it was
+needed (Mark, questioning a narrower first design).
+
+Measured by ISBN on 105 of Mark's editions, it had 93. For 45 with something
+missing it could fill 22 of 30 covers and 21 of 35 page counts. Its dates for
+older paperbacks are the weak spot: 9 of 54 years differed from ISFDB's, some
+an earlier edition's (1960 for the 1974 Panther *Double Star*). Hence only
+filling, as for Open Library.
+
+### Asking it
+
+- **By author, without quotes** (`inauthor:Ann Leckie`): the quoted form
+  left out *Little Truths*, which this has 7th.
+- **20 a page.** At 40 it silently drops rows (40 of 71).
+- **By relevance and by newest, together**: each misses books the other has.
+  Together they found all ten forthcoming books tried, one under a
+  placeholder title. Tuned on those ten: try other authors before trusting it.
+- It lists volumes, not works: group them by title and author (`WorkMatcher`).
+- Leave out placeholders ("New James S. A. Corey Novella #2"), translations
+  and reissues from new-book announcements.
+- **1,000 requests a day, renewed at 08:00 UK (midnight in California), and
+  100 a minute.** Both seen in testing. Requests go a second apart. A book
+  takes two or three, so 200 a night leaves half for the day's searches.
+- **An ISBN doesn't say which book it is.** *He Who Shapes / The Infinity Box*
+  is filed as *The Infinity Box*, and would bring every edition of that; Brenda
+  Jackson's *Philip K. Dick* is filed under *The Book of Philip K. Dick*'s ISBN.
+  So the book is found by title and author, and a volume found by ISBN counts
+  only if one of them agrees (`:loose_isbns`).
+
+- **A play or a study guide isn't the book.** *Dandelion Wine* has a play, a
+  musical, a study guide and a curriculum unit under Bradbury's name, told
+  apart only by the subtitle, so such a subtitle is kept as part of the title.
+  Others are under the adapter's name with the author's second: `WorkMatcher`
+  prefers records the author leads.
+
+**Rehearsed on 47 real books (UAT, 2026-12-31):** 46 found; the one missed is
+*New Worlds Quarterly 5*. No ISBN belonged to another of Mark's books. The
+wrong ones were those plays and guides, and in a second sample of 20 (all
+found) *Luna: Moon Rising* under *Luna: Wolf Moon*, by an ISBN Open Library has
+under both: titles that differ after the colon no longer pass ISBNs on
+(`WorkMatcher.same_volume?`). Of three forthcoming books, all were
+found with a date, one with a cover (Google has none yet for the others).
+Its publisher is sometimes the distributor ("National Geographic Books" for
+Angry Robot's *Crux*), another reason it only fills gaps. The same search can
+answer differently minutes apart (an ebook of *The Day It Rained Forever* came
+and went), so its editions of a book will too.
+
+### Covers
+
+Saved like any other provider's. Google's terms restrict permanent copies;
+Mark's decision (2026-12-30) is to keep them, as opsimath is private, for one
+person, and they stand in until a better source has one.
+
+- The thumbnail is 128px wide. A full-size one exists for about half (4 of 9
+  tried); for the others Google sends a picture saying "image not available",
+  as a success. Recognise that and use the thumbnail; never save it.
+
+### Rules for every provider
+
+Mark, 2026-12-30: keep providers general. Nothing below names one; what's
+particular to Google is only how it's asked and which pictures it sends to say
+it has none, both inside `Providers::GoogleBooks`.
+
+- **Covers of books not out yet are fetched again weekly**, whichever provider
+  they came from, until three months after publication. They're often a
+  publisher's holding picture, which can't be told from a design by looking,
+  and its address may not change when the picture does, while the cover cache
+  keeps the first one for good. The new picture replaces the old wherever it
+  was saved, a wanted book's too. Never one Mark chose.
+- **A stand-in cover is replaced** once a provider ranked above has one (step
+  1, live), even by a whole jacket opened flat: lists show its front.
+
+- **Placeholder titles.** A wanted book already takes ISFDB's title overnight
+  (`TitleCleanup`), unless the two share no words, taken as a sign of a wrong
+  link. "New James S. A. Corey Novella #2" would be stuck on that, so until
+  ISFDB has the book its title follows the provider it came from, and
+  placeholders aren't offered for the wishlist.
+- **Books not out yet are asked about weekly**, as dates move; the wishlist
+  shows the date.
+- **A provider's first pass is silent**: "found in" and "new editions" are
+  announced only for a provider that has already been through the catalogue.
+- **An edition is announced once.** Google answers the same search differently
+  minutes apart, so what a provider has *ever* listed for a book is kept
+  (`ProviderEditionRefresh#seen_ids`); one that goes and comes back isn't new.
+- **A nightly limit on books asked**, a setting of each provider beside its
+  time limit.
+- **An ISBN is passed from one provider to the others only for a book they
+  haven't found.** One they know is asked for by their own id.
+
+### New books by your authors
+
+The morning digest's list (`NewReleases`) takes Google's as well as ISFDB's,
+each book once whichever has it first. Google failing or refusing is an
+alert, and so is a check that hasn't run.
+
+### The nightly jobs (checked 2026-12-30)
+
+Read before building, as trouble here would only show later, in the data.
+**Only ISFDB, so unaffected:** eBay and bargain hunting, magazines, series,
+work links, main titles, author links, image backups. **Run for every
+provider, so Google joins them:** known editions, anchored refresh, cover
+cache, and the phone's data.
+
+| Job | What would go wrong | Safeguard | Step |
+|---|---|---|---|
+| Line, series and list wants (02:30) | A book added before ISFDB has it is **added a second time** once ISFDB does: `AddBook::Create.create_work` knows a book only by its ISFDB title, and these jobs run before the lookup that links it. Possible today for the 34 wanted books not on ISFDB | Look for a book not yet on ISFDB with that title and author first, and link it | 1 |
+| Known editions (02:40) | An empty answer deletes a book's stored editions. In October 2026 Google answered every search with nothing, as a success | An empty answer never deletes a linked book's editions | 1 |
+| " | One provider raising stops the rest of the job: links, series, titles, authors | Each provider on its own; the error still fails the job, at the end | 1 |
+| " | Google's ISBNs change the list every book is looked up by, so ISFDB and Open Library are asked about all 2,650 at once, or by a wrongly matched ISBN | ISBNs are passed on only for a book the other hasn't found | 2 |
+| " | The first pass announces 2,650 books "found in Google" in the digest | A provider's first pass is silent | 2 |
+| " | More requests than the allowance | A nightly limit for each provider (200 for Google: a first pass takes two weeks) | 2 |
+| Anchored refresh (03:30) | A gap is filled only when every provider agrees, so Google differing from Open Library would stop fills that work now | The highest-ranked provider that has it fills it | 1 |
+| " | Stand-in covers stay for good | Replaced, as above | 1 |
+| Cover cache (02:10) | Saves holding and "not available" pictures for good | Covers of books not out yet fetched again weekly; the provider says which pictures mean none | 2 |
+| Phone data (03:55) | Every known ISBN of a book counts as that book, so a wrongly matched one says Mark owns something he doesn't | Title and author must both match (`WorkMatcher`), and no ISBN another book already has | 2 |
+| New releases (04:20) | Known by ISFDB title, so a book is announced twice | Matched by title and author as well | 4 |
+
+**Time.** The lookups took 2.4 minutes on 2026-12-30, but their limits (15
+minutes for ISFDB, 30 for Open Library) already add up to 03:25, five minutes
+before the anchored refresh. Open Library's is now 20 and Google's 10. (Not at the
+same time: each holds every book in memory, and the worker hasn't room for three.)
+
+### Considered
+
+- **Apple Books**: 7 of the 8 by title and better by author, but no print
+  ISBN; Google does the job alone once asked properly.
+- **Library of Congress**: open, with print ISBNs, but 3 of the 8 and only a
+  year.
+
+### Build order
+
+1. The nightly jobs made safe for a third provider (step 1 in the table).
+2. The provider: client, search, a book's editions, saved covers.
+3. Forthcoming books first when searching an author; dates on the wishlist.
+4. The nightly author check, and its alerts.
 
 ## ISFDB by title when there's no ISBN (2026-11-03)
 

@@ -25,10 +25,24 @@ class WorkMatcherTest < ActiveSupport::TestCase
     assert_empty WorkMatcher.match(past, title: "The Past Through Tomorrow: Vol. 2", author: "Robert A. Heinlein")
   end
 
+  test "a play of the book, under its adapter and then its author, isn't the book; a co-author's record is, when it's all there is" do
+    works = [ w(1, "The Day It Rained Forever", [ "Bill Whitefield", "Ray Bradbury" ]), w(2, "The Day It Rained Forever", "Ray Bradbury") ]
+
+    assert_equal [ 2 ], WorkMatcher.match(works, title: "The Day It Rained Forever", author: "Ray Bradbury").map(&:id)
+    assert_equal [ 3 ], WorkMatcher.match([ w(3, "Light Chaser", [ "Gareth L. Powell", "Peter F. Hamilton" ]) ], title: "Light Chaser", author: "Peter F. Hamilton").map(&:id)
+  end
+
   test "another author's book of the same title is not ours; folding handles punctuation" do
     assert_empty WorkMatcher.match([ w(1, "Summerland", "Jackie French") ], title: "Summerland", author: "Hannu Rajaniemi")
     assert_equal [ 2 ], WorkMatcher.match([ w(2, "Cat’s Cradle", "Kurt Vonnegut") ], title: "Cat's Cradle", author: "Kurt Vonnegut, Jr.").map(&:id)
     assert_equal [ 3 ], WorkMatcher.match([ w(3, "The Futurological Congress", "Stanisław Lem") ], title: "Futurological Congress", author: "Stanislaw Lem").map(&:id)
+  end
+
+  test "titles alike up to the colon are the same volume unless they differ after it" do
+    assert_not WorkMatcher.same_volume?("Luna: Moon Rising", "Luna: Wolf Moon")
+    assert_not WorkMatcher.same_volume?("Luna", "Artemis")
+    assert WorkMatcher.same_volume?("Crux", "Crux: Nexus Arc Book 2")
+    assert WorkMatcher.same_volume?("Moreta: Dragonlady of Pern (Dragonriders of Pern)", "Moreta: Dragonlady of Pern")
   end
 
   test "a title with a bracketed note matches records of the plain title, taken together" do

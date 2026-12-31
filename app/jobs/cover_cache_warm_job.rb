@@ -7,6 +7,9 @@
 # the printings refresh adds. ISFDB's own pictures come from its image backups
 # (IsfdbImageBackupJob).
 #
+# Before them, the covers of books not out yet are looked at again
+# (UnreleasedCovers): at most 200, a few minutes.
+#
 # One at a time, going from site to site in turn. A site that refuses is left
 # alone (CoverSource); a picture that's gone is asked for again after RETRY.
 class CoverCacheWarmJob < ApplicationJob
@@ -32,6 +35,7 @@ class CoverCacheWarmJob < ApplicationJob
   # -> covers fetched
   def perform(pause: PAUSE)
     started = Time.current
+    Rails.logger.info("covers of books not out yet: #{UnreleasedCovers.run(pause:)} changed")
     due = missing
     tonight = due.first(PER_NIGHT)
     fetched = tonight.take_while { Time.current - started < DEADLINE }.count do |url|

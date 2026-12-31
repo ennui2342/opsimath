@@ -72,7 +72,7 @@
             <% end %>
             <span class="min-w-0">
               <%= [ c["publisher"], c["publish_date"], c["binding"], c["isbn13"] || c["isbn10"], c["cover_artist"] ].select(&:present?).join(" · ") %>
-              <span class="block text-xs text-gray-500">(<%= c["provider"] == "isfdb" ? "ISFDB" : "Open Library" %>, score <%= c["score"] %>)</span>
+              <span class="block text-xs text-gray-500">(<%= Providers.label(c["provider"]) %>, score <%= c["score"] %>)</span>
             </span>
           </label>
         <% end %>

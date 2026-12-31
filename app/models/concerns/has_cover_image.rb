@@ -43,10 +43,25 @@ module HasCoverImage
     if (hit = local(url))
       return hit
     end
+    fetch_again(url)
+  end
+
+  # From its website, whatever we hold, and into the cache: the first of its
+  # addresses (Providers.cover_urls) with a picture that is one.
+  def self.fetch_again(url)
     # ISFDB's own server is never asked (Isfdb::ImageBackups): a cover its
     # backups don't have yet is pending until the next one.
     return if Isfdb::ImageBackups.isfdb?(url)
 
+    bytes, filename, content_type = Providers.cover_urls(url).lazy.filter_map { |address| download(address) }.first
+    return unless bytes
+
+    cache_write(url, bytes, filename, content_type)
+    { io: StringIO.new(bytes), filename:, content_type: }
+  end
+
+  # -> [bytes, filename, content type], or nil
+  def self.download(url)
     uri = URI.parse(url)
     source = CoverSource.new(uri.host)
     return if source.resting?
@@ -70,8 +85,13 @@ module HasCoverImage
     return if content_type.start_with?("text/")
 
     filename = File.basename(URI.parse(url).path).presence || "cover.jpg"
-    cache_write(url, response.body, filename, content_type)
-    { io: StringIO.new(response.body), filename: filename, content_type: content_type }
+    # Nor a picture saying there isn't one.
+    if Providers.no_cover?(response.body)
+      mark_gone(url)
+      return
+    end
+
+    [ response.body, filename, content_type ]
   rescue StandardError => e
     Rails.logger.warn("image fetch failed for #{url}: #{e.message}")
     nil
@@ -84,6 +104,9 @@ module HasCoverImage
   end
 
   def self.cached?(url) = !!(cover_cache_dir && url.present? && cache_paths(url).all? { |path| File.exist?(path) })
+
+  # When we last fetched it, or nil.
+  def self.cached_at(url) = (File.mtime(cache_paths(url).first) if cached?(url))
 
   def self.cache_key(url) = Digest::SHA1.hexdigest(url)
 

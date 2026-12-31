@@ -61,7 +61,7 @@ module CatalogueReport
     [
       Section.new("📚 New books by your authors", COLORS[:new_releases], releases.map(&:summary)),
       Section.new("🏷️ Books on eBay", COLORS[:selling], selling.map(&:summary)),
-      Section.new("Works found in ISFDB or Open Library", COLORS[:works],
+      Section.new("Works found in #{Providers.listed}", COLORS[:works],
                   found.map { |e| "#{'★ ' if e.details['wanted']}#{e.summary}#{' (on your wishlist)' if e.details['wanted']}" }),
       Section.new("Works linked to a different ISFDB title record", COLORS[:works], relinked.map(&:summary)),
       Section.new("Works retitled", COLORS[:works], retitled.map(&:summary)),

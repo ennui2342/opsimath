@@ -10,10 +10,10 @@
 # about Mark's book, not which printing it was thought to be.
 #
 # Queued decisions about the old printing are settled: a printing choice
-# is answered (accepted), and ISFDB / Open Library field conflicts are
+# is answered (accepted), and providers' field conflicts are
 # moot — they compared a different printing's record (rejected).
 class EditionChange
-  PROVIDERS = %w[isfdb openlibrary].freeze
+  PROVIDERS = Providers::NAMES
   IDENTIFIERS = %w[isbn13 isbn10] + PROVIDERS
 
   # Then the cascade, at once (Isfdb::WorkLinks via BookAddedJob): the

@@ -10,7 +10,8 @@
 # "Cover pending". Beyond
 # what we hold, only known cover hosts: this isn't an open proxy.
 class CoversController < ApplicationController
-  HOSTS = %w[www.isfdb.org isfdb.org covers.openlibrary.org m.media-amazon.com images-na.ssl-images-amazon.com images.amazon.com].freeze
+  HOSTS = %w[www.isfdb.org isfdb.org covers.openlibrary.org m.media-amazon.com images-na.ssl-images-amazon.com images.amazon.com
+             books.google.com].freeze
 
   # Book-shaped, and grey enough to read on light and dark.
   PENDING = <<~SVG.freeze
