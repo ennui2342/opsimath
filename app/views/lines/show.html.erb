@@ -37,6 +37,11 @@
         <%= render Ui::BookCandidateCardComponent.new(
               size: :tile, title: e.title, authors: e.authors.first(1), number:, cover_url: e.cover_url, url: (work_path(e.work) if e.work),
               detail: e.year, dim: e.status == :missing, badges: (excluded ? [ [ "Not collecting", :default ] ] : (e.status == :missing ? [] : [ [ text, variant ] ]))) do %>
+          <%# Another edition he has can be wanted in this printing too, until it is. %>
+          <% hunted = e.work&.want && Array(e.work.want.printing_override_ids).intersect?(e.pub_ids) %>
+          <% if %i[missing other_edition].include?(e.status) && !hunted && !excluded && (e.work || e.title_id) %>
+            <%= button_to "Want it", want_entry_line_path(@line.id), params: { pub_ids: e.pub_ids.join(",") }, class: card_button_class %>
+          <% end %>
           <% if e.status == :missing %>
             <%= link_to "Add", add_book_path(q: [ e.title, e.authors.first ].compact.join(" ")),
                         class: card_button_class %>

@@ -1288,7 +1288,10 @@ keeps its line (`provider_editions.pub_series_id/_name/_num`); the book
 page shows an edition's line ("The Women's Press Science Fiction #2"),
 linking to `/lines/:id` — every number in the line (isfdb-adapter
 `/pubseries`, cached a day), each marked Yours / Another edition /
-Wanted / Missing, missing ones linking to Add a book. **Collecting a
+Wanted / Missing, missing ones linking to Add a book. **Want it** (2026-12-31)
+wants one number in the line's printing without collecting the line, whether
+missing or held in another edition; it's Mark's own want, so "Stop
+collecting" leaves it. **Collecting a
 line** is a `LineWant` record, synced on creation and nightly at 02:30
 (`LineWants::Sync`): every number that isn't Mark's printing — including
 a book he has in another edition — and isn't excluded becomes a want

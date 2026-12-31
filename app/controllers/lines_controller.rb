@@ -7,6 +7,16 @@ class LinesController < ApplicationController
     @line_want = LineWant.find_by(pub_series_id: @line.id)
   end
 
+  # "Want it": one number, in this line's printing, without collecting the line.
+  def want_entry
+    line = PublicationLine.find(params[:id])
+    entry = line.entries.find { |e| e.pub_ids.intersect?(pub_ids) }
+    return redirect_to(line_path(line.id), alert: "That book isn't in this line on ISFDB.") unless entry && (entry.work || entry.title_id)
+
+    LineWants::Sync.want_entry(entry, line)
+    redirect_to line_path(line.id), notice: "“#{entry.title}” is on your wishlist, in this line's printing."
+  end
+
   def collect
     line_want = LineWant.find_or_create_by!(pub_series_id: Integer(params[:id]))
     LineWantsJob.perform_later(line_want.id)

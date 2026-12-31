@@ -71,6 +71,7 @@ Rails.application.routes.draw do
   # Publishers' lines (ISFDB publication series), and collecting one.
   resources :lines, only: [ :show ] do
     member do
+      post :want_entry
       post :collect
       delete :collect, action: :stop
       post :exclude
