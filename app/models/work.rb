@@ -57,6 +57,9 @@ class Work < ApplicationRecord
 
   validates :title, presence: true
 
+  # When it's first out, if it isn't yet ("2027-02-16"), by any provider.
+  def out_on = ReleaseDate.ahead(provider_editions.map(&:publish_date), first_year: original_publication_year)
+
   # The work's authors in credit order (role "author"), as the shop app's
   # snapshot lists them.
   def authors

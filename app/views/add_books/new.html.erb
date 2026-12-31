@@ -64,7 +64,7 @@
         </div>
         <div class="min-w-0 flex-1 text-sm">
           <p class="font-medium"><%= result.work ? work_link(result.work, result.title) : result.title %></p>
-          <p class="text-gray-600 dark:text-gray-400"><%= result.authors.join(", ") %><%= " · #{result.first_year}" if result.first_year %></p>
+          <p class="text-gray-600 dark:text-gray-400"><%= result.authors.join(", ") %><% if result.out_on %> · <span class="font-medium text-gray-900 dark:text-gray-100" data-out-on>out <%= ReleaseDate.label(result.out_on) %></span><% elsif result.first_year %> · <%= result.first_year %><% end %></p>
           <p class="text-xs text-gray-400 dark:text-gray-500">
             <%= result.providers.map { |p| provider_labels.fetch(p, p) }.join(" + ") %><%= " · #{pluralize(result.edition_count, 'edition')}" if result.edition_count.positive? %>
           </p>

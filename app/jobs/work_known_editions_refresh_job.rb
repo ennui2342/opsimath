@@ -21,6 +21,7 @@ class WorkKnownEditionsRefreshJob < ApplicationJob
     # to review.
     Rails.logger.info("ISFDB main titles fetched: #{Isfdb::MainTitles.run}")
     Rails.logger.info("titles from ISFDB: #{TitleCleanup.apply} books retitled; #{TitleCleanup.close_questions} old questions closed")
+    Rails.logger.info("forthcoming books renamed: #{ForthcomingTitles.run}")
     Rails.logger.info("authors linked to ISFDB through their books: #{AuthorLinks.run}")
     Rails.logger.info("series within bigger ones: #{SeriesParents.run} changed")
     failed = results.find(&:error)

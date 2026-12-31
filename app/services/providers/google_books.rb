@@ -18,8 +18,6 @@ module Providers
     # What it sends, as a success, for a cover it hasn't got: the size of a
     # full cover, and of a small one (2026-12-30).
     NO_COVER = %w[d42f3acc24f36b7e8a3337460d9545e3a22df51a cc7313f0f2ac7aa7bc990e3b8bbc9fddd0a19f70].freeze
-    # A book announced before it has a title: "New James S. A. Corey Novella #2".
-    PLACEHOLDER = /\A(untitled\b|new\b.+\b(book|novel|novella|title)\b.*\d*\z)/i
     WORDED = /\A(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|\w+teenth|twent\w+|thirt\w+|fort\w+|one|two|three|four|five|six|seven|eight|nine|ten)\z/
 
     # A subtitle saying it's something made from the book, not the book:
@@ -35,7 +33,7 @@ module Providers
 
     def name = "googlebooks"
 
-    def capabilities = %i[known_editions search_works loose_isbns]
+    def capabilities = %i[known_editions search_works loose_isbns newest_by]
 
     # The volumes with the book's own ISBNs, and those of its title and
     # author. An ISBN alone doesn't say which book it is here: a volume of He
@@ -51,6 +49,14 @@ module Providers
     # Title and author, or the words typed in the add-a-book box.
     def search_works(title:, author: nil, complete: false)
       works(@client.search(author ? fielded(title, author) : title))
+    end
+
+    # An author's latest works, forthcoming first. Not quoted, and in this
+    # order: by relevance it left out Merlin's Way and three of Adrian
+    # Tchaikovsky's four for 2027 (2026-12-31).
+    def newest_by(author)
+      surname = WorkMatcher.surname(author)
+      works(@client.search("inauthor:#{author.delete('"')}", order: "newest")).select { |w| w.authors.any? { |a| WorkMatcher.surname(a) == surname } }
     end
 
     def works_for_isbn(isbn) = works(with_isbn(isbn))
@@ -80,7 +86,7 @@ module Providers
     def fielded(title, author) = %(intitle:"#{title.delete('"')}" inauthor:#{WorkMatcher.surname(author)})
 
     def works(volumes)
-      volumes.reject { |v| title_of(v).blank? || title_of(v).match?(PLACEHOLDER) || authors(v).empty? }.group_by { |v| work_key(v) }.values.map do |group|
+      volumes.reject { |v| title_of(v).blank? || authors(v).empty? || Providers.placeholder?(title_of(v), authors(v)) }.group_by { |v| work_key(v) }.values.map do |group|
         first = group.first
         Work.new(provider: name, id: work_id(first), title: full_title(first), authors: authors(first),
                  first_year: group.filter_map { |v| date(v).to_s[/\A\d{4}/]&.to_i }.min,

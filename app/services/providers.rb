@@ -15,6 +15,7 @@
 #                    asks for every edition a provider can return with it
 #   :loose_isbns     its ISBNs are sometimes on the wrong book, so a printing
 #                    found by one counts only if the title or author agrees
+#   :newest_by       an author's latest works, those not out yet among them
 module Providers
   # One edition as a provider knows it — the shape ProviderEdition stores.
   # pub_series_*: the publisher's line it's in (ISFDB publication series).
@@ -68,15 +69,33 @@ module Providers
 
   def self.with(capability) = all.select { |p| p.capabilities.include?(capability) }
 
-  # Every provider's works for a title + author, searched in parallel. A
-  # provider that fails or runs over the time limit contributes nothing
-  # rather than failing the search — and its name goes into `missed`, so
-  # the page can say its results are missing rather than look as if it
-  # has no such book (The Second Trip, 2026-11-21).
+  # A book announced before it has a title: "New James S. A. Corey Novella #2",
+  # "NEW ANN LECKIE 2".
+  PLACEHOLDER = /\A(untitled\b|new\b.+\b(book|novel|novella|title)\b.*\d*\z)/i
+
+  def self.placeholder?(title, authors)
+    title.match?(PLACEHOLDER) || authors.any? { |a| "#{WorkMatcher.fold(title)} ".start_with?("new #{WorkMatcher.fold(a)} ") }
+  end
+
+  # Every provider's works for a title + author.
   def self.search_works(title:, author: nil, providers: with(:search_works), missed: [], timeout: SEARCH_TIMEOUT)
+    ask(providers, missed:, timeout:) { |p| p.search_works(title:, author:) }
+  end
+
+  # An author's latest works, forthcoming ones among them, from those that can
+  # list them (:newest_by).
+  def self.newest_by(author, providers: with(:newest_by), missed: [], timeout: SEARCH_TIMEOUT)
+    ask(providers.select { |p| p.capabilities.include?(:newest_by) }, missed:, timeout:) { |p| p.newest_by(author) }
+  end
+
+  # Asked in parallel. A provider that fails or runs over the time limit
+  # contributes nothing rather than failing the search — and its name goes
+  # into `missed`, so the page can say its results are missing rather than
+  # look as if it has no such book (The Second Trip, 2026-11-21).
+  def self.ask(providers, missed:, timeout:)
     threads = providers.map do |provider|
       Thread.new do
-        [ provider.search_works(title:, author:), true ]
+        [ yield(provider), true ]
       rescue StandardError => e
         Rails.logger.warn("provider search: #{provider.name} — #{e.class}: #{e.message}")
         [ [], false ]
@@ -95,4 +114,5 @@ module Providers
       works
     end
   end
+  private_class_method :ask
 end
