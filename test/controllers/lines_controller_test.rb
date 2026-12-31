@@ -68,6 +68,35 @@ class LinesControllerTest < ActionDispatch::IntegrationTest
     assert_not LineWant.exists?(line_want.id)
   end
 
+  test "want one book from the line, in the line's printing, without collecting it" do
+    other = Work.create!(title: "Kindred", literary_form: "novel")
+    other.work_identifiers.create!(id_type: "isfdb_title", value: "902")
+    edition = Edition.create!(publisher: "Beacon", publish_date: "2003")
+    EditionContent.create!(work: other, edition:)
+    Copy.create!(edition:, disposition: "owned")
+    stub_request(:get, "#{@isfdb}/pubseries/77").to_return(status: 200, body: { id: 77, name: "The Women's Press Science Fiction",
+      publications: [ pub(499, "1", "Walk", 900), pub(500, "2", "The Female Man", 901), pub(501, "3", "Kindred", 902) ] }.to_json)
+
+    get line_url(77)
+    assert_select "button", text: "Want it", count: 2 # not #2, which is yours
+
+    assert_enqueued_with(job: WantPrintingsJob) { post want_entry_line_url(77), params: { pub_ids: "499" } }
+    assert_redirected_to line_path(77)
+    want = Work.find_by!(title: "Walk").want
+    assert_equal [ 499 ], want.printing_override_ids
+    assert_nil want.line_want_id
+
+    post want_entry_line_url(77), params: { pub_ids: "501" } # has it, in another edition
+    assert_equal [ 501 ], other.reload.want.printing_override_ids
+
+    get line_url(77)
+    assert_select "button", text: "Want it", count: 0
+    assert_equal 0, LineWant.count
+
+    post want_entry_line_url(77), params: { pub_ids: "12345" }
+    assert_match "isn't in this line", flash[:alert]
+  end
+
   test "the publisher page lists its lines" do
     get publisher_url(name: "The Women's Press")
 
