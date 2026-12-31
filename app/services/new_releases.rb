@@ -43,10 +43,26 @@ class NewReleases
     rows.count do |row|
       id = row["_isfdb_title_id"].to_s
       next false if known.include?(id) || announced.include?(id) || !new_book?(row)
+      next false if self.class.known?(row["title"], names_of(row))
 
       CatalogueEvent.record(kind: KIND, origin: "new_releases", summary: line(row),
-                            details: { "isfdb_title_id" => id, "title" => row["title"], "date" => row["date"] })
+                            details: { "isfdb_title_id" => id, "title" => row["title"], "authors" => names_of(row), "date" => row["date"] })
     end
+  end
+
+  # In the catalogue (wanted from another provider before ISFDB had it, say),
+  # or announced already, whichever provider it came from: by title and an
+  # author's surname.
+  def self.known?(title, authors)
+    key = WorkMatcher.key(WorkMatcher.short(title))
+    surnames = authors.map { |a| WorkMatcher.surname(a) }
+    return true if CatalogueEvent.where(kind: KIND).pluck(:details).any? do |d|
+      WorkMatcher.key(WorkMatcher.short(d["title"])) == key && (d["authors"].blank? || d["authors"].any? { |a| surnames.include?(WorkMatcher.surname(a)) })
+    end
+
+    ids = Contributor.pluck(:id, :name).filter_map { |id, name| id if surnames.include?(WorkMatcher.surname(name)) }
+    Work.books.joins(:work_contributors).where(work_contributors: { contributor_id: ids, role: "author" }).distinct.pluck(:title)
+        .any? { |t| WorkMatcher.key(WorkMatcher.short(t)) == key }
   end
 
   def new_book?(row)
@@ -82,6 +98,11 @@ class NewReleases
   def authors
     @authors ||= Contributor.joins(:work_contributors).where(work_contributors: { role: "author" }).distinct
                             .each_with_object({}) { |c, h| (id = c.external_ids.to_h["isfdb"].presence) && h[id.to_s] ||= c.name }
+  end
+
+  # Everyone it's credited to, and the catalogue's own names for them.
+  def names_of(row)
+    (Array(row["authors"]).map { |a| a["name"] } + Array(row["matched_author_ids"]).filter_map { |id| authors[id.to_s] }).uniq
   end
 
   def year(date) = date.to_s[/\A\d{4}/]&.to_i&.then { |y| y.between?(1, 9998) ? y : (y == 9999 ? @today.year : nil) }
