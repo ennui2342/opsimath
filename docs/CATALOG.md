@@ -912,6 +912,16 @@ same time: each holds every book in memory, and the worker hasn't room for three
    renaming rule above: only when the ISBN it was wanted by has a new title and
    nothing of that provider's has the old one.
 4. The nightly author check, and its alerts.
+   **Built 2026-12-31**: `ForthcomingBooks`, in the 04:20 job after ISFDB's new
+   releases, so its finds head the 04:30 digest, each linked to Add a book.
+   Every living author in the catalogue (771) is asked about weekly, a seventh
+   a night: about 110 requests. News is a book in English, by that author's
+   whole name, that no provider knows to have been out before, and that isn't
+   in the catalogue or announced, whichever provider told of it
+   (`NewReleases.known?`, which ISFDB's use too). On 87 authors' real answers:
+   16 books dated ahead, 8 of them news and all right; the rest were three by
+   other people and five reissues. Every author failing, or no allowance left
+   at all, fails the job, which alerts.
 
 ## ISFDB by title when there's no ISBN (2026-11-03)
 
@@ -1322,7 +1332,8 @@ each new one once (a `new_release` CatalogueEvent: "[Title](ISFDB) by
 Author — date · type"). Not news: omnibuses, "uncredited", other languages,
 retitlings and translations of old books, chapbooks of old stories, books
 by authors long dead, books already catalogued (NewReleases has the
-rules). It replaced an aswarm pipeline that scraped isfdb.org's
+rules). Those not out yet come from Google Books as well (`ForthcomingBooks`,
+2026-12-31). It replaced an aswarm pipeline that scraped isfdb.org's
 forthcoming-books page for every author into #general.
 
 ## Pending decisions stay live (2026-11-02)

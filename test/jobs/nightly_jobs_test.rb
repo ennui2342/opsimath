@@ -119,8 +119,26 @@ class NightlyJobsTest < ActiveJob::TestCase
                                 language: "eng", variant_of: nil, matched_author_ids: [ 55 ],
                                 authors: [ { id: 55, name: "Becky Chambers", died_date: nil } ] } ], method: :post)
 
-    assert_equal 1, NewReleasesJob.perform_now
+    assert_equal "1 from ISFDB, 0 not out yet", NewReleasesJob.perform_now
     assert_match(/As You Wake/, CatalogueEvent.find_by!(kind: "new_release").summary)
+  end
+
+  test "new releases: one not out yet, from Google Books" do
+    ENV["GOOGLE_BOOKS_API_KEY"] = "k"
+    today = Date.current
+    id = Contributor.maximum(:id).to_i + 1
+    id += 1 until id % 7 == today.jd % 7 # the author's night
+    Contributor.create!(id:, name: "Ann Leckie").work_contributors.create!(work: Work.create!(title: "Provenance", literary_form: "novel"), role: "author")
+    stub_request(:post, "#{ENV['ISFDB_ADAPTER_URL']}/releases").to_return(body: "[]")
+    stub_request(:get, %r{\A#{ENV['ISFDB_ADAPTER_URL']}/search}).to_return(body: "[]")
+    stub_request(:get, %r{openlibrary\.org/search}).to_return(body: { docs: [] }.to_json)
+    volume = { id: "a", volumeInfo: { title: "Little Truths", authors: [ "Ann Leckie" ], publishedDate: (today + 200).iso8601, language: "en" } }
+    stub_request(:get, /googleapis/).to_return(body: { items: [ volume ] }.to_json)
+
+    assert_equal "0 from ISFDB, 1 not out yet", NewReleasesJob.perform_now
+    assert_match(/Little Truths.*by Ann Leckie/, CatalogueEvent.find_by!(kind: "new_release").summary)
+  ensure
+    ENV.delete("GOOGLE_BOOKS_API_KEY")
   end
 
   test "pending decisions: one with nothing left to decide is closed, and said so" do
