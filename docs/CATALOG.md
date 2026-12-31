@@ -783,7 +783,9 @@ filling, as for Open Library.
 - **20 a page.** At 40 it silently drops rows (40 of 71).
 - **By relevance and by newest, together**: each misses books the other has.
   Together they found all ten forthcoming books tried, one under a
-  placeholder title. Tuned on those ten: try other authors before trusting it.
+  placeholder title. On ten other authors (2026-12-31) newest found four new
+  books relevance didn't, and Le Guin's reissues, so a book first out years
+  ago isn't counted as forthcoming (`ReleaseDate.ahead`).
 - It lists volumes, not works: group them by title and author (`WorkMatcher`).
 - Leave out placeholders ("New James S. A. Corey Novella #2"), translations
   and reissues from new-book announcements.
@@ -901,6 +903,14 @@ same time: each holds every book in memory, and the worker hasn't room for three
 1. The nightly jobs made safe for a third provider (step 1 in the table).
 2. The provider: client, search, a book's editions, saved covers.
 3. Forthcoming books first when searching an author; dates on the wishlist.
+   **Built 2026-12-31.** An author's name typed in Add a book also asks for
+   their newest (`:newest_by`, one more request); their own books come before
+   those about them, and the ones not out yet first, soonest first. Of titles that match equally, one that is just the words
+   typed comes first (*Little Truths* was sixth, below *Big Little Truths*).
+   "Out 16 Feb 2027" replaces "Buy new" on the wishlist, and is on the book's
+   page. `ForthcomingTitles` (in the 02:40 job, after ISFDB's titles) is the
+   renaming rule above: only when the ISBN it was wanted by has a new title and
+   nothing of that provider's has the old one.
 4. The nightly author check, and its alerts.
 
 ## ISFDB by title when there's no ISBN (2026-11-03)

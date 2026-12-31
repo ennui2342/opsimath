@@ -6,7 +6,8 @@
 
 <div class="w-full max-w-3xl">
   <%= render Ui::BookMastheadComponent.new(work: @work, link_title: false,
-                                           badges: [ [ @work.literary_form, :default ] ] + @work.statuses.map { |s| badge[s] }) do %>
+                                           badges: [ [ @work.literary_form, :default ] ] + @work.statuses.map { |s| badge[s] } +
+                                                   (@work.out_on ? [ [ "Out #{ReleaseDate.label(@work.out_on)}", :accent ] ] : [])) do %>
     <% if (issue = @work.periodical_issue) %>
       <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
         An issue of <%= link_to issue.periodical.name, periodical_path(issue.periodical), class: "text-gray-700 hover:underline dark:text-gray-300" %>

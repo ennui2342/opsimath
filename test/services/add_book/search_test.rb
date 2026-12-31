@@ -88,6 +88,47 @@ module AddBook
       assert_nil Search.numbers_as("I, Robot", :digits)
     end
 
+    # A provider that can list an author's newest too.
+    class NewestProvider < FakeProvider
+      attr_accessor :newest, :asked
+      def capabilities = %i[search_works newest_by]
+      def newest_by(author) = (self.asked = author; newest)
+    end
+
+    def dated(id, title, date, first_year: nil, author: "Ann Leckie")
+      work("googlebooks", id, title, [ author ], first_year:, editions: [ Providers::Edition.new(provider: "googlebooks", id:, publish_date: date) ])
+    end
+
+    test "an author's name: what they have coming is asked for, and comes first, soonest first; a reissue doesn't" do
+      soon, later = [ 2.months, 8.months ].map { |t| t.from_now.to_date.iso8601 }
+      isfdb = FakeProvider.new("isfdb", [ work("isfdb", "1", "Ancillary Justice", [ "Ann Leckie" ], first_year: 2013), work("isfdb", "2", "Provenance", [ "Ann Leckie" ], first_year: 2017),
+                                          work("isfdb", "3", "Reading Ann Leckie", [ "A Critic" ]) ])
+      google = NewestProvider.new("googlebooks", [ dated("a", "Little Truths", later) ])
+      google.newest = [ dated("a", "Little Truths", later), dated("b", "By a Whisker", soon), dated("c", "Provenance", soon) ]
+
+      results = Search.new(providers: [ isfdb, google ]).run("leckie")
+
+      assert_equal "Ann Leckie", google.asked
+      assert_equal [ "By a Whisker", "Little Truths", "Provenance", "Ancillary Justice", "Reading Ann Leckie" ], results.map(&:title)
+      assert_equal [ soon, later, nil, nil, nil ], results.map(&:out_on)
+      assert_equal 1, results.second.provider_works.size
+    end
+
+    test "a surname that's more a title: the title's search" do
+      google = NewestProvider.new("googlebooks", [ dated("a", "Grass", "1989", author: "Sheri S. Tepper"), dated("b", "Leaves of Grass", "1855", author: "Walt Whitman"),
+                                                   dated("c", "The Tin Drum", "1959", author: "Günter Grass") ])
+
+      assert_equal [ "Grass", "Leaves of Grass", "The Tin Drum" ], Search.new(providers: [ google ]).run("grass").map(&:title)
+      assert_nil google.asked
+    end
+
+    test "a title: no author's newest is asked for, and the title itself comes before one holding its words" do
+      google = NewestProvider.new("googlebooks", [ dated("a", "Big Little Truths", "2019", author: "Jo Bloggs"), dated("b", "Little Truths", 8.months.from_now.to_date.iso8601) ])
+
+      assert_equal [ "Little Truths", "Big Little Truths" ], Search.new(providers: [ google ]).run("little truths").map(&:title)
+      assert_nil google.asked
+    end
+
     test "an ISBN is looked up rather than searched" do
       provider = FakeProvider.new("isfdb", [], [ work("isfdb", "1911", "Crossfire", [ "Nancy Kress" ]) ])
 

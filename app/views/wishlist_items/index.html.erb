@@ -38,11 +38,13 @@
           </span>
           <%= link_to wishlist_item_path(view.want), class: "flex flex-none items-center gap-2 rounded px-2 py-1 hover:bg-gray-50 dark:hover:bg-gray-800", title: "Bargain hunting" do %>
             <% if cheapest&.total %><span class="text-sm font-medium"><%= gbp.(cheapest.total) %></span><% end %>
-            <% badge = if !view.hunted? then "Buy new"
+            <% out_on = view.want.work.out_on %>
+            <% badge = if out_on then "Out #{ReleaseDate.label(out_on)}"
+                       elsif !view.hunted? then "Buy new"
                        elsif view.covers.empty? then "Any copy"
                        else "#{view.covers.count(&:chosen)}/#{view.covers.size} covers"
                        end %>
-            <%= render Ui::BadgeComponent.new(text: badge, variant: view.hunted? ? :info : :default) %>
+            <%= render Ui::BadgeComponent.new(text: badge, variant: view.hunted? && !out_on ? :info : :default) %>
             <span aria-hidden="true" class="text-gray-400">›</span>
           <% end %>
       </li>

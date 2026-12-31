@@ -34,6 +34,18 @@ class WishlistItemsControllerTest < ActionDispatch::IntegrationTest
     assert_select "li time[datetime=?]", older.created_at.to_date.iso8601
   end
 
+  test "a book not out yet shows when it is, on the list, its page and the book's" do
+    work = Work.create!(title: "Merlin's Way", literary_form: "novel", original_publication_year: Date.current.year + 1)
+    want = work.create_want!
+    date = Date.new(Date.current.year + 1, 2, 16)
+    work.provider_editions.create!(provider: "googlebooks", provider_id: "x", publish_date: date.iso8601)
+
+    [ wishlist_items_url, wishlist_item_url(want), work_url(work) ].each do |url|
+      get url
+      assert_select "span", { text: "Out 16 Feb #{date.year}", count: 1 }, url
+    end
+  end
+
   test "index lists the wishlist with each hunted book's chosen covers" do
     get wishlist_items_url
 

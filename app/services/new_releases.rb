@@ -92,11 +92,7 @@ class NewReleases
     return "forthcoming" if date.to_s.start_with?("9999")
 
     parts = date.to_s.split("-").map(&:to_i)
-    shown = case parts.size
-    when 3 then Date.new(*parts).strftime("%-d %b %Y")
-    when 2 then Date.new(parts[0], parts[1]).strftime("%b %Y")
-    else date.to_s
-    end
+    shown = ReleaseDate.label(date)
     Date.new(parts[0], parts[1] || 12, parts[2] || 1) > @today ? "out #{shown}" : shown
   rescue Date::Error
     date.to_s

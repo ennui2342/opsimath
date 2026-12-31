@@ -8,7 +8,7 @@ module Providers
 
       def initialize(answers) = (@answers = answers; @asked = [])
 
-      def search(query) = (@asked << query; @answers.fetch(query, []))
+      def search(query, order: nil) = (@asked << [ query, order ].compact.join(" by "); @answers.fetch(@asked.last, []))
     end
 
     def volume(id, title, author: "Ann Leckie", subtitle: nil, isbn: nil, date: "2027-02-02", ebook: false, cover: true, language: "en", pages: 0)
@@ -63,6 +63,11 @@ module Providers
       known = p.known_editions(isbns: [ "9780450031939" ], work_ids: [ "Thorns|Robert Silverberg" ])
       assert_equal %w[a b], known.editions.map(&:id)
       assert_equal KnownEditions.new(work_ids: [], editions: known.editions.first(1)), p.known_editions(isbns: [ "9780450031939" ]) # not which book it is
+    end
+
+    test "an author's newest, nobody else's" do
+      p = provider("inauthor:Ann Leckie by newest" => [ volume("a", "By a Whisker"), volume("b", "Other", author: "Ann Smith"), volume("c", "Untitled Leckie"), volume("d", "NEW ANN LECKIE 2") ])
+      assert_equal [ "By a Whisker" ], p.newest_by("Ann Leckie").map(&:title)
     end
 
     test "nothing known by ISBN or id is nothing" do

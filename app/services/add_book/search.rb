@@ -19,6 +19,11 @@ module AddBook
     Result = Struct.new(:title, :authors, :first_year, :cover_url, :provider_works, :work, keyword_init: true) do
       def providers = provider_works.map(&:provider).uniq
 
+      # The day it's out, when that's to come.
+      def out_on
+        ReleaseDate.ahead(provider_works.flat_map { |w| Array(w.editions).map(&:publish_date) }, first_year: [ first_year, work&.original_publication_year ].compact.min)
+      end
+
       def edition_count = provider_works.sum { |w| w.edition_count.to_i }
 
       # What the next request needs, compactly (it travels signed): each
@@ -67,6 +72,8 @@ module AddBook
       return [] if isbn && (@magazine = magazine_of(isbn))
 
       works = isbn ? isbn_works(isbn) : search(query)
+      @author = author_typed(works, query) unless isbn
+      works = (works + Providers.newest_by(@author, providers: @providers, missed: @missed)).uniq { |w| [ w.provider, w.id ] } if @author
       results = group(works.reject { |w| foreign_only?(w) })
       isbn ? results : rank(results, query).first(MAX_RESULTS)
     end
@@ -88,6 +95,23 @@ module AddBook
 
       (works + self.class.variants(query).drop(1).flat_map { |q| Providers.search_works(title: q, providers: @providers, missed: @missed) })
         .uniq { |w| [ w.provider, w.id ] }
+    end
+
+    # The author, when it's an author's name that was typed: more of the works
+    # found are by someone of that name than have it in the title ("grass"
+    # finds Tepper's book, not Günter Grass's). As the results give it, the
+    # one most of them do ("leckie" is Ann Leckie).
+    def author_typed(works, query)
+      words = fold(query).split
+      held, others = works.partition { |w| (words - fold(w.title).split).empty? }
+      names = others.filter_map { |w| Array(w.authors).find { |a| (words - fold(a).split).empty? } }
+      names.group_by { |a| fold(a) }.values.max_by(&:size)&.first if names.size > held.size
+    end
+
+    # By the author typed, however each provider writes the name ("Ursula Le
+    # Guin", "Ursula K. Le Guin").
+    def theirs?(result)
+      result.authors.any? { |a| WorkMatcher.surname(a) == WorkMatcher.surname(@author) && fold(a)[0] == fold(@author)[0] }
     end
 
     # Every word typed (bar an author's) is in the title — a word typed
@@ -153,15 +177,20 @@ module AddBook
       work.provider == "isfdb" && eds.any? && eds.none? { |e| ENGLISH.include?(e.language.to_s.downcase) }
     end
 
-    # Title words found count double, author words once; a book both
-    # providers know edges ahead; then the order the providers gave.
+    # An author's name typed: their books before those about them, and first
+    # the ones not out yet, soonest first (Mark, 2026-12-30). Otherwise title
+    # words found count double, author words once, and a title that is just
+    # the words typed comes before one that holds them (Little Truths, Big
+    # Little Truths). Then a book more providers know; the order they gave.
     def rank(results, query)
       words = fold(query).split
       results.each_with_index.sort_by do |r, i|
         title = " #{fold(r.title)} "
         authors = " #{fold(r.authors.join(' '))} "
         score = words.sum { |w| (title.include?(" #{w} ") ? 2 : 0) + (authors.include?(" #{w} ") ? 1 : 0) }
-        [ -score, -r.providers.size, i ]
+        exact = (fold(short(r.title)).split - words).empty?
+        theirs = @author && theirs?(r)
+        [ theirs ? 0 : 1, theirs ? 0 : -score, (r.out_on if theirs) || "9999", exact && !theirs ? 0 : 1, -r.providers.size, i ]
       end.map(&:first)
     end
 

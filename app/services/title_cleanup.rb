@@ -63,10 +63,12 @@ class TitleCleanup
     work.update!(title:, field_sources: work.field_sources.merge("title" => source))
     return if from == title
 
-    before = source == "manual" ? "Mark set it" : "ISFDB's"
+    label = Providers::LABELS.fetch(source, "ISFDB")
+    theirs = "#{label}#{label.end_with?('s') ? "'" : "'s"}"
+    before = source == "manual" ? "Mark set it" : theirs
     work.work_alternate_titles.create!(title: from, note: "its title before #{before}") unless work.work_alternate_titles.exists?(title: from)
     CatalogueEvent.record(kind: "retitled", origin: (source == "manual" ? nil : "title_cleanup"), work:,
-                          summary: "Work retitled: “#{from}” → #{source == 'manual' ? '' : "ISFDB's "}“#{title}”")
+                          summary: "Work retitled: “#{from}” → #{"#{theirs} " unless source == 'manual'}“#{title}”")
   end
 
   # Linked to an ISFDB record that shares nothing with it — likely the

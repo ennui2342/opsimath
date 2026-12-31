@@ -5,6 +5,7 @@
 <div class="w-full max-w-5xl">
   <%= render Ui::BookMastheadComponent.new(work: @view.want.work, died: true, size: :compact,
                                            badges: [ [ rule_labels.fetch(@view.rule.rule, @view.rule.rule.to_s.humanize), (@view.hunted? ? :info : :default) ],
+                                                     ([ "Out #{ReleaseDate.label(@view.want.work.out_on)}", :accent ] if @view.want.work.out_on),
                                                      ([ "Covers chosen", :accent ] if @view.overridden?) ].compact) %>
 
   <% toggle = "text-sm text-green-700 hover:underline dark:text-green-400" %>
