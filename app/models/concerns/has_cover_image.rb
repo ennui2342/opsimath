@@ -46,15 +46,27 @@ module HasCoverImage
     fetch_again(url)
   end
 
-  # From its website, whatever we hold, and into the cache: the first of its
-  # addresses (Providers.cover_urls) with a picture that is one.
-  def self.fetch_again(url)
+  # The least alike a larger picture and the cover it's a larger version of
+  # can be (CoverCompareClient's ratio). Of 52 Google sent, 2026-12-31: the
+  # same cover scored 0.19 and up, bar one at 0.10; another edition's with the
+  # same art 0.10; an inside page or another cover 0.05 or less.
+  SAME_PICTURE = 0.15
+
+  # From its website, whatever we hold, and into the cache: the largest of
+  # its addresses' (Providers.cover_urls) pictures that's the same cover as
+  # the last, which is the one its provider shows. Asked for something larger,
+  # Google sent the half-title page of Imaginary Communities, a white page,
+  # and for 15 of 52 books not the cover it shows: an inside page, or another
+  # edition's (2026-12-31). Not known to be the same, it isn't used.
+  def self.fetch_again(url, compare: Enrichment::CoverCompareClient.new)
     # ISFDB's own server is never asked (Isfdb::ImageBackups): a cover its
     # backups don't have yet is pending until the next one.
     return if Isfdb::ImageBackups.isfdb?(url)
 
-    bytes, filename, content_type = Providers.cover_urls(url).lazy.filter_map { |address| download(address) }.first
-    return unless bytes
+    *larger, shown = Providers.cover_urls(url)
+    picture = download(shown) or return
+    bytes, filename, content_type = larger.lazy.filter_map { |address| download(address) }
+                                          .find { |bigger, *| compare.compare(bigger, picture.first)&.then { |r| r.ratio >= SAME_PICTURE } } || picture
 
     cache_write(url, bytes, filename, content_type)
     { io: StringIO.new(bytes), filename:, content_type: }
@@ -152,9 +164,31 @@ module HasCoverImage
 
     FileUtils.mkdir_p(cover_cache_dir)
     bytes_path, meta_path = cache_paths(url)
+    replaced = File.exist?(bytes_path) && File.binread(bytes_path) != bytes.b
     File.binwrite(bytes_path, bytes)
     File.write(meta_path, JSON.generate(url: url, filename: filename, content_type: content_type))
+    File.open(File.join(cover_cache_dir, REPLACED), "a") { |f| f.puts("#{cache_key(url)} #{Digest::SHA1.hexdigest(bytes).first(8)}") } if replaced
   rescue StandardError => e
     Rails.logger.warn("cover cache write failed for #{url}: #{e.message}")
+  end
+
+  # Browsers keep a cover for a year (CoversController), so one whose picture
+  # has changed needs a new address, or a phone that has seen the old one goes
+  # on showing it: this, on the end (ApplicationHelper#cover_src). Few ever
+  # change, so they're listed in one file, read once a request: asking the NAS
+  # about each cover on a page would be slow.
+  REPLACED = "replaced".freeze
+
+  def self.version(url)
+    Current.cover_versions ||= replaced_versions
+    Current.cover_versions[cache_key(url)] if Current.cover_versions.any?
+  end
+
+  def self.replaced_versions
+    return {} unless cover_cache_dir
+
+    File.readlines(File.join(cover_cache_dir, REPLACED), chomp: true).to_h { |line| line.split(" ", 2) }
+  rescue Errno::ENOENT
+    {}
   end
 end

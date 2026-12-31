@@ -69,6 +69,6 @@ module ApplicationHelper
   def cover_src(url)
     return if url.blank?
 
-    CoversController.proxied?(url) || HasCoverImage.cached?(url) ? Rails.application.routes.url_helpers.cover_path(u: url) : url
+    CoversController.proxied?(url) || HasCoverImage.cached?(url) ? Rails.application.routes.url_helpers.cover_path({ u: url, v: HasCoverImage.version(url) }.compact) : url
   end
 end

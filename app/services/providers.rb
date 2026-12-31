@@ -59,7 +59,8 @@ module Providers
   # The identifier each provider's works are linked to a book by.
   def self.work_id_types = REGISTRY.zip(NAMES).to_h { |klass, name| [ name, klass.constantize::WORK_ID_TYPE ] }
 
-  # A cover's addresses, best first, and whether a picture means "no cover":
+  # A cover's addresses, largest first and the one its provider shows last
+  # (HasCoverImage.fetch_again checks the others against it), and whether a picture means "no cover":
   # each provider knows its own.
   def self.cover_urls(url) = REGISTRY.map(&:constantize).select { |c| c.respond_to?(:cover_urls) }.reduce([ url ]) { |urls, c| urls.flat_map { |u| c.cover_urls(u) } }.uniq
 

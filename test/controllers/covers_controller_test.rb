@@ -65,6 +65,23 @@ class CoversControllerTest < ActionDispatch::IntegrationTest
     assert_nil helper.cover_src("")
   end
 
+  test "a cover whose picture has changed gets a new address, as browsers keep the old one a year" do
+    helper = ApplicationController.helpers
+    address = -> { Current.cover_versions = nil; helper.cover_src(@url) }
+    2.times { HasCoverImage.cache_write(@url, "PAGE", "x.png", "image/png") }
+    first = address.()
+    assert_equal "/cover?u=#{CGI.escape(@url)}", first
+
+    HasCoverImage.cache_write(@url, "COVER", "x.jpg", "image/jpeg")
+    second = address.()
+    assert_match(/&v=\h{8}\z/, second)
+    get second
+    assert_equal "COVER", response.body
+
+    HasCoverImage.cache_write(@url, "NEWER", "x.jpg", "image/jpeg")
+    assert_not_includes [ first, second ], address.()
+  end
+
   test "a cover we hold is served whatever site it's from; cover_src sends it here" do
     url = "https://www.bookscans.com/x.jpg"
     get cover_url(u: url)
