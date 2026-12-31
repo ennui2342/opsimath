@@ -22,7 +22,8 @@ module GoogleBooks
 
     test "too many in a minute isn't the day's allowance spent" do
       stub_request(:get, /googleapis/).to_return(status: 429, body: "limit 'Queries per minute per user'")
-      assert_raises(GoogleBooks::ServiceError) { Client.new(min_interval: 0).search("x") }
+      client = Client.new(min_interval: 0) # first: loading it is what defines ServiceError
+      assert_raises(ServiceError) { client.search("x") }
     end
   end
 end
