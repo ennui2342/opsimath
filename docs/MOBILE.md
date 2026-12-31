@@ -34,6 +34,12 @@ reviews. **Read-only.**
 It has to work with no signal — bookshop basements, rural high streets —
 so every answer comes from data already on the phone.
 
+A different question, **"what on this shelf is worth buying?"**, isn't
+Pocket's: it needs the spines read from a photo, ISFDB, and judgement, and
+the follow-ups ("these are 3 for 2") are a conversation. That's the `/shop`
+skill (`.claude/skills/shop`), used by sending shelf photos to an opsimath
+Claude session. Online only, on purpose (2026-12-31).
+
 ## Where this sits relative to Turbo Native
 
 `PHILOSOPHY.md` principles 17/18 line up **Turbo Native** for an eventual

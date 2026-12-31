@@ -14,7 +14,7 @@ changing an area, and update it in the same change:
 | `CATALOG.md` | Adding books, editions, ISFDB/Open Library links, the relink cascade, titles, nightly jobs |
 | `DATA_MODEL.md` | Work / Edition / Copy and the rest |
 | `DESIGN_SYSTEM.md`, `UI_PRINCIPLES.md` | UI tokens and components; check new screens against them |
-| `MOBILE.md` | The offline "pocket" PWA |
+| `MOBILE.md` | The offline "pocket" PWA (shelf photos from a shop are the `/shop` skill instead) |
 | `LISTS.md`, `BARGAIN_HUNTING.md`, `AUTHORITY_CONTROL.md`, `HOME.md` | Those features |
 | `SELLING.md` | Selling duplicates and replaced copies on eBay |
 | `MAGAZINES.md` | Magazines, their issues and gaps (being built) |

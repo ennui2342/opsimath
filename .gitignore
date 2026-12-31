@@ -44,8 +44,9 @@
 .DS_Store
 
 # Claude Code session-local tooling state (e.g. scheduled-task locks) —
-# not part of the project, shouldn't be committed.
-/.claude/
+# not part of the project, shouldn't be committed. Its skills are.
+/.claude/*
+!/.claude/skills/
 
 # Real personal reading-history data used as local import/test fixtures —
 # not tracked, even though this repo is private. See docs/INTEGRATIONS.md.
