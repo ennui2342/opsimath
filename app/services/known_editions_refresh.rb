@@ -230,19 +230,24 @@ class KnownEditionsRefresh
     rejected = work.work_identifiers.where(id_type: "#{@id_type}_rejected").pluck(:value)
     return if suddenly_empty?(work, rows, had_ids, had_links - rejected)
 
+    # Everything it has ever listed for the book: one that goes and comes
+    # back isn't new (Google's answers vary from one minute to the next).
+    seen = ProviderEditionRefresh.find_by(work:, provider: @provider.name)&.seen_ids.to_a | had_ids
+
     ProviderEdition.transaction do
       if rows.any?
         ProviderEdition.upsert_all(rows, unique_by: [ :work_id, :provider, :provider_id ],
                                          update_only: UPDATED_COLUMNS, record_timestamps: false)
       end
       work.provider_editions.where(provider: @provider.name).where.not(provider_id: rows.map { |r| r[:provider_id] }).delete_all
-      ProviderEditionRefresh.upsert({ work_id: work.id, provider: @provider.name, refreshed_at: now, queried_isbns: isbns },
+      ProviderEditionRefresh.upsert({ work_id: work.id, provider: @provider.name, refreshed_at: now, queried_isbns: isbns,
+                                      seen_ids: seen | rows.map { |r| r[:provider_id] } },
                                     unique_by: [ :work_id, :provider ])
     end
     links = link(work.reload, known, rejected)
     # "Found": the work's first link to the provider — not another title
     # added to one it had (Mark, 2026-11-15: 17 of 18 "found in ISFDB" were).
-    record_events(work, had_links.empty? ? links - rejected : [], had_ids.empty? ? [] : rows.reject { |r| had_ids.include?(r[:provider_id]) })
+    record_events(work, had_links.empty? ? links - rejected : [], seen.empty? ? [] : rows.reject { |r| seen.include?(r[:provider_id]) })
   end
 
   # Nothing, for a book linked to the provider whose editions it gave before:

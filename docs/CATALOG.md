@@ -848,6 +848,9 @@ it has none, both inside `Providers::GoogleBooks`.
   shows the date.
 - **A provider's first pass is silent**: "found in" and "new editions" are
   announced only for a provider that has already been through the catalogue.
+- **An edition is announced once.** Google answers the same search differently
+  minutes apart, so what a provider has *ever* listed for a book is kept
+  (`ProviderEditionRefresh#seen_ids`); one that goes and comes back isn't new.
 - **A nightly limit on books asked**, a setting of each provider beside its
   time limit.
 - **An ISBN is passed from one provider to the others only for a book they

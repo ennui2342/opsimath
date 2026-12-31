@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -420,6 +420,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_190000) do
     t.string "provider", null: false
     t.datetime "refreshed_at", null: false
     t.string "queried_isbns", default: [], null: false, array: true
+    t.string "seen_ids", default: [], null: false, array: true
     t.index ["work_id", "provider"], name: "index_provider_edition_refreshes_on_work_id_and_provider", unique: true
   end
 

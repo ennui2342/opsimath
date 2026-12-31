@@ -248,6 +248,22 @@ class KnownEditionsRefreshTest < ActiveSupport::TestCase
     assert_match(/1 new edition known in ISFDB \(Tor #{recent}\)/, event.summary)
   end
 
+  test "a printing that goes and comes back isn't announced again; a new one still is" do
+    recent = Date.current.year.to_s
+    answer = lambda do |*ids|
+      travel 8.days
+      refresh(FakeProvider.new("9780765304674" => [ "1911", ids.map { |id| ed(id, publish_date: recent) } ]))
+      CatalogueEvent.where(kind: "new_printings").order(:id).map { |e| e.details["provider_ids"] }
+    end
+
+    assert_empty answer.("1", "2") # the first fill
+    assert_equal [ [ "3" ] ], answer.("1", "3")
+    assert_equal [ [ "3" ] ], answer.("1")
+    assert_equal [ [ "3" ] ], answer.("1", "2", "3"), "2 and 3 are back, not new"
+    assert_equal [ [ "3" ], [ "4" ] ], answer.("3", "4")
+    assert_equal %w[1 2 3 4], ProviderEditionRefresh.find_by!(work: @work).seen_ids.sort
+  end
+
   test "printings fetched before refetch_before are fetched again" do
     work = Work.create!(title: "The Snow Queen", literary_form: "novel")
     ProviderEditionRefresh.create!(work:, provider: "isfdb", refreshed_at: 1.hour.ago, queried_isbns: [])
