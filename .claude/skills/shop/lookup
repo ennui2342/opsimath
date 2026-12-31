@@ -1,0 +1,10 @@
+#!/bin/sh
+# Books on stdin, a line each: "Title | Author | Publisher | ISBN digits".
+# Prints Mark's taste, then what's known of each. --books-only leaves out his
+# taste, for a second look. Reads production, changes nothing.
+taste=1
+[ "$1" = "--books-only" ] && taste=0
+books=$(base64 | tr -d '\n')
+kubectl -n opsimath exec -i deploy/opsimath-worker -c opsimath-worker -- \
+  env MALLOC_ARENA_MAX=2 TASTE="$taste" BOOKS="$books" bin/rails runner - \
+  < "$(dirname "$0")/lookup.rb" 2>&1 | grep -v "^Enum element"
