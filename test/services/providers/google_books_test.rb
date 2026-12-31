@@ -74,17 +74,28 @@ module Providers
       assert_equal KnownEditions.new(work_ids: [], editions: []), provider({}).known_editions(isbns: [])
     end
 
+    Compare = Struct.new(:ratio) do
+      def compare(*) = ratio && Enrichment::CoverCompareClient::Result.new(ratio:, inliers: 500)
+    end
+
     test "a cover: the full size when there is one, else the small; never the picture saying there's none" do
       small = format(GoogleBooks::COVER_URL, "G2")
       none = file_fixture("google_no_cover.png").binread # as Google sent it, 2026-12-30
-      full = stub_request(:get, small.sub("zoom=1", "zoom=0")).to_return({ body: none, headers: { "Content-Type" => "image/png" } }, { body: none },
-                                                                        { body: "FULL", headers: { "Content-Type" => "image/jpeg" } })
-      stub_request(:get, small).to_return({ body: "SMALL", headers: { "Content-Type" => "image/jpeg" } }, { body: none })
+      jpeg = { "Content-Type" => "image/jpeg" }
+      stub_request(:get, small.sub("zoom=1", "zoom=0")).to_return({ body: none, headers: { "Content-Type" => "image/png" } }, { body: "FULL", headers: jpeg })
+      stub_request(:get, small).to_return({ body: "SMALL", headers: jpeg }, { body: none }, { body: "SMALL", headers: jpeg })
 
       assert_equal "SMALL", HasCoverImage.fetch_image(small)[:io].read
       assert_nil HasCoverImage.fetch_image(small)
-      assert_equal "FULL", HasCoverImage.fetch_image(small)[:io].read
-      assert_requested full, times: 3
+      assert_equal "FULL", HasCoverImage.fetch_again(small, compare: Compare.new(0.19))[:io].read
+    end
+
+    test "a full-size picture that isn't the small one's cover, or can't be compared with it, isn't used" do
+      small = format(GoogleBooks::COVER_URL, "jbAwDwAAQBAJ") # Imaginary Communities, whose full size was a white page
+      stub_request(:get, small.sub("zoom=1", "zoom=0")).to_return(body: "PAGE", headers: { "Content-Type" => "image/png" })
+      stub_request(:get, small).to_return(body: "SMALL", headers: { "Content-Type" => "image/jpeg" })
+
+      [ 0.0, 0.1, nil ].each { |ratio| assert_equal "SMALL", HasCoverImage.fetch_again(small, compare: Compare.new(ratio))[:io].read }
     end
   end
 end

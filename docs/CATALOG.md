@@ -825,6 +825,16 @@ person, and they stand in until a better source has one.
 - The thumbnail is 128px wide. A full-size one exists for about half (4 of 9
   tried); for the others Google sends a picture saying "image not available",
   as a success. Recognise that and use the thumbnail; never save it.
+- **The full-size picture isn't always the cover** (2026-12-31). *Imaginary
+  Communities* was added with the right cover showing and saved as a white
+  page: Google's full-size "front cover" was its half-title page. Of 52 books
+  with a full-size picture, about 15 had one that wasn't the thumbnail's: an
+  inside page, or another edition's cover (*The Hydrogen Sonata*, *Blue
+  Remembered Earth*). So a larger picture is used only if cover-compare says
+  it's the thumbnail's (`HasCoverImage::SAME_PICTURE`, 0.15); if not, or it
+  can't be asked, the thumbnail is.
+- **A cover whose picture changes gets a new address** (`&v=`,
+  `HasCoverImage.version`), as browsers keep each for a year.
 
 ### Rules for every provider
 

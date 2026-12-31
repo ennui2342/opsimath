@@ -61,8 +61,8 @@ module Providers
 
     def works_for_isbn(isbn) = works(with_isbn(isbn))
 
-    # The addresses to try for one of its covers, best first: the full-size
-    # one, which about half have.
+    # The addresses to try for one of its covers, the full-size one
+    # first. About half have it, and it isn't always the same picture.
     def self.cover_urls(url)
       url.start_with?("https://#{COVER_HOST}/") ? [ url.sub("zoom=1", "zoom=0"), url ].uniq : [ url ]
     end
