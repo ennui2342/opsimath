@@ -796,6 +796,24 @@ filling, as for Open Library.
   So the book is found by title and author, and a volume found by ISBN counts
   only if one of them agrees (`:loose_isbns`).
 
+- **A play or a study guide isn't the book.** *Dandelion Wine* has a play, a
+  musical, a study guide and a curriculum unit under Bradbury's name, told
+  apart only by the subtitle, so such a subtitle is kept as part of the title.
+  Others are under the adapter's name with the author's second: `WorkMatcher`
+  prefers records the author leads.
+
+**Rehearsed on 47 real books (UAT, 2026-12-31):** 46 found; the one missed is
+*New Worlds Quarterly 5*. No ISBN belonged to another of Mark's books. The
+wrong ones were those plays and guides, and in a second sample of 20 (all
+found) *Luna: Moon Rising* under *Luna: Wolf Moon*, by an ISBN Open Library has
+under both: titles that differ after the colon no longer pass ISBNs on
+(`WorkMatcher.same_volume?`). Of three forthcoming books, all were
+found with a date, one with a cover (Google has none yet for the others).
+Its publisher is sometimes the distributor ("National Geographic Books" for
+Angry Robot's *Crux*), another reason it only fills gaps. The same search can
+answer differently minutes apart (an ebook of *The Day It Rained Forever* came
+and went), so its editions of a book will too.
+
 ### Covers
 
 Saved like any other provider's. Google's terms restrict permanent copies;

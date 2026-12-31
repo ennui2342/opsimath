@@ -36,6 +36,15 @@ module Providers
       assert_equal 3, works.size
     end
 
+    test "a play, a musical or a study guide of a book isn't the book" do
+      subtitles = [ "A Novel", "A Boy's Magical Summer", "A Play", "A One-act Play", "A Musical Based on the Novel by Ray Bradbury", "Study guide", "Curriculum Unit" ]
+      volumes = subtitles.each_with_index.map { |s, i| volume("v#{i}", "Dandelion Wine", author: "Ray Bradbury", subtitle: s) }
+      p = provider("wine" => volumes, %(intitle:"Dandelion Wine" inauthor:bradbury) => volumes)
+
+      assert_equal [ 2, 1, 1, 1, 1, 1 ], p.search_works(title: "wine").map(&:edition_count)
+      assert_equal %w[v0 v1], p.known_editions(isbns: [], work_ids: [ "Dandelion Wine|Ray Bradbury" ]).editions.map(&:id)
+    end
+
     test "an edition: what Google knows, nothing for what it doesn't" do
       e = provider("x" => [ volume("G2", "Little Truths", isbn: "9780316290357", date: "2027-02") ]).search_works(title: "x").sole.editions.sole
 

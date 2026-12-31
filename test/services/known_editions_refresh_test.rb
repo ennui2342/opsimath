@@ -166,6 +166,15 @@ class KnownEditionsRefreshTest < ActiveSupport::TestCase
     assert_equal "Crossfire|Nancy Kress", @work.work_identifiers.sole.value
   end
 
+  test "another provider's ISBN for the next book in the series isn't passed on" do
+    @work.update!(title: "Luna: Wolf Moon")
+    @work.provider_editions.create!(provider: "openlibrary", provider_id: "OL1M", title: "Luna: Moon Rising", isbn13: "9781250259547", language: "eng")
+    provider = FakeProvider.new
+    refresh(provider)
+
+    assert_equal [ "9780765304674" ], provider.calls.first[:isbns]
+  end
+
   test "due-ness is per provider" do
     ProviderEditionRefresh.create!(work: @work, provider: "openlibrary", refreshed_at: 1.hour.ago, queried_isbns: [ "9780765304674" ])
 

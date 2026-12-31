@@ -8,7 +8,9 @@
 # adaptations ("Kindred: A Graphic Novel Adaptation"), one book credited
 # two ways (Brian / Brian M. Stableford's "The Paradise Game"). So: records
 # with no English printing are dropped, an exact full-title match is
-# preferred, and identical English records are taken together. Anything
+# preferred, and identical English records are taken together, those the
+# author leads before those where he's named second: a play of his book is
+# under its adapter ("Bill Whitefield, Ray Bradbury", 2026-12-31). Anything
 # still ambiguous ("The Past Through Tomorrow: Vol. 2" against "Vol. 1"
 # and "Book One") takes nothing — never a guess.
 module WorkMatcher
@@ -23,10 +25,19 @@ module WorkMatcher
         english?(w)
     end
     exact = candidates.select { |w| [ key(title), key(plain(title)) ].include?(key(w.title)) }
-    candidates = exact if exact.any?
-    return candidates if candidates.size == 1 || (candidates.size > 1 && exact.size == candidates.size)
+    return exact.select { |w| surname(Array(w.authors).first) == surname }.presence || exact if exact.any?
 
-    []
+    candidates.size == 1 ? candidates : []
+  end
+
+  # Whether two titles can be the same book's: alike up to the colon, and not
+  # each with something different after it. Open Library files "Luna: Moon
+  # Rising" under "Luna: Wolf Moon", and passed its ISBN on (2026-12-31).
+  def self.same_volume?(one, other)
+    return false unless key(short(one)) == key(short(other))
+
+    one, other = [ one, other ].map { |t| key(plain(t).split(":", 2)[1]) }
+    one.empty? || other.empty? || one == other
   end
 
   # No language known counts as English: most records don't say.

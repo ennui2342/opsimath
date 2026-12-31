@@ -22,6 +22,10 @@ module Providers
     PLACEHOLDER = /\A(untitled\b|new\b.+\b(book|novel|novella|title)\b.*\d*\z)/i
     WORDED = /\A(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|\w+teenth|twent\w+|thirt\w+|fort\w+|one|two|three|four|five|six|seven|eight|nine|ten)\z/
 
+    # A subtitle saying it's something made from the book, not the book:
+    # "A Musical Based on the Novel by Ray Bradbury", "Study guide".
+    MADE_FROM = /\A(an? )?((one|two|three)-act |full-length |stage )?(play|musical)\b|\b(study guide|teacher'?s guide|curriculum unit|lesson plans?|screenplay|graphic novel|(stage|comic|graphic) adaptation)\b/i
+
     # Without a key, opsimath has the providers it had.
     def self.configured? = ::GoogleBooks::Client.key.present?
 
@@ -95,12 +99,13 @@ module Providers
 
     def authors(volume) = Array(volume.dig("volumeInfo", "authors"))
 
-    # Its subtitle only when that says which volume it is; otherwise it's
+    # Its subtitle only when that says which volume it is, or that it's a play
+    # or a study guide (Dandelion Wine has five, 2026-12-31); otherwise it's
     # sales talk ("THE HUGO, NEBULA AND ARTHUR C. CLARKE AWARD WINNER") or "A Novel".
     def full_title(volume)
       subtitle = volume.dig("volumeInfo", "subtitle")
       numbered = subtitle.to_s.downcase.scan(/[a-z0-9]+/).any? { |w| w.match?(/\d/) || w.match?(WORDED) }
-      [ title_of(volume).sub(/:\s*an? novel\z/i, ""), (subtitle if numbered) ].compact.join(": ")
+      [ title_of(volume).sub(/:\s*an? novel\z/i, ""), (subtitle if numbered || subtitle.to_s.tr("’", "'").match?(MADE_FROM)) ].compact.join(": ")
     end
 
     def volume_isbn(volume) = identifier(volume, "ISBN_13") || identifier(volume, "ISBN_10")&.then { |i| Isbn.to_13(i) }

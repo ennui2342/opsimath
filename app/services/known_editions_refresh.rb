@@ -156,10 +156,9 @@ class KnownEditionsRefresh
     mine = (own + Array(work.want&.seed_isbns)).uniq
     return mine if work.provider_editions.any? { |e| e.provider == @provider.name }
 
-    title = WorkMatcher.key(WorkMatcher.short(work.title))
     cross = work.provider_editions
                 .select { |e| e.provider != @provider.name && WorkMatcher.english_language?(e.language) }
-                .select { |e| WorkMatcher.key(WorkMatcher.short(e.title)) == title }
+                .select { |e| WorkMatcher.same_volume?(e.title, work.title) }
                 .filter_map(&:isbn).uniq.first(CROSS_ISBNS)
     (mine + cross).uniq
   end
