@@ -47,6 +47,13 @@ class Finds
     end.sort_by { |f| [ { target: 0, spread: 1 }.fetch(f.reason, 2), f.favourite? ? 0 : 1, f.ratio || 0, f.listing.total ] }
   end
 
+  # Everything for sale on one book's hunted covers, a find or not, cheapest
+  # first; once only for a copy whose photo fits two covers.
+  def self.for_book(view)
+    view.hunted_covers.flat_map { |cover| for_cover(view.want, cover) }
+        .sort_by { |f| [ f.listing.total, f.reason ? 0 : 1 ] }.uniq { |f| f.listing.id }
+  end
+
   # The cheapest copy of each wanted cover with only one or two for sale,
   # cheapest first.
   def self.few(for_sale = self.for_sale) = cheapest_copies(for_sale.select(&:few?)).sort_by { |f| f.listing.total }

@@ -617,6 +617,20 @@ The printing picker is the least phone-shaped of the three: a desk task,
 done once per book. It still has to work on a phone, but it's the one
 screen where a desktop is the expected place to use it.
 
+### `/wishlist/:id/ebay` — what's on eBay for one book
+
+**Built 2026-12-31.** Linked from the book page of a wanted book ("7 on
+eBay"), because `/wishlist/:id` is for choosing covers and buries the
+listings under them. Every live listing the nightly search has found,
+cheapest first: those on a hunted cover as `Ui::FindCardComponent`s, a find
+or not (`Finds.for_book`), then the rest a line each by reason (printing
+unknown, not identified yet, printings not hunted). It includes covers
+chosen outside the rule (`WishlistItemView#hunted_covers`). It doesn't ask
+eBay live, so a copy sold since can linger up to `Sweep::ENDED_AFTER`. A
+buy-new book isn't searched, and the page says so. A magazine issue links to
+its magazine's eBay page instead. Dismiss's undo and *Wrong printing* return
+to the page they came from.
+
 ### Mobile PWA: shop price check
 
 This is the one bargain-hunting feature that does belong in the offline

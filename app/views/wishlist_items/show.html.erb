@@ -8,6 +8,8 @@
                                                      ([ "Out #{ReleaseDate.label(@view.want.work.out_on)}", :accent ] if @view.want.work.out_on),
                                                      ([ "Covers chosen", :accent ] if @view.overridden?) ].compact) %>
 
+  <p class="mb-3 text-sm"><%= link_to ebay_link_text(@view.want.work), ebay_wishlist_item_path(@view.want), class: "text-green-700 hover:underline dark:text-green-400" %></p>
+
   <% toggle = "text-sm text-green-700 hover:underline dark:text-green-400" %>
   <p class="mb-3 text-sm text-gray-500 dark:text-gray-400">
     <% if @view.all_formats %>
@@ -63,17 +65,7 @@
   <% { other_printing: "Other printings and formats", unknown: "Printing unknown", pending: "Not identified yet" }.each do |key, heading| %>
     <% next unless others[key]&.any? %>
     <h2 class="mb-2 text-xs font-medium uppercase text-gray-500 dark:text-gray-400"><%= heading %> (<%= others[key].size %>)</h2>
-    <ul class="mb-6 divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
-      <% others[key].each do |listing| %>
-        <li>
-          <%= link_to listing.link, target: "_blank", rel: "noopener", class: "flex items-center gap-3 px-3 py-2 hover:bg-gray-50 dark:hover:bg-gray-800" do %>
-            <% if listing.image_url %><%= image_tag listing.image_url, alt: "", loading: "lazy", class: "h-14 w-10 flex-none object-cover" %><% end %>
-            <span class="min-w-0 flex-1 truncate text-sm"><%= listing.title %></span>
-            <span class="flex-none text-sm font-medium">£<%= gbp.(listing.total) %></span>
-          <% end %>
-        </li>
-      <% end %>
-    </ul>
+    <%= render "listing_rows", listings: others[key] %>
   <% end %>
 
   <%= link_to "Back to wishlist", wishlist_items_path, class: "text-sm text-gray-500 hover:underline dark:text-gray-400" %>

@@ -81,6 +81,7 @@ Rails.application.routes.draw do
   post "artist/favourite", to: "artists#favourite", as: :artist_favourite
 
   resources :wishlist_items, path: "wishlist", only: [ :index, :show, :update ] do
+    get :ebay, on: :member # everything found on eBay for one book
     # One cover in or out of the chosen set, from a find card.
     post "covers/:cover_id/drop", action: :drop_cover, on: :member, as: :drop_cover
     post "covers/:cover_id/restore", action: :restore_cover, on: :member, as: :restore_cover

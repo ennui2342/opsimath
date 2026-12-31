@@ -12,6 +12,8 @@ class EbayListing < ApplicationRecord
   validate { errors.add(:base, "needs a work, a sale item or a magazine") unless work_id || sale_item_id || periodical_id }
 
   scope :live, -> { where(ended_at: nil) }
+  # Live, and neither dismissed nor some other book.
+  scope :showing, -> { live.where(status: "new") }
   scope :for_wants, -> { where.not(work_id: nil) }
   scope :unidentified, -> { where(identified_by: nil) }
 

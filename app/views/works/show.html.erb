@@ -50,6 +50,12 @@
   <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
     <% if @work.want %>
       <span class="text-gray-600 dark:text-gray-400">On your wishlist.</span>
+      <%# An issue's listings are its magazine's. %>
+      <% if @work.periodical_issue %>
+        <%= link_to "On eBay", ebay_periodical_path(@work.periodical_issue.periodical, show: "all"), class: "text-green-700 hover:underline dark:text-green-400" %>
+      <% else %>
+        <%= link_to ebay_link_text(@work), ebay_wishlist_item_path(@work.want), class: "text-green-700 hover:underline dark:text-green-400" %>
+      <% end %>
       <%= link_to "Bargain hunting", wishlist_item_path(@work.want), class: "text-green-700 hover:underline dark:text-green-400" %>
       <%= button_to "Remove from wishlist", work_want_path(@work), method: :delete, class: secondary,
                     form: { data: { turbo_confirm: @work.editions.empty? ? "Remove “#{@work.title}” from your wishlist? It isn't otherwise in your catalogue, so it goes completely." : "Remove “#{@work.title}” from your wishlist?" } } %>
