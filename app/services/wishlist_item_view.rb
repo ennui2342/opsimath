@@ -69,12 +69,32 @@ class WishlistItemView
     end.sort_by { |c| [ c.first_year || 9999, c.id ] }
   end
 
+  # The covers being hunted. Usually the chosen ones among those the rule
+  # offers, but a cover chosen outside the rule (from "all formats", an
+  # artist's page, or a better copy of a hardback) is hunted too.
+  def hunted_covers
+    chosen = covers.select(&:chosen)
+    return chosen if all_formats || !overridden?
+
+    offered = covers.map(&:id)
+    chosen + self.class.new(want, profile: @profile, all_formats: true).covers.select { |c| c.chosen && offered.exclude?(c.id) }
+  end
+
+  # Live listings on no hunted cover, by why: :other_printing (identified,
+  # but not as one he wants), :unknown, :pending (as in other_listings).
+  def unhunted_listings
+    by_reason(@live - hunted_covers.flat_map(&:listings))
+  end
+
   # Live listings on none of the offered covers, by why: :other_printing
   # (identified, but a format or printing the rule doesn't offer),
   # :unknown (couldn't be identified), :pending (not tried yet).
   def other_listings
-    offered = covers.flat_map(&:listings).to_set
-    @live.reject { |l| offered.include?(l) }.group_by do |l|
+    by_reason(@live - covers.flat_map(&:listings))
+  end
+
+  private def by_reason(listings)
+    listings.group_by do |l|
       if l.identified_by.nil? then :pending
       elsif l.matched_pub_ids.empty? then :unknown
       else :other_printing

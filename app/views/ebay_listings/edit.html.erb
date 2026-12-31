@@ -9,6 +9,7 @@
   </div>
 
   <%= form_with url: ebay_listing_path(@listing), method: :patch do %>
+    <% if @back %><%= hidden_field_tag :back, @back, id: nil %><% end %>
     <fieldset class="mb-4 divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
       <legend class="mb-2 text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Covers</legend>
       <% @covers.each do |(format_code, _), printings| %>
@@ -35,7 +36,7 @@
     </fieldset>
     <div class="flex items-center gap-3">
       <button type="submit" class="rounded-md bg-green-600 px-4 py-2 font-medium text-white hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600">Save</button>
-      <%= link_to "Back to finds", finds_path, class: "ml-auto text-sm text-gray-500 hover:underline dark:text-gray-400" %>
+      <%= link_to (@back ? "Back" : "Back to finds"), @back || finds_path, class: "ml-auto text-sm text-gray-500 hover:underline dark:text-gray-400" %>
     </div>
   <% end %>
 </div>

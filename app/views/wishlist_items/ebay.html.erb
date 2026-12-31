@@ -1,0 +1,27 @@
+<% content_for :title, "#{@view.want.title} on eBay" %>
+<% others = @others.values.sum(&:size) %>
+<% link = "text-green-700 hover:underline dark:text-green-400" %>
+
+<div class="w-full max-w-3xl">
+  <%= render Ui::BookMastheadComponent.new(work: @view.want.work, size: :compact, badges: [ [ "On eBay", :info ] ]) %>
+
+  <p class="mb-4 text-sm text-gray-500 dark:text-gray-400" data-on-ebay>
+    <% if @offers.any? || others.positive? %>
+      <%= pluralize(@offers.size, "copy") %> on the covers you want<%= ", #{others} other #{"listing".pluralize(others)}" if others.positive? %>, cheapest first.
+    <% elsif @view.hunted? %>
+      Nothing found for sale just now.
+    <% end %>
+    <%= @view.hunted? ? "UK sellers, searched each night." : "This book is set to buy new, so eBay isn't searched for it." %>
+    <%= link_to "Choose covers and price", wishlist_item_path(@view.want), class: link %>
+  </p>
+
+  <div class="mb-8 space-y-3">
+    <% @offers.each do |offer| %><%= render Ui::FindCardComponent.new(find: offer) %><% end %>
+  </div>
+
+  <% { unknown: "Printing unknown", pending: "Not identified yet", other_printing: "Printings you're not hunting" }.each do |key, heading| %>
+    <% next unless @others[key]&.any? %>
+    <h2 class="mb-2 text-xs font-medium uppercase text-gray-500 dark:text-gray-400"><%= heading %> (<%= @others[key].size %>)</h2>
+    <%= render "listing_rows", listings: @others[key] %>
+  <% end %>
+</div>

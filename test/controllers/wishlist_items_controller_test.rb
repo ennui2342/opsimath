@@ -87,6 +87,62 @@ class WishlistItemsControllerTest < ActionDispatch::IntegrationTest
     assert_nil @item.buy_new_override
   end
 
+  test "a book's eBay page: every copy on the wanted covers, cheapest first, then the rest; linked from the book" do
+    now = Time.current
+    @item.work.ebay_listings.create!(ebay_item_id: "d", title: "The Birthgrave Orbit 1985", url: "https://www.ebay.co.uk/itm/d", price: 200, shipping: 100,
+                                found_by: "keyword", matched_pub_ids: [ 2, 3 ], identified_by: "cover", first_seen_at: now, last_seen_at: now)
+    @item.work.ebay_listings.create!(ebay_item_id: "e", title: "Sold", url: "https://www.ebay.co.uk/itm/e", price: 100, ended_at: now,
+                                found_by: "keyword", matched_pub_ids: [ 2, 3 ], identified_by: "cover", first_seen_at: now, last_seen_at: now)
+    @item.work.ebay_listings.create!(ebay_item_id: "f", title: "Dismissed", url: "https://www.ebay.co.uk/itm/f", price: 100, status: "dismissed",
+                                found_by: "keyword", matched_pub_ids: [ 2, 3 ], identified_by: "cover", first_seen_at: now, last_seen_at: now)
+
+    get work_url(@item.work)
+    assert_select "a[href=?]", ebay_wishlist_item_path(@item), text: "4 on eBay"
+
+    get ebay_wishlist_item_url(@item)
+    assert_response :success
+    assert_equal %w[d a], css_select("article a:contains('Open on eBay')").map { |a| a["href"].split("/").last }
+    assert_select "h2", text: /Printing unknown \(1\)/
+    assert_select "h2", text: /Printings you're not hunting \(1\)/
+    assert_select "a[href='https://www.ebay.co.uk/itm/e'], a[href='https://www.ebay.co.uk/itm/f']", count: 0
+  end
+
+  test "a cover chosen outside the rule is on the eBay page, and can be dropped from there" do
+    @item.update!(printing_override_ids: [ 4 ])
+
+    get ebay_wishlist_item_url(@item)
+    assert_select "article a[href='https://www.ebay.co.uk/itm/b']", text: "Open on eBay"
+
+    post drop_cover_wishlist_item_url(@item, cover_id: 4)
+    assert_equal [], @item.reload.printing_override_ids
+  end
+
+  test "the eBay page of a book with nothing found, and of one that's bought new" do
+    @item.work.ebay_listings.destroy_all
+    get work_url(@item.work)
+    assert_select "a[href=?]", ebay_wishlist_item_path(@item), text: "Nothing on eBay"
+    get ebay_wishlist_item_url(@item)
+    assert_select "[data-on-ebay]", text: /Nothing found for sale/
+
+    new_book = create_want(title: "Klara", author: "Kazuo Ishiguro")
+    author_living!(new_book)
+    get ebay_wishlist_item_url(new_book)
+    assert_select "[data-on-ebay]", text: /isn't searched/
+  end
+
+  test "correcting a listing from the eBay page goes back to it, but never off the site" do
+    listing = @item.work.ebay_listings.find_by!(ebay_item_id: "a")
+    back = ebay_wishlist_item_url(@item)
+
+    get edit_ebay_listing_url(listing), headers: { "Referer" => back }
+    assert_select "input[name=back][value=?]", back
+    patch ebay_listing_url(listing), params: { printing: "unknown", back: }
+    assert_redirected_to back
+
+    patch ebay_listing_url(listing), params: { printing: "unknown", back: "https://evil.test/" }
+    assert_redirected_to finds_path
+  end
+
   test "requires login" do
     sign_out
     get wishlist_items_url

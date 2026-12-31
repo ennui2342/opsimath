@@ -18,6 +18,16 @@ class WishlistItemsController < ApplicationController
     @view = WishlistItemView.new(find_want, all_formats: params[:all].present?)
   end
 
+  # What the nightly search has found on eBay for one book, linked from the
+  # book page: copies on the covers he wants, then everything else. The show
+  # page is for choosing covers, and buries the listings under them (Mark,
+  # 2026-12-31).
+  def ebay
+    @view = WishlistItemView.new(find_want)
+    @offers = Finds.for_book(@view)
+    @others = @view.unhunted_listings
+  end
+
   def update
     want = find_want
     view = WishlistItemView.new(want, all_formats: params[:all].present?)
@@ -35,8 +45,8 @@ class WishlistItemsController < ApplicationController
   # every find on it goes; the clicked card becomes a one-line undo.
   def drop_cover
     want = find_want
-    view = WishlistItemView.new(want)
     cover_id = params[:cover_id].to_i
+    view = view_offering(want, cover_id)
     choose(want, view, view.covers.select(&:chosen).map(&:id) - [ cover_id ])
     respond_to do |format|
       format.turbo_stream do
@@ -46,18 +56,26 @@ class WishlistItemsController < ApplicationController
           turbo_stream.remove_all(".#{helpers.find_cover_class(want, cover_id)}")
         ]
       end
-      format.html { redirect_to finds_path, notice: "No longer wanting that cover of “#{want.title}”." }
+      format.html { redirect_back_or_to finds_path, notice: "No longer wanting that cover of “#{want.title}”." }
     end
   end
 
   def restore_cover
     want = find_want
-    view = WishlistItemView.new(want)
-    choose(want, view, view.covers.select(&:chosen).map(&:id) | [ params[:cover_id].to_i ])
-    redirect_to finds_path, notice: "Wanting that cover of “#{want.title}” again."
+    cover_id = params[:cover_id].to_i
+    view = view_offering(want, cover_id)
+    choose(want, view, view.covers.select(&:chosen).map(&:id) | [ cover_id ])
+    redirect_back_or_to finds_path, notice: "Wanting that cover of “#{want.title}” again."
   end
 
   private
+
+  # The rule's view, unless the cover was chosen outside the rule: only
+  # "all formats" can untick that one.
+  def view_offering(want, cover_id)
+    view = WishlistItemView.new(want)
+    view.covers.any? { |c| c.id == cover_id } ? view : WishlistItemView.new(want, all_formats: true)
+  end
 
   def choose(want, view, cover_ids)
     want.update!(printing_override_ids: WishlistItemView.override_for(view, cover_ids)) if view.covers.any?

@@ -40,6 +40,12 @@ module ApplicationHelper
   # can remove them all at once.
   def find_cover_class(want, cover_id) = "find-cover-#{want.id}-#{cover_id}"
 
+  # The link to a wanted book's eBay page, saying how much is there.
+  def ebay_link_text(work)
+    count = work.ebay_listings.showing.count
+    count.zero? ? "Nothing on eBay" : "#{count} on eBay"
+  end
+
   def gbp(pence) = pence ? format("£%.2f", pence / 100.0) : "?"
 
   # The small action on a book card — Want it, Add, Want this cover — one
