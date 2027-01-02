@@ -25,8 +25,10 @@ class KnownEditionsRefresh
     # novel's in it.
     "isfdb" => { pool_size: 6, deadline: 15.minutes, max_age: 7.days, refetch_before: Time.utc(2026, 11, 14, 0) },
     "openlibrary" => { pool_size: 1, deadline: 20.minutes, max_age: 30.days, refetch_before: nil },
-    # A daily allowance, about 1,000 requests, at two to four a book.
-    "googlebooks" => { pool_size: 2, deadline: 10.minutes, max_age: 30.days, refetch_before: nil, per_run: 200 }
+    # A daily allowance, about 1,000 requests, at nearly four a book. 125 is
+    # half of it: 200 would have been 750, and left the 04:20 job nothing
+    # after a busy day (2027-01-01).
+    "googlebooks" => { pool_size: 2, deadline: 10.minutes, max_age: 30.days, refetch_before: nil, per_run: 125 }
   }.freeze
   # A book a provider hasn't found is asked again weekly whatever its
   # max_age — so one a provider adds later is picked up then.
@@ -35,7 +37,8 @@ class KnownEditionsRefresh
   UNRELEASED_RETRY = 7.days
   # With more books than this never asked about, a provider is new, or was
   # away: what it finds is stored but not announced, or the digest would list
-  # the whole catalogue.
+  # the whole catalogue. Nor for a book asked about on its own, as it's wanted:
+  # six old ones were "found in Google Books" that way (2026-12-31).
   FIRST_PASS = 100
   # Every one of this many failing is the provider's fault, and an alert.
   ALL_FAILED = 10
@@ -81,8 +84,9 @@ class KnownEditionsRefresh
 
     isbns = source_isbns(work)
     ids = WorkIdentifier.where(work:, id_type: @id_type).pluck(:value)
-    known = fetch(work, isbns, ids)
-    persist(work, known, isbns) if known
+    known = fetch(work, isbns, ids) or return
+    @first_pass = first_pass?
+    persist(work, known, isbns)
   end
 
   def initialize(provider:, **overrides)
@@ -108,7 +112,7 @@ class KnownEditionsRefresh
         (@refetch_before && r.refreshed_at < @refetch_before)
     end
 
-    @first_pass = works.count { |w| refreshes[w.id].nil? } > FIRST_PASS
+    @first_pass = first_pass?
     if @per_run && due.size > @per_run
       Rails.logger.info("known editions refresh (#{@provider.name}): #{due.size} due, #{@per_run} tonight")
       due = due.first(@per_run)
@@ -138,6 +142,8 @@ class KnownEditionsRefresh
   end
 
   private
+
+  def first_pass? = Work.books.where.not(id: ProviderEditionRefresh.where(provider: @provider.name).select(:work_id)).count > FIRST_PASS
 
   # The work's own ISBNs, ISBN-13 first, then those it was wanted under —
   # a wanted book has no edition of its own until one is owned — then a few

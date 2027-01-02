@@ -24,6 +24,8 @@
 # anchor had its own, and is replaced by it (:replace).
 # Then, for fields still empty, other providers' records of the same
 # printing (a unique shared ISBN) can fill them (:secondary_fill).
+# A page count far below the book's other printings' isn't believed, from any
+# provider (#plausible).
 #
 # Editions whose printing is in question — a pending printing choice, or a
 # decision flagged "looks like a different printing" — are held: refreshing
@@ -40,6 +42,12 @@ class AnchoredRefresh
 
   FIELDS = %i[publisher publish_date page_count language cover_artist format format_detail].freeze
   TRUSTED = %w[isfdb].freeze
+  # A page count under 50, and under a third of the middle one of at least three
+  # other printings, is a mistake: Google Books has 26 for Ballard's Kingdom Come
+  # (2027-01-01). Over 50 it may be right: one volume of The Stand, 383 of 1,153.
+  PAGES_SHORT = 50
+  PAGES_FLOOR = 1 / 3r
+  PAGES_KNOWN = 3
   WRITES = %i[fill update replace secondary_fill].freeze
   ANCHOR_TYPES = Providers::NAMES
 
@@ -74,10 +82,14 @@ class AnchoredRefresh
     edition, anchor = plan.edition, plan.anchor
     Edition.transaction do
       edition.edition_identifiers.find_or_create_by!(id_type: anchor.provider, value: anchor.provider_id) if plan.anchor_status == :by_isbn
-      changed = writes.filter_map { |f| write(edition, f, f.action == :secondary_fill ? f.source : anchor.provider) }
+      written = writes.filter_map do |f|
+        source = f.action == :secondary_fill ? f.source : anchor.provider
+        [ f.field, source ] if write(edition, f, source)
+      end
+      changed = written.map(&:first)
       remember(edition, anchor, cover: cover_taken(plan, changed))
       PendingDecisionSweep.for_edition(edition.id)
-      record_event(plan, changed) if changed.any?
+      record_event(plan, written) if written.any?
       changed.any?
     end
   end
@@ -116,11 +128,17 @@ class AnchoredRefresh
     WRITES.include?(cover.action) && changed.exclude?(:cover_image) ? cover.current : plan.anchor.cover_url
   end
 
-  def record_event(plan, fields)
-    names = fields.map { |f| f == :cover_image ? "cover" : f.to_s.humanize(capitalize: false) }
+  # written: [ field, provider it came from ], which for a gap the anchor left
+  # isn't the anchor's ("Kingdom Come: page count from ISFDB" was Google's).
+  def record_event(plan, written)
+    fields = written.map(&:first)
+    from = written.group_by(&:last).map do |provider, of|
+      names = of.map { |f, _| f == :cover_image ? "cover" : f.to_s.humanize(capitalize: false) }
+      "#{names.to_sentence} from #{Providers.label(provider)}"
+    end
     CatalogueEvent.record(kind: "refreshed", origin: "anchored_refresh", work: plan.work,
                           details: { provider: plan.anchor.provider, fields: fields.map(&:to_s), anchored_now: plan.anchor_status == :by_isbn },
-                          summary: "#{CatalogueEvent.title(plan.work)}: #{names.to_sentence} from #{Providers.label(plan.anchor.provider)}")
+                          summary: "#{CatalogueEvent.title(plan.work)}: #{from.join('; ')}")
   end
 
   def held_edition_ids
@@ -138,7 +156,7 @@ class AnchoredRefresh
     status, anchor = find_anchor(edition, known)
     return EditionPlan.new(**base, anchor_status: status) unless anchor
 
-    fields = compare(edition, anchor)
+    fields = compare(edition, anchor, known)
     EditionPlan.new(**base, anchor_status: status, anchor:, fields:, secondary: secondary_fills(edition, anchor, known, fields))
   end
 
@@ -174,8 +192,18 @@ class AnchoredRefresh
     AddBook::Create.fields(AddBook::EditionCards.from_provider_editions([ row ]).first)
   end
 
-  def compare(edition, anchor)
-    proposed = proposals(anchor)
+  # Without a page count that can't be right, going by the book's other printings.
+  def plausible(values, row, known)
+    return values if values[:page_count].blank? || values[:page_count].to_i >= PAGES_SHORT
+
+    others = (known - [ row ]).filter_map(&:page_count).sort
+    return values if others.size < PAGES_KNOWN || values[:page_count].to_i >= others[others.size / 2] * PAGES_FLOOR
+
+    values.merge(page_count: nil)
+  end
+
+  def compare(edition, anchor, known)
+    proposed = plausible(proposals(anchor), anchor, known)
     plans = FIELDS.map do |field|
       current, value = edition.public_send(field), proposed[field]
       source = edition.field_sources[field.to_s]
@@ -227,7 +255,7 @@ class AnchoredRefresh
                                    plans.find { |p| p.field == :cover_image }&.proposed.blank?
     return [] if still_empty.empty? || anchor.isbn.blank?
 
-    others = known.select { |r| r.provider != anchor.provider && r.isbn == anchor.isbn }.map { |r| [ r, proposals(r) ] }
+    others = known.select { |r| r.provider != anchor.provider && r.isbn == anchor.isbn }.map { |r| [ r, plausible(proposals(r), r, known) ] }
     still_empty.filter_map do |f|
       having = others.select { |_, values| values[f].present? }
       best = having.map { |r, _| Providers.rank(r.provider) }.min

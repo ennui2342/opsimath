@@ -791,7 +791,9 @@ filling, as for Open Library.
   and reissues from new-book announcements.
 - **1,000 requests a day, renewed at 08:00 UK (midnight in California), and
   100 a minute.** Both seen in testing. Requests go a second apart. A book
-  takes two or three, so 200 a night leaves half for the day's searches.
+  takes nearly four (254 books, 2027-01-02), so 125 a night leaves half for
+  the day's searches and the 04:20 check of authors' new books. At 200 the
+  first night ran out after a day of testing, and that check got nothing.
 - **An ISBN doesn't say which book it is.** *He Who Shapes / The Infinity Box*
   is filed as *The Infinity Box*, and would bring every edition of that; Brenda
   Jackson's *Philip K. Dick* is filed under *The Book of Philip K. Dick*'s ISBN.
@@ -815,6 +817,12 @@ Its publisher is sometimes the distributor ("National Geographic Books" for
 Angry Robot's *Crux*), another reason it only fills gaps. The same search can
 answer differently minutes apart (an ebook of *The Day It Rained Forever* came
 and went), so its editions of a book will too.
+
+**The first two nights (2027-01-01 and 02):** 254 books asked about, 251
+found, 810 volumes; a sample of 30 books had no wrong one. Its page count is
+sometimes a few pages for a whole novel (26 for Ballard's *Kingdom Come*), so
+one under 50 and under a third of the middle one of the book's other printings
+is left out, whichever provider says it (`AnchoredRefresh#plausible`).
 
 ### Covers
 

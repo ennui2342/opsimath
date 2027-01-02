@@ -133,6 +133,19 @@ class KnownEditionsRefreshTest < ActiveSupport::TestCase
 
     assert_no_difference(-> { CatalogueEvent.count }) { refresh(FakeProvider.new("9780765304674" => [ "1911", [ ed("1") ] ])) }
     assert_equal 1, @work.provider_editions.count
+
+    # Nor one asked about on its own, as it's wanted.
+    other = Work.create!(title: "Nexus", literary_form: "novel")
+    other.create_want!(seed_isbns: [ "9780765304681" ])
+    provider = FakeProvider.new("9780765304681" => [ "1912", [ ed("7", isbn13: "9780765304681") ] ])
+    ProviderEditionRefresh.where.not(work: @work).delete_all
+    assert_no_difference(-> { CatalogueEvent.count }) { KnownEditionsRefresh.new(provider:).refresh_one(other.reload) }
+    assert_equal 1, other.provider_editions.count
+
+    Work.where("title like 'Book %'").delete_all # the catalogue all asked about
+    other.provider_editions.delete_all
+    other.work_identifiers.delete_all
+    assert_difference(-> { CatalogueEvent.where(kind: "linked").count }) { KnownEditionsRefresh.new(provider:).refresh_one(other.reload) }
   end
 
   test "another provider's ISBNs aren't used for a book this one has already found" do
