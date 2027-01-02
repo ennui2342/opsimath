@@ -32,7 +32,7 @@ module Isfdb
 
       raise ServiceError, "isfdb-adapter returned #{response.code} for isbn #{isbn}" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     # Every publication ISFDB holds for the *title* this ISBN belongs to —
@@ -58,7 +58,7 @@ module Isfdb
 
       raise ServiceError, "isfdb-adapter returned #{response.code} for series #{id}" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     # These series and every one they're inside: [{ "id", "name",
@@ -71,7 +71,7 @@ module Isfdb
       return nil if response.is_a?(Net::HTTPNotFound) || response.is_a?(Net::HTTPMethodNotAllowed)
       raise ServiceError, "isfdb-adapter returned #{response.code} for series parents" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)["series"]
+      parse(response)["series"]
     end
 
     # Printings a US mass-market UPC add-on can identify (UpcLookup), both
@@ -82,7 +82,7 @@ module Isfdb
       return isbns_with_middle(digits) if response.is_a?(Net::HTTPNotFound)
       raise ServiceError, "isfdb-adapter returned #{response.code} for add-on #{digits}" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     # Printings whose ISBN has these five digits in the middle — a US
@@ -91,7 +91,7 @@ module Isfdb
       response = get("/isbn/middle/#{digits}", read_timeout: 30)
       raise ServiceError, "isfdb-adapter returned #{response.code} for ISBN middle #{digits}" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     # Every printing of a title and its same-language variant family —
@@ -102,7 +102,7 @@ module Isfdb
 
       raise ServiceError, "isfdb-adapter returned #{response.code} for title #{title_id} editions" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     # A title's main (parent) title and its variants: { "main" => { "id",
@@ -114,7 +114,7 @@ module Isfdb
 
       raise ServiceError, "isfdb-adapter returned #{response.code} for title #{title_id}" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     # A publisher's line (ISFDB publication series) and every printing in
@@ -127,7 +127,7 @@ module Isfdb
 
       raise ServiceError, "isfdb-adapter returned #{response.code} for publication series #{id}" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     # Magazines by name: [{ "id", "name", "parent" => { "id", "name" },
@@ -137,7 +137,7 @@ module Isfdb
       response = get("/magazines/search?#{URI.encode_www_form(q: name, limit:)}", read_timeout: 30)
       raise ServiceError, "isfdb-adapter returned #{response.code} for magazine search" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     # Every publication of a magazine's every issue: { "id", "name",
@@ -149,7 +149,7 @@ module Isfdb
 
       raise ServiceError, "isfdb-adapter returned #{response.code} for magazine #{id}" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     def lookup_editions(isbn)
@@ -158,7 +158,7 @@ module Isfdb
 
       raise ServiceError, "isfdb-adapter returned #{response.code} for isbn #{isbn} editions" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     # Every award ISFDB records, with its categories (docs/LISTS.md):
@@ -167,7 +167,7 @@ module Isfdb
       response = get("/awards", read_timeout: 60)
       raise ServiceError, "isfdb-adapter returned #{response.code} for awards" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     # One award category, every year: { "name", "award" => { "name" },
@@ -178,7 +178,7 @@ module Isfdb
       return nil if response.is_a?(Net::HTTPNotFound)
       raise ServiceError, "isfdb-adapter returned #{response.code} for award category #{id}" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     # isfdb-adapter's freetext /search — title and author words matched
@@ -190,7 +190,7 @@ module Isfdb
       response = get("/search?#{URI.encode_www_form(q: query, limit:, editions_per_title:)}", read_timeout: 30)
       raise ServiceError, "isfdb-adapter returned #{response.code} for search" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     # ISFDB authors whose canonical name contains `name` (a substring
@@ -199,7 +199,7 @@ module Isfdb
       response = get("/authors/search?#{URI.encode_www_form(q: name, limit:)}")
       raise ServiceError, "isfdb-adapter returned #{response.code} for author search" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     # One author's profile (born_date / died_date / …) without the
@@ -212,7 +212,7 @@ module Isfdb
 
       raise ServiceError, "isfdb-adapter returned #{response.code} for author #{author_id}" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     # One author's bibliography: their book-length titles, [{ "_isfdb_title_id",
@@ -226,7 +226,7 @@ module Isfdb
 
       raise ServiceError, "isfdb-adapter returned #{response.code} for author #{author_id}" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)["works"]
+      parse(response)["works"]
     end
 
     # Book-length titles first published on or after `since` (a Date) by
@@ -243,10 +243,25 @@ module Isfdb
       return nil if response.is_a?(Net::HTTPNotFound) || response.is_a?(Net::HTTPMethodNotAllowed)
       raise ServiceError, "isfdb-adapter returned #{response.code} for releases" unless response.is_a?(Net::HTTPSuccess)
 
-      JSON.parse(response.body)
+      parse(response)
     end
 
     private
+
+    # ISFDB keeps letters outside Latin-1 as HTML entities ("Press Enter
+    # &#9646;", "&#22825;&#37326;&#21916;&#23389;"). Read here, once: each
+    # caller used to have to remember, and a book's title and a cover artist
+    # were shown that way (2027-01-02).
+    def parse(response) = decode(JSON.parse(response.body))
+
+    def decode(value)
+      case value
+      when String then CGI.unescapeHTML(value)
+      when Array then value.map { |v| decode(v) }
+      when Hash then value.transform_values { |v| decode(v) }
+      else value
+      end
+    end
 
     def get(path, read_timeout: 10)
       uri = URI.join(@base_url, path)
