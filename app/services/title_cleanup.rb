@@ -61,7 +61,7 @@ class TitleCleanup
   def self.retitle(work, title, source:)
     from = work.title
     work.update!(title:, field_sources: work.field_sources.merge("title" => source))
-    return if from == title
+    return if CGI.unescapeHTML(from) == title # the same one, its letters read
 
     label = Providers::LABELS.fetch(source, "ISFDB")
     theirs = "#{label}#{label.end_with?('s') ? "'" : "'s"}"
@@ -123,7 +123,7 @@ class TitleCleanup
   end
 
   def kind_of(work, main)
-    title = work.title
+    title = CGI.unescapeHTML(work.title) # stored before Isfdb::Client read entities: "Press Enter &#9646; / …"
     plain = title.sub(BRACKETED, "")
     return :brackets if plain != title && (fold(plain) == fold(main) || longer_form?(fold(plain), fold(main)))
     return :cosmetic if fold(title).delete(" ") == fold(main).delete(" ") # "Brainrose" / "Brain Rose"

@@ -36,6 +36,14 @@ module Isfdb
       assert_equal 426303, result.first["_isfdb_pub_id"]
     end
 
+    test "ISFDB's HTML entities are read as the letters they stand for, wherever they are" do
+      stub_request(:get, "#{BASE_URL}/titles/7/editions").to_return(
+        status: 200, body: [ { title: "Press Enter &#9646;", cover_artists: [ "&#22825;&#37326;" ], page_count: 9, magazine: { name: "Q &amp; A" } } ].to_json
+      )
+
+      assert_equal [ { "title" => "Press Enter ▮", "cover_artists" => [ "天野" ], "page_count" => 9, "magazine" => { "name" => "Q & A" } } ], @client.title_editions(7)
+    end
+
     test "lookup_isbn returns an empty array on a real 404 (not in the mirror)" do
       stub_request(:get, "#{BASE_URL}/isbn/0000000000?all=true").to_return(status: 404, body: { detail: "isbn not found" }.to_json)
 

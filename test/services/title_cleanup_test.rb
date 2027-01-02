@@ -26,6 +26,15 @@ class TitleCleanupTest < ActiveSupport::TestCase
     assert_equal "Kesrith", kesrith.reload.title # a suspect link is never retitled
   end
 
+  test "a title stored with ISFDB's entities in it is the same title" do
+    press = book("Press Enter &#9646; / Hawksbill Station", main: "Press Enter ▮ / Hawksbill Station")
+
+    assert_equal [ :cosmetic ], TitleCleanup.plan.map(&:kind)
+    TitleCleanup.apply
+    assert_equal "Press Enter ▮ / Hawksbill Station", press.reload.title
+    assert_empty press.work_alternate_titles # not another title it had
+  end
+
   test "a title Mark sets is his: marked manual, never listed again" do
     venus = book("Voyage to Venus", main: "Perelandra", variants: [ "Voyage to Venus" ])
 
