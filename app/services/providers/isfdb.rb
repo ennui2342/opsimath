@@ -57,14 +57,11 @@ module Providers
     # The magazine's name when an ISBN is an issue's, else nil.
     def magazine_for_isbn(isbn) = @client.lookup_isbn(isbn).filter_map { |ed| ed.dig("magazine", "name") }.first&.then { |n| CGI.unescapeHTML(n) }
 
-    # A title's printings; [] if the adapter can't say (an older one
-    # without /titles/:id/editions).
-    def title_editions(id)
-      @client.title_editions(id)
-    rescue StandardError => e
-      Rails.logger.warn("ISFDB title #{id} editions: #{e.class}: #{e.message}")
-      []
-    end
+    # A title's printings; none for a title ISFDB doesn't have. An error is an
+    # error: taken for "none" until 2027-01-02, it left the answer for a book
+    # short, and the printings missing from it were deleted
+    # (KnownEditionsRefresh), where a failed lookup is left for the next run.
+    def title_editions(id) = @client.title_editions(id)
 
     # Every ISFDB publication of the title an ISBN belongs to (and of any
     # omnibus containing it) — the full edition list for the picker.

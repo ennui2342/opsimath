@@ -37,6 +37,22 @@ class KnownEditionsIsfdbTitleFallbackTest < ActiveSupport::TestCase
     assert_equal [ "1957" ], @work.work_identifiers.where(id_type: "isfdb_title").pluck(:value)
   end
 
+  test "one of its titles failing isn't a short answer: every printing is kept, and the book asked again" do
+    answers = { "1957" => [ @full.first ], "1958" => [ pub(3, 1958, "The Fifth Head of Cerberus", "Gene Wolfe") ] }
+    client = Object.new
+    client.define_singleton_method(:title_editions) { |id| answers.fetch(id) { raise Isfdb::ServiceError, "500 for title #{id}" } }
+    answers.each_key { |id| @work.work_identifiers.create!(id_type: "isfdb_title", value: id) }
+    refresh(client)
+    assert_equal %w[1 3], @work.provider_editions.order(:provider_id).pluck(:provider_id)
+    asked = @work.provider_edition_refreshes.sole.refreshed_at
+
+    answers.delete("1958")
+    travel(8.days) { refresh(client) }
+
+    assert_equal %w[1 3], @work.provider_editions.order(:provider_id).pluck(:provider_id)
+    assert_equal asked, @work.provider_edition_refreshes.sole.refreshed_at
+  end
+
   test "no title by this author: nothing is guessed" do
     refresh(FakeClient.new([ pub(7, 77, "The Fifth Head of Cerberus", "Someone Else") ], {}))
 

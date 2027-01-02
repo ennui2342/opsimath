@@ -602,6 +602,8 @@ doesn't stop the fill.
 **Never deleted on an empty answer** (2026-12-30): a provider that suddenly has
 nothing for a book it's linked to is taken to be at fault; the book's stored
 editions stay, and it's asked again.
+Nor on a partial one (2027-01-02): one of a book's ISFDB titles failing fails the
+lookup, which used to count as that title having no printings.
 
 **Never added twice** (2026-12-30): a book wanted before ISFDB lists it (added
 from Open Library) is linked when a series, line or list being collected first
