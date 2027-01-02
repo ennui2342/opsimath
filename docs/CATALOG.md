@@ -13,7 +13,7 @@ read about books Mark doesn't know** (ratings, reviews) — no data flows
 from it, and changes there have been frozen since the sync stopped, so
 there's nothing to catch up on.
 
-Status: **design, not built.** Settled with Mark 2026-11-02; the probe
+Status: **built** (steps 1-7 below, November 2026). Settled with Mark 2026-11-02; the probe
 below is the evidence the provider choice rests on.
 
 ## Priorities
@@ -132,7 +132,7 @@ returns a flat list of edition records and merges fields up front.
   `/works/{id}/editions.json`, ISBN lookup, cover images. Open data;
   asks for a descriptive User-Agent and gentle request rates. The natural
   first non-SF provider (Mark).
-- **Google Books** (third; designed 2026-12-30, not built): see "Google
+- **Google Books** (third; built 2026-12-31): see "Google
   Books: a third provider". Good for books not out yet.
 - **Goodreads**: not a provider — no API, and read-only by choice.
 
@@ -393,8 +393,12 @@ to change.
      levy" brings back Steven Spielberg), so results are ranked by how
      many typed words are in the title (×2) and authors, and cut to 15.
      ISFDB titles whose known editions are all translations are left
-     out. A book already catalogued says so — by stored provider work
-     id, else by title + author — and offers "Add an edition" (or "I've
+     out. Volumes named after their series ("Luna: New Moon", "Luna: Wolf
+     Moon") are separate results (2027-01-02: they were one, and adding one
+     Mark hadn't could put it on the one he had). A book already catalogued
+     says so — by ISFDB title, else title + author (`CatalogueTitles`), else
+     another provider's id unless ISFDB has them as different books — and
+     offers "Add an edition" (or "I've
      got it" for a wanted-only book) instead of creating a duplicate.
    - **Want it** (6b): a new Work with its authors and provider work ids
      (`work_identifiers`), and a Want seeded with up to 3 ISBNs (for
@@ -486,7 +490,7 @@ to change.
 
 ## Anchored editions: one primary printing (design, 2026-11-03)
 
-**Status: agreed with Mark 2026-11-03, not yet built.** Supersedes the
+**Status: agreed with Mark 2026-11-03, built 2026-11-06 to 08.** Supersedes the
 multi-source field merge described in "The two-step model", step 2, for
 how an edition's fields are kept — not for how a book is added.
 
@@ -1359,7 +1363,7 @@ gone (rejected), its source's record is gone (rejected), or every field
 it disputes now agrees — publisher variants by the authority file, covers
 by checksum (accepted, the same close a fresh fetch makes). It runs after
 every interface change to an edition (review-screen accept, metadata cog,
-"Not this printing?"), on any edition's destroy, and nightly at 3:10 over
+"Not this printing?"), on any edition's destroy, and nightly at 3:45 over
 the whole queue as a backstop. Measured on the prod copy the day it was
 built: 0 of 418 moot (265 fully live, 52 agreeing on some fields), so it
 prevents cruft rather than clearing a backlog.

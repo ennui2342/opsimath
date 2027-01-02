@@ -35,6 +35,50 @@ module AddBook
       assert_equal work, Search.new(providers: [ provider ]).run("birthgrave").sole.work
     end
 
+    test "a book whose title starts with a word folding changes is found too" do
+      author = Contributor.create!(name: "Philip K. Dick")
+      found = [ "Vulcan's Hammer", "Six Wakes", "S.F. Stories", "Élan" ].map do |title|
+        book = Work.create!(title:, literary_form: "novel")
+        book.work_contributors.create!(contributor: author, role: "author")
+        provider = FakeProvider.new("openlibrary", [ work("openlibrary", "OL#{book.id}W", title, [ "Philip K. Dick" ]) ])
+        Search.new(providers: [ provider ]).run(title).sole.work
+      end
+
+      assert_equal [ "Vulcan's Hammer", "Six Wakes", "S.F. Stories", "Élan" ], found.map { |w| w&.title }
+    end
+
+    test "volumes of a series named before the colon are books of their own, not one Mark has" do
+      wolf = Work.create!(title: "Luna: Wolf Moon", literary_form: "novel")
+      wolf.work_identifiers.create!(id_type: "isfdb_title", value: "2132311")
+      wolf.work_contributors.create!(contributor: Contributor.create!(name: "Ian McDonald"), role: "author")
+      isfdb = FakeProvider.new("isfdb", [ work("isfdb", "1888988", "Luna: New Moon", [ "Ian McDonald" ]), work("isfdb", "2132311", "Luna: Wolf Moon", [ "Ian McDonald" ]) ])
+      ol = FakeProvider.new("openlibrary", [ work("openlibrary", "OL1W", "Luna", [ "Ian McDonald" ]), work("openlibrary", "OL2W", "Luna: Wolf Moon", [ "Ian McDonald" ]) ])
+
+      results = Search.new(providers: [ isfdb, ol ]).run("luna").to_h { |r| [ r.title, [ r.provider_works.map(&:id), r.work ] ] }
+
+      assert_equal [ [ "1888988" ], nil ], results["Luna: New Moon"]
+      assert_equal [ %w[2132311 OL2W], wolf ], results["Luna: Wolf Moon"]
+      assert_equal [ "OL1W" ], results["Luna"].first
+    end
+
+    test "another provider's link to a book ISFDB says is a different one doesn't make it that book" do
+      rings = Work.create!(title: "The Lord of the Rings", literary_form: "omnibus")
+      rings.work_identifiers.create!(id_type: "isfdb_title", value: "1")
+      rings.work_identifiers.create!(id_type: "openlibrary_work", value: "OL27479W")
+      isfdb = FakeProvider.new("isfdb", [ work("isfdb", "1609", "The Two Towers", [ "J. R. R. Tolkien" ]) ])
+      ol = FakeProvider.new("openlibrary", [ work("openlibrary", "OL27479W", "The Two Towers", [ "J. R. R. Tolkien" ]) ])
+
+      assert_nil Search.new(providers: [ isfdb, ol ]).run("two towers").sole.work
+      assert_equal rings, Search.new(providers: [ ol ]).run("two towers").sole.work # nothing else to go on
+    end
+
+    test "a subtitle only some records give doesn't split a book" do
+      isfdb = FakeProvider.new("isfdb", [ work("isfdb", "2", "The Dispossessed: An Ambiguous Utopia", [ "Ursula K. Le Guin" ]) ])
+      ol = FakeProvider.new("openlibrary", [ work("openlibrary", "OL1W", "The Dispossessed", [ "Ursula K. Le Guin" ]) ])
+
+      assert_equal %w[isfdb openlibrary], Search.new(providers: [ isfdb, ol ]).run("dispossessed").sole.providers
+    end
+
     test "ranked by how well title and author match; foreign-only ISFDB titles left out" do
       english = Providers::Edition.new(provider: "isfdb", id: "1", language: "eng")
       hungarian = Providers::Edition.new(provider: "isfdb", id: "2", language: "hun")

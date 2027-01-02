@@ -36,9 +36,13 @@ module WorkMatcher
   def self.same_volume?(one, other)
     return false unless key(short(one)) == key(short(other))
 
-    one, other = [ one, other ].map { |t| key(plain(t).split(":", 2)[1]) }
+    one, other = volume(one), volume(other)
     one.empty? || other.empty? || one == other
   end
+
+  # What follows the colon: the book, where a series is named before it
+  # ("Luna: Wolf Moon"), or a subtitle.
+  def self.volume(title) = key(plain(title).split(":", 2)[1])
 
   # No language known counts as English: most records don't say.
   def self.english?(work)

@@ -69,12 +69,7 @@ module Selling
     # The catalogued book of that title (TitleWords' fold, a subtitle and
     # leading article aside) by an author of that surname.
     def self.catalogued_work(title, author)
-      core = fold(title)
-      surname = author.to_s.split(/,| and | & /).first.to_s.split.last.to_s.downcase
-      return nil if core.blank? || surname.blank?
-
-      Work.includes(:contributors, :provider_editions).where("works.title ILIKE ?", "%#{Work.sanitize_sql_like(core.split.first)}%")
-          .find { |w| fold(w.title) == core && w.contributors.any? { |c| I18n.transliterate(c.name).downcase.split.last == I18n.transliterate(surname) } }
+      CatalogueTitles.new.find(title, WorkMatcher.surname(author.to_s.split(/,| and | & /).first))
     end
 
     def self.fold(title) = TitleWords.fold(title.to_s.split(/[:(]/).first.to_s).sub(/\A(the|a|an) /, "")

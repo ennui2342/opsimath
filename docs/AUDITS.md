@@ -15,7 +15,7 @@ The one audited longest ago; never audited goes first, in this order.
 
 | Area | What it covers | Last audited |
 |---|---|---|
-| Adding and changing books | search, add, change edition, wants, the relink cascade, authors, series | never |
+| Adding and changing books | search, add, change edition, wants, the relink cascade, authors, series | 2027-01-02 |
 | Wants and collecting | lines, series, lists, wishlist, printing choices | never |
 | Bargain hunting | eBay sweeps, identifying a printing, finds | never |
 | Pocket app | the snapshot, scanning, offline search, against the web's data | never |
