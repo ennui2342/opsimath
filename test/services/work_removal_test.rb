@@ -31,6 +31,28 @@ class WorkRemovalTest < ActiveSupport::TestCase
                  CatalogueEvent.last.summary
   end
 
+  test "a book sold on eBay isn't deleted; moved to another, its edition and sale go too" do
+    edition = @dupe.editions.first
+    sale = SaleItem.create!(status: "posted", title: @dupe.title, work: @dupe, copy: edition.copies.first)
+
+    assert_raises(WorkRemoval::Refused) { WorkRemoval.run(@dupe) }
+
+    WorkRemoval.run(@dupe, move_to: @kept)
+    assert_not Work.exists?(@dupe.id)
+    assert_equal [ @kept, edition ], [ sale.reload.work, sale.copy.edition ]
+    assert_includes @kept.reload.editions, edition
+
+    assert_raises(EditionRemoval::Refused) { EditionRemoval.run(edition, work: @kept) }
+  end
+
+  test "a sale that never had a copy here only loses its link to the book" do
+    sale = SaleItem.create!(status: "donate", title: @dupe.title, work: @dupe)
+
+    WorkRemoval.run(@dupe)
+
+    assert_nil sale.reload.work
+  end
+
   test "an edition another book shares stays; reviews are never deleted with the book" do
     omnibus = @dupe.editions.first
     EditionContent.create!(work: @kept, edition: omnibus)

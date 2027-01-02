@@ -48,6 +48,20 @@ class WorkMergeTest < ActiveSupport::TestCase
     assert_equal 1, keep.ebay_listings.count # both had found the same listing
   end
 
+  test "its eBay sale moves, and a want made by collecting a list is still the list's" do
+    keep = book("Native Tongue")
+    drop = book("Native Tongue")
+    sale = SaleItem.create!(status: "listed", title: "Native Tongue", work: drop)
+    list_want = BookListWant.create!(book_list: BookList.create!(key: "x", name: "X", short_name: "X", kind: "award"))
+    keep.create_want!
+    drop.create_want!(book_list_want: list_want)
+
+    WorkMerge.merge!(keep:, drop:)
+
+    assert_equal keep, sale.reload.work
+    assert_equal list_want, keep.reload.want.book_list_want
+  end
+
   test "a wanted duplicate's want moves to an owned book that had none" do
     keep = book("Native Tongue")
     drop = book("Native Tongue", edition: false)

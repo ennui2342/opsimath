@@ -8,7 +8,7 @@
 # ISBNs have changed).
 class WorkMerge
   # Rows that simply move. The review is combined (Review.combine): one per book.
-  MOVE = [ Reading, CatalogueEvent ].freeze
+  MOVE = [ Reading, CatalogueEvent, SaleItem ].freeze
   # Rows that move unless `keep` has one with the same key.
   JOIN = { EditionContent => %w[edition_id], WorkContributor => %w[contributor_id role], WorkSeries => %w[series_id],
            WorkGenre => %w[genre_id], WorkSubject => %w[subject_id], WorkTag => %w[tag_id], WorkAward => %w[award_id],
@@ -83,7 +83,7 @@ class WorkMerge
       mine.printing_override_ids = (mine.printing_override_ids || rule.call) | (theirs.printing_override_ids || rule.call)
     end
     mine.seed_isbns |= theirs.seed_isbns
-    %w[priority notes target_price buy_new_override cover_url line_want_id series_want_id].each { |f| mine[f] = theirs[f] if mine[f].nil? }
+    %w[priority notes target_price buy_new_override cover_url line_want_id series_want_id book_list_want_id].each { |f| mine[f] = theirs[f] if mine[f].nil? }
     mine.external_ids = theirs.external_ids.merge(mine.external_ids)
     theirs.destroy!
     mine.save!

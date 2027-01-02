@@ -6,7 +6,9 @@
 # reviews move to another book (`move_to:`, the duplicate kept) — readings
 # onto that book's first edition — or, without one, readings and a
 # rating-only review are deleted, and a book with a written review is
-# refused: a review is never lost by accident.
+# refused: a review is never lost by accident. So is one with a copy on eBay or
+# sold there, unless there's a book to move it to: the edition goes with it, so
+# the sale keeps its copy (docs/SELLING.md, "The catalogue").
 # Queued decisions about the book or its editions close as moot. Work,
 # Edition, Copy, Reading and Review keep paper_trail versions.
 class WorkRemoval
@@ -17,11 +19,14 @@ class WorkRemoval
     raise Refused, "Move its review to another book first — it's not deleted with it." if move_to.nil? && work.review&.written?
     raise Refused, "#{move_to.title} has no edition to move the readings onto." if move_to && work.readings.any? && move_to.editions.none?
 
+    raise Refused, "It's on eBay, or was sold there: move it to another book instead." if move_to.nil? && work.editions.any? { |e| EditionRemoval.sale?(e) }
+
     title = work.title
     Work.transaction do
       move_or_delete_readings(work, move_to)
       move_to ? Review.combine(from: work, into: move_to) : work.review&.destroy!
-      work.editions.to_a.each { |edition| remove_edition(edition, work) }
+      work.editions.to_a.each { |edition| remove_edition(edition, work, move_to) }
+      SaleItem.where(work:).update_all(work_id: move_to&.id)
       decisions(work).each { |d| d.update!(status: "rejected", resolved_at: Time.current) }
       # The legacy wishlist's rows (no model any more, but its foreign key remains).
       Work.connection.delete(Work.sanitize_sql([ "DELETE FROM wishlist_items WHERE work_id = ?", work.id ])) if Work.connection.table_exists?(:wishlist_items)
@@ -40,9 +45,11 @@ class WorkRemoval
     end
   end
 
-  def self.remove_edition(edition, work)
+  def self.remove_edition(edition, work, move_to)
     if edition.works.where.not(id: work.id).exists?
       EditionContent.where(edition:, work:).destroy_all
+    elsif EditionRemoval.sale?(edition)
+      EditionContent.where(edition:, work:).update_all(work_id: move_to.id)
     else
       EditionRemoval.decisions(edition).each { |d| d.update!(status: "rejected", resolved_at: Time.current) }
       edition.copies.each(&:destroy!)

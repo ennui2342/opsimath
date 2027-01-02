@@ -1265,6 +1265,9 @@ a copy stays a status change. An edition another book shares only loses
 its link. Readings and reviews move to another book by the same author,
 or readings are deleted; a book with reviews must move them — a review is
 never deleted with its book. Queued decisions close as moot.
+A book with a copy on eBay, or sold there, can only be moved to another, its
+edition and sale with it; such an edition can't be deleted (2027-01-02: it
+was an error page).
 
 **Series pages** (2026-11-08): a series tied to ISFDB (or whose books'
 printings all name one ISFDB series) lists every book-length title ISFDB
