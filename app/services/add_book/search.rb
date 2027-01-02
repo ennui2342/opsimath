@@ -194,8 +194,14 @@ module AddBook
       end.map(&:first)
     end
 
+    # One result per book: the same title up to the colon, by the same author
+    # — but not two volumes of a series named before it, each with something
+    # different after ("Luna: New Moon", "Luna: Wolf Moon" and "Luna: Moon
+    # Rising" were one result until 2027-01-02, so adding one could put it on
+    # another Mark has). A record with nothing after the colon is the one
+    # volume's, when there's only one; else it's shown apart, as it can't say.
     def group(works)
-      works.group_by { |w| [ fold(short(w.title)), fold(Array(w.authors).first.to_s).split.last ] }.map do |_, group|
+      works.group_by { |w| [ WorkMatcher.key(short(w.title)), surname(w) ] }.flat_map { |_, alike| volumes(alike) }.map do |group|
         Result.new(
           title: group.first.title, authors: group.flat_map { |w| Array(w.authors) }.uniq { |a| fold(a) }.first(3),
           first_year: group.filter_map(&:first_year).min, cover_url: group.filter_map(&:cover_url).first,
@@ -204,18 +210,28 @@ module AddBook
       end
     end
 
-    def catalogue_work(group)
-      by_id = group.lazy.filter_map do |w|
-        WorkIdentifier.find_by(id_type: WORK_ID_TYPES[w.provider], value: w.id)&.work
-      end.first
-      return by_id if by_id
-
-      title = fold(short(group.first.title))
-      surname = fold(Array(group.first.authors).first.to_s).split.last
-      Work.includes(work_contributors: :contributor).where("lower(title) LIKE ?", "#{title.split.first}%").find do |work|
-        fold(short(work.title)) == title && work.authors.any? { |a| fold(a.name).split.last == surname }
-      end
+    def volumes(alike)
+      by_volume = alike.group_by { |w| WorkMatcher.volume(w.title) }
+      by_volume.keys.count(&:present?) > 1 ? by_volume.values : [ alike ]
     end
+
+    # By ISFDB's title record, else by title and author, else by another
+    # provider's id — but not where ISFDB says they're different books: Open
+    # Library files The Lord of the Rings under The Two Towers, so that was
+    # "in your catalogue" for having the other.
+    def catalogue_work(group)
+      on_isfdb, others = group.partition { |w| w.provider == "isfdb" }
+      linked(on_isfdb).first || catalogue.find(group.first.title, surname(group.first)) ||
+        linked(others).find { |work| on_isfdb.empty? || work.work_identifiers.none? { |i| i.id_type == "isfdb_title" } }
+    end
+
+    def linked(works)
+      works.lazy.filter_map { |w| WorkIdentifier.order(:id).find_by(id_type: WORK_ID_TYPES[w.provider], value: w.id)&.work }
+    end
+
+    def catalogue = @catalogue ||= CatalogueTitles.new
+
+    def surname(work) = WorkMatcher.surname(Array(work.authors).first)
 
     def short(title) = title.to_s.split(/[:(]/).first.to_s
 

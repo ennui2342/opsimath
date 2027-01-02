@@ -393,8 +393,12 @@ to change.
      levy" brings back Steven Spielberg), so results are ranked by how
      many typed words are in the title (×2) and authors, and cut to 15.
      ISFDB titles whose known editions are all translations are left
-     out. A book already catalogued says so — by stored provider work
-     id, else by title + author — and offers "Add an edition" (or "I've
+     out. Volumes named after their series ("Luna: New Moon", "Luna: Wolf
+     Moon") are separate results (2027-01-02: they were one, and adding one
+     Mark hadn't could put it on the one he had). A book already catalogued
+     says so — by ISFDB title, else title + author (`CatalogueTitles`), else
+     another provider's id unless ISFDB has them as different books — and
+     offers "Add an edition" (or "I've
      got it" for a wanted-only book) instead of creating a duplicate.
    - **Want it** (6b): a new Work with its authors and provider work ids
      (`work_identifiers`), and a Want seeded with up to 3 ISBNs (for
