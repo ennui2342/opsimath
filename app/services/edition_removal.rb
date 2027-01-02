@@ -5,7 +5,8 @@
 # book and stay either way. Queued decisions
 # about it are closed as moot. Refused for a book's only edition, and for
 # an edition another book shares (an omnibus), which would vanish from
-# that book too. Edition, Copy and Reading keep paper_trail versions, so a
+# that book too, and for one with a copy on eBay or sold there, which the sale
+# would lose. Edition, Copy and Reading keep paper_trail versions, so a
 # removal can be reconstructed.
 class EditionRemoval
   class Refused < StandardError; end
@@ -13,6 +14,7 @@ class EditionRemoval
   def self.run(edition, work:, move_to: nil)
     raise Refused, "This is the book's only edition." if work.editions.where.not(id: edition.id).none?
     raise Refused, "Another book shares this edition." if edition.works.where.not(id: work.id).exists?
+    raise Refused, "It's on eBay, or was sold there." if sale?(edition)
     raise Refused, "That's not another edition of this book." if move_to && (move_to == edition || !work.editions.include?(move_to))
 
     label = CatalogueEvent.edition_label(edition)
@@ -28,6 +30,8 @@ class EditionRemoval
       CatalogueEvent.record(kind: "edition_deleted", work:, summary: "#{work.title}: deleted the #{label} edition#{" (its readings moved)" if move_to}")
     end
   end
+
+  def self.sale?(edition) = SaleItem.exists?(copy_id: Copy.where(edition:).select(:id))
 
   def self.decisions(edition)
     PendingDecision.pending.where("payload->>'entity_type' = 'Edition' AND payload->>'entity_id' = ?", edition.id.to_s)
