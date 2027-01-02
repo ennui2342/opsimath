@@ -174,12 +174,12 @@ module Isfdb
       WorkSeriesSync.run(one)
     end
 
-    # The work's series after a relink — WorkSeriesSync only adds, so what
-    # the old title record gave stays otherwise:
+    # The work's series after a relink — WorkSeriesSync never changes a
+    # number, so the old title record's stays otherwise:
     # - in an ISFDB series its own printings name: their number (Live
     #   Robots was Ware #2, from Wetware inside it);
-    # - in an ISFDB series they don't name, when they name another: out —
-    #   it came from the old record (New Worlds 4 in Garnett's New Worlds,
+    # - in an ISFDB series they don't name, when they name another: out
+    #   (WorkSeriesSync#strays) — it came from the old record (New Worlds 4 in Garnett's New Worlds,
     #   Mark, 2026-11-15); printings naming no series say nothing (Corgi's
     #   New Writings in SF 7, 2026-11-16) —
     #   except an omnibus, which stays without a number (ISFDB rarely files
@@ -191,16 +191,10 @@ module Isfdb
       own = work.own_isfdb_printings
       return if own.empty?
 
-      work.work_series.includes(:series).each do |ws|
+      WorkSeriesSync.new.leave(work, origin: "work_links", why: "it came from the work's old ISFDB title record")
+      work.work_series.reload.includes(:series).each do |ws|
         isfdb = ws.series.isfdb_series_id
         named = isfdb ? own.select { |p| p.series_id == isfdb } : []
-        if isfdb && named.empty? && own.any?(&:series_id) && work.literary_form != "omnibus"
-          CatalogueEvent.record(kind: "series", origin: "work_links", work:,
-                                summary: "#{work.title}: out of #{ws.series.name} (it came from the work's old ISFDB title record)")
-          ws.destroy!
-          next
-        end
-
         nums = named.map(&:series_num).uniq
         target = if isfdb && named.any? then nums.one? ? nums.first : nil
         elsif work.literary_form == "omnibus" then nil

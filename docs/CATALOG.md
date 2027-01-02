@@ -1084,7 +1084,8 @@ Each ISFDB printing now keeps its title's story series and number
 `WorkSeriesSync` files a book in it: the series tied to that ISFDB series
 (`series.isfdb_series_id`), else one of the same name (then tied), else a
 new one, with ISFDB's number (0 = unnumbered). It adds memberships and
-fills empty positions, never changes or removes either. Not matched by the
+fills empty positions, and (2027-01-02) takes a book out of a series
+none of its own printings name when they name another, an omnibus excepted. Not matched by the
 series a book's siblings are in — ISFDB's sub-series (Rincewind within
 Discworld) would mis-tie a Goodreads series. Runs for a book just added
 (BookAddedJob) or just wanted (WantPrintingsJob, since 2026-12-25), and nightly over the whole catalogue after the 02:40
