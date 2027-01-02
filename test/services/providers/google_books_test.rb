@@ -22,7 +22,7 @@ module Providers
 
     test "a search: volumes grouped into books by title and author, a subtitle's sales talk ignored, placeholders left out" do
       works = provider("leckie" => [ volume("a", "Ancillary Justice", subtitle: "THE HUGO AWARD WINNER"), volume("b", "Ancillary Justice", ebook: true),
-                                     volume("c", "New Ann Leckie Novel #2"), volume("d", "Little Truths: A Novel"), volume("e", "Anonymous", author: nil) ])
+                                     volume("c", "New Ann Leckie Novel #2"), volume("f", "Tor July 2027 Title to to be Announced"), volume("d", "Little Truths: A Novel"), volume("e", "Anonymous", author: nil) ])
               .search_works(title: "leckie")
 
       assert_equal [ [ "Ancillary Justice", 2 ], [ "Little Truths", 1 ] ], works.map { |w| [ w.title, w.edition_count ] }

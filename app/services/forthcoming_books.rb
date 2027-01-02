@@ -50,7 +50,7 @@ class ForthcomingBooks
 
   # Those of an author's latest works that are news, soonest first.
   def news(author, works)
-    works.select { |w| by?(author, w) && WorkMatcher.english?(w) && out_on(w) }
+    works.select { |w| by?(author, w) && !namesake?(author, w, works) && WorkMatcher.english?(w) && out_on(w) }
          .uniq { |w| WorkMatcher.key(WorkMatcher.short(w.title)) }
          .reject { |w| NewReleases.known?(w.title, w.authors) }
          .select { |w| new_book?(w, author) }.sort_by { |w| out_on(w) }
@@ -86,10 +86,26 @@ class ForthcomingBooks
   # The whole name, but for a middle one: "Ursula Le Guin" is Ursula K.
   def by?(author, work)
     mine = WorkMatcher.fold(author.name).split
-    work.authors.any? do |name|
+    exactly?(author, work) || work.authors.any? do |name|
       theirs = WorkMatcher.fold(name).split
-      theirs.sort == mine.sort || (theirs.size > 1 && mine.size > 1 && [ theirs.first, theirs.last ] == [ mine.first, mine.last ])
+      theirs.size > 1 && mine.size > 1 && [ theirs.first, theirs.last ] == [ mine.first, mine.last ]
     end
+  end
+
+  def exactly?(author, work)
+    mine = WorkMatcher.fold(author.name).split.sort
+    work.authors.any? { |name| WorkMatcher.fold(name).split.sort == mine }
+  end
+
+  # Credited with a middle name the catalogue's author hasn't, when the same
+  # answer has books by exactly the catalogue's name: "Stephen A. King", of
+  # Agribusiness and Entrepreneurship, beside Stephen King's (2027-01-02).
+  # With none by that name, it's how the provider writes them.
+  def namesake?(author, work, works)
+    return false if exactly?(author, work) || works.none? { |w| exactly?(author, w) }
+
+    mine = WorkMatcher.fold(author.name).split
+    work.authors.none? { |name| (theirs = WorkMatcher.fold(name).split) && (theirs - mine).empty? && [ theirs.first, theirs.last ] == [ mine.first, mine.last ] }
   end
 
   def out_on(work, others = [])

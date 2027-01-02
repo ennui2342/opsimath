@@ -71,8 +71,8 @@ module Providers
   def self.with(capability) = all.select { |p| p.capabilities.include?(capability) }
 
   # A book announced before it has a title: "New James S. A. Corey Novella #2",
-  # "NEW ANN LECKIE 2".
-  PLACEHOLDER = /\A(untitled\b|new\b.+\b(book|novel|novella|title)\b.*\d*\z)/i
+  # "NEW ANN LECKIE 2", "Tor July 2027 Title to to be Announced" (2027-01-02).
+  PLACEHOLDER = /\A(untitled\b|new\b.+\b(book|novel|novella|title)\b.*\d*\z)|\btitle\b.*\bto be (announced|confirmed)\b/i
 
   def self.placeholder?(title, authors)
     title.match?(PLACEHOLDER) || authors.any? { |a| "#{WorkMatcher.fold(title)} ".start_with?("new #{WorkMatcher.fold(a)} ") }

@@ -52,10 +52,21 @@ class ForthcomingBooksTest < ActiveSupport::TestCase
   test "not news: out already, someone else's, another language, a reissue, one in the catalogue" do
     WorkContributor.create!(work: Work.create!(title: "Sister Alice", literary_form: "novel"), contributor: @reed, role: "author")
     run_with([ book("Out", "2026-11-01"), book("Freeze Point", "2027-06-08", by: "Bruce Robert Reed Coffin"), book("Acier", "2027-05-01", language: "fr"),
-               book("Marrow: A Novel", "2027-05-01"), book("Sister Alice", "2027-05-01"), book("New One", "2027-05-01", by: "Robert D. Reed") ],
+               book("Marrow: A Novel", "2027-05-01"), book("Sister Alice", "2027-05-01"), book("New One", "2027-05-01") ],
              knowing: [ Providers::Work.new(provider: "isfdb", id: "1", title: "Marrow", authors: [ "Robert Reed" ], first_year: 2000) ])
 
     assert_equal [ "New One" ], titles
+  end
+
+  test "a middle name the author hasn't is someone else's, when the same answer has books by exactly the author's name" do
+    king, hamilton = author("Stephen King"), author("Peter F. Hamilton")
+    agribusiness = book("Agribusiness and Entrepreneurship", "2027-01-08", by: "Stephen a King")
+    never_flinch = book("Never Flinch", "2025-05-27", by: "Stephen King")
+    news = ->(who, *works) { ForthcomingBooks.new(today: TODAY, providers: [], knowing: [ Knowing.new([]) ]).news(who, works).map(&:title) }
+
+    assert_empty news.(king, agribusiness, never_flinch)
+    assert_equal [ "A New One" ], news.(author("Ursula Le Guin"), book("A New One", "2027-05-01", by: "Ursula K. Le Guin"))
+    assert_equal [ "Hesperus" ], news.(hamilton, book("Hesperus", "2027-06-01", by: "Peter Hamilton"), book("Exodus", "2024-09-17", by: "Peter F. Hamilton"))
   end
 
   test "whether it's a reissue unknown, as a provider didn't answer: left for next week" do
