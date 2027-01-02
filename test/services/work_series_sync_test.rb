@@ -49,6 +49,24 @@ class WorkSeriesSyncTest < ActiveSupport::TestCase
     assert_not Series.exists?(name: "Omnibuses")
   end
 
+  test "a book ISFDB has moved leaves the old series; an omnibus, and a book whose printings name none, stay" do
+    abridged = Series.create!(name: "The Caves of Steel abridgements", isfdb_series_id: 64160)
+    caves = book("The Caves of Steel", series_num: 1, series_name: "Elijah Baley / R. Daneel Olivaw", series_id: 22325)
+    omnibus = book("The Devil's Day", series_num: nil, series_name: "After Such Knowledge", series_id: 993)
+    omnibus.update!(literary_form: "omnibus")
+    unnamed = book("New Writings in SF 7", series_num: nil, series_name: nil, series_id: nil)
+    [ caves, omnibus, unnamed ].each { |work| WorkSeries.create!(work:, series: abridged) }
+
+    assert_equal [ [ caves, "The Caves of Steel abridgements" ] ], WorkSeriesSync.plan.select { |c| c.action == :remove }.map { |c| [ c.work, c.series_name ] }
+    WorkSeriesSync.run
+
+    assert_equal [ "Elijah Baley / R. Daneel Olivaw" ], caves.reload.series.map(&:name)
+    assert_includes omnibus.reload.series, abridged
+    assert_equal [ abridged ], unnamed.reload.series.to_a
+    assert_includes CatalogueEvent.pluck(:summary), "The Caves of Steel: out of The Caves of Steel abridgements (ISFDB files it elsewhere)"
+    assert_equal 0, WorkSeriesSync.run
+  end
+
   test "without ISFDB's series name there's nothing to match or create yet" do
     @snow.provider_editions.update_all(series_name: nil)
     @worlds_end.provider_editions.update_all(series_name: nil)
