@@ -930,8 +930,10 @@ same time: each holds every book in memory, and the worker hasn't room for three
    in the catalogue or announced, whichever provider told of it
    (`NewReleases.known?`, which ISFDB's use too). On 87 authors' real answers:
    16 books dated ahead, 8 of them news and all right; the rest were three by
-   other people and five reissues. Every author failing, or no allowance left
-   at all, fails the job, which alerts.
+   other people and five reissues. A middle name the catalogue's author hasn't
+   is someone else's when the same answer has books by exactly the author's
+   name (Stephen A. King's agribusiness textbook, 2027-01-02). Every author
+   failing, or no allowance left at all, fails the job, which alerts.
 
 ## ISFDB by title when there's no ISBN (2026-11-03)
 
