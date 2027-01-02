@@ -65,6 +65,35 @@ class AnchoredRefreshTest < ActiveSupport::TestCase
     assert_equal [ [ :language, "eng", "openlibrary" ] ], plan.secondary.map { |f| [ f.field, f.proposed, f.source ] }
   end
 
+  test "a page count far below the book's other printings' is left out, whoever says it" do
+    @edition.edition_identifiers.create!(id_type: "isfdb", value: "42")
+    @edition.update!(page_count: nil)
+    @row.update!(page_count: nil)
+    google = @work.provider_editions.create!(provider: "googlebooks", provider_id: "g1", isbn13: "9780340228654", page_count: 26)
+    pages = -> { plan.secondary.find { |f| f.field == :page_count }&.proposed }
+    assert_equal 26, pages.call # nothing to judge it by
+
+    [ 280, 292, 311 ].each_with_index { |n, i| @work.provider_editions.create!(provider: "openlibrary", provider_id: "OL#{i}M", page_count: n) }
+    assert_nil pages.call
+
+    google.update!(page_count: 90) # short, but it could be: one volume of several
+    assert_equal 90, pages.call
+
+    @row.update!(page_count: 10) # the anchor too
+    @edition.update!(page_count: 189, field_sources: {})
+    assert_equal :anchor_blank, action(plan, :page_count)
+  end
+
+  test "apply: the event says which provider each field came from" do
+    @edition.edition_identifiers.create!(id_type: "isfdb", value: "42")
+    @edition.update!(page_count: nil)
+    @row.update!(page_count: nil)
+    @work.provider_editions.create!(provider: "googlebooks", provider_id: "g1", isbn13: "9780340228654", page_count: 208)
+    AnchoredRefresh.apply(Edition.where(id: @edition.id))
+
+    assert_match(/language.* from ISFDB; page count from Google Books\z/, CatalogueEvent.last.summary)
+  end
+
   test "several records of the printing from another provider fill a field when they agree — the cover included" do
     @edition.edition_identifiers.create!(id_type: "isfdb", value: "42")
     @row.update!(language: nil)
